@@ -10,7 +10,21 @@ UK listing: https://apps.apple.com/gb/app/zova-social/id6824416979
 
 The listing opens, shows four screenshot entries, names ZOVA SOCIAL LIMITED and links to the developer site and privacy policy. The configured support URL opened the Zova guide. The signed-in production homepage displayed the free beta terms but no iPhone download link. The existing App Review workspace generated and saved Instagram draft 91. It remained a draft. The brief asked for a Saturday beginners' pottery class. The caption invented a 10AM start, materials included, limited seats and a DM booking route.
 
-The changes on this branch add the verified iPhone download link, rename the guide support section, pass the original new-conversation request to caption generation and explicitly instruct the writer to omit unsupported offer terms. Two isolated planner regressions passed with model and HTTP transport mocked. Syntax checks passed. End-to-end model behaviour and production deployment of the fix remain unverified.
+## Production verification
+
+PR 50 merged into the build 25 release branch. All eight pull-request checks passed. The final validation run recorded 828 SQLite tests passed and two skipped, and 829 PostgreSQL tests passed and one skipped. The release-scope check covers this change and retains the commercial findings. The seven remote files matched the local reviewed versions. The merge commit has the same tree as the tested head.
+
+Render deployed be189a8df86c482f711643006d140f8975060965 to x-chatgpt-poster, replacing fe7f065. Deployment dep-dc490b2jnfac73btfda0 reported live. The production homepage download link opened the free UK listing. The privacy notice was updated to cover App Store distribution. The public terms, refunds and deletion instructions loaded during the release check.
+
+The original fictional pottery brief generated only a Saturday beginners' class invitation in production draft 92. It survived a page reload. A follow-up supplied 11am, £28 and booking by email, and all three appeared in the revised caption. No social posts were sent.
+
+Apple's pricing and availability screen showed Public distribution, United Kingdom Available and one available storefront. The UK web App Store search for “Zova Social” returned 12 other apps. Use the direct UK link in launch communications. Physical-device install, ordinary-account activation and social delivery still need evidence.
+
+GitHub https://github.com/davidwilson92-cpu/DataMaxxing/pull/50
+
+Validation https://github.com/davidwilson92-cpu/DataMaxxing/actions/runs/45887239464
+
+Deployment https://dashboard.render.com/web/srv-d9rqg6navr4c739thoeg/deploys/dep-dc490b2jnfac73btfda0
 
 ## Before promoting broadly
 
@@ -21,7 +35,7 @@ The changes on this branch add the verified iPhone download link, rename the gui
 | Publication | For each channel advertised as publishable, use a designated test social account. Confirm destination and media, approve one post, retain provider receipt and compare to the visible post. Check scheduling and cancellation on a disposable draft. Stop on unknown delivery and reconcile before retrying. |
 | Operations | Attach current CI and hosting revision, outstanding commercial-register dispositions, evidence of account isolation, backup restore and support/incident ownership. Exercise account deletion on a disposable test account with approval. |
 | Commercial offer | Keep the advertised free access and no-card promise. Verify the ordinary-user journey with charges disabled. Treat paid subscriptions as a separate release. |
-| Release checks | Run required application and PostgreSQL checks for the proposed revision. Review the rendered homepage on narrow and desktop widths and verify the install link. Re-run the production drafting test after deployment. |
+| Mobile layout | Confirm the download link on the physical iPhone. The production desktop link reached the correct listing. |
 | First launch day | Review installs, registrations, first drafts, failed sign-ins, failed publishes and support contacts. Assign incidents before widening promotion. Pause promotion if sign-in fails or a confirmed post has uncertain delivery. |
 
 The build 25 release record lists 826 SQLite, 827 PostgreSQL, 46 native unit and 28 native UI tests for the earlier validated runtime. Its 79-section commercial register recorded 58 partial, 12 gaps and nine unverified. Reconcile against production before describing them as fixed or as present-day vulnerabilities.
