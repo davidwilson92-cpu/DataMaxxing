@@ -33,12 +33,13 @@ final class NativeProductSession: ObservableObject {
     }
     func start() async {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--native-fixture") {
+        let exerciseLogin = ProcessInfo.processInfo.arguments.contains("--fixture-login")
+        if ProcessInfo.processInfo.arguments.contains("--native-fixture") && !exerciseLogin {
             try? KeychainVault.save(NativeTokens(access: String(repeating: "a", count: 64), refresh: String(repeating: "r", count: 64), expires: Date().addingTimeInterval(900)))
             do { try await store.start(); phase = .product } catch { message = error.localizedDescription; phase = .signedOut }
             return
         }
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { phase = .signedOut; return }
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil && !exerciseLogin { phase = .signedOut; return }
         #endif
         await NativeUpgrade.clearLegacyWebDataIfNeeded()
         if !UserDefaults.standard.bool(forKey: "zova-installed") {
@@ -98,6 +99,9 @@ struct NativeProductRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var email = ""
     @State private var password = ""
+    private enum Field { case email, password }
+    @FocusState private var focused: Field?
+    @State private var recovering = false
     @State private var launched = false
     var body: some View {
         ZStack {
@@ -110,6 +114,10 @@ struct NativeProductRoot: View {
             }
             if !launched { ZovaLaunchScreen(ready: session.phase != .opening) { launched = true }.zIndex(1) }
             if scenePhase != .active { ZovaDesign.dark.ignoresSafeArea().overlay(Image("ZovaMark").resizable().scaledToFit().frame(width: 72)).zIndex(2).accessibilityHidden(true) }
+        }.sheet(isPresented: $recovering) {
+            NativeRecoveryForm(api: session.api, initialEmail: email)
+        }.onChange(of: session.phase) { _, phase in
+            if phase == .product { email = ""; password = "" }
         }.task { await session.start() }.onOpenURL { session.returned($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { if let url = $0.webpageURL { session.returned(url) } }
             .onChange(of: scenePhase) { _, phase in
@@ -127,16 +135,22 @@ struct NativeProductRoot: View {
                     .textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .textFieldStyle(.roundedBorder)
+                    .focused($focused, equals: .email).submitLabel(.next)
+                    .onSubmit { focused = .password }
                 SecureField("Password", text: $password)
                     .textContentType(.password).textFieldStyle(.roundedBorder)
+                    .focused($focused, equals: .password).submitLabel(.go)
+                    .onSubmit { submitCredentials() }
                 signInButton
+                if let message = session.message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
+                Button("Forgot password?") { password = ""; recovering = true }
+                    .frame(minHeight: 44).disabled(session.working)
                 Button("More sign-in options or create an account") {
                     password = ""
                     Task { await session.login() }
                 }.disabled(session.working)
                 welcomeLinks
                 Text("When you ask for AI help, your idea and selected images or video frames are sent to OpenAI. Audio isn’t analysed.").font(.footnote).foregroundStyle(.white.opacity(0.75))
-                if let message = session.message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
                 if let receipt = session.deletionReceipt {
                     Link(destination: receipt) {
                         Text("View deletion status").frame(minHeight: 44).contentShape(Rectangle())
@@ -147,19 +161,23 @@ struct NativeProductRoot: View {
             }.padding(28).frame(maxWidth: 560)
         }.background(ZovaDesign.dark).foregroundStyle(.white).preferredColorScheme(.dark)
     }
+    private var canSignIn: Bool {
+        !session.working && !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
+    }
+    private func submitCredentials() {
+        guard canSignIn else { return }
+        let enteredEmail = email, enteredPassword = password
+        focused = nil
+        password = ""
+        Task { await session.login(email: enteredEmail, password: enteredPassword) }
+    }
     private var signInButton: some View {
-        Button {
-            let enteredPassword = password
-            Task {
-                await session.login(email: email, password: enteredPassword)
-                password = ""
-            }
-        } label: {
+        Button(action: submitCredentials) {
             HStack {
                 if session.working { ProgressView().tint(.white) }
                 Text(session.working ? "Signing in…" : "Sign in")
             }
-        }.buttonStyle(ZovaPrimary()).disabled(session.working || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty).accessibilityIdentifier("continue-zova")
+        }.buttonStyle(ZovaPrimary()).disabled(!canSignIn).accessibilityIdentifier("continue-zova")
     }
     private var welcomeLinks: some View {
         NativeAdaptiveRow(spacing: 24) {
@@ -175,6 +193,48 @@ struct NativeProductRoot: View {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         return "Version \(version) (\(build))"
+    }
+}
+
+private struct NativeRecoveryForm: View {
+    let api: NativeAPI
+    @Environment(\.dismiss) private var dismiss
+    @State private var email: String
+    @State private var working = false
+    @State private var sent = false
+    @State private var error: String?
+
+    init(api: NativeAPI, initialEmail: String) {
+        self.api = api
+        _email = State(initialValue: initialEmail)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if sent {
+                    Text("If this email belongs to a Zova account, check your inbox and spam folder for a reset link. It expires in 15 minutes.")
+                } else {
+                    TextField("Email address", text: $email)
+                        .textContentType(.username).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button(working ? "Requesting link…" : "Send reset link") {
+                        guard !working else { return }
+                        working = true
+                        error = nil
+                        Task {
+                            defer { working = false }
+                            do {
+                                try await api.requestPasswordReset(email: email)
+                                sent = true
+                            } catch { self.error = error.localizedDescription }
+                        }
+                    }.disabled(working || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if let error { Text(error).accessibilityAddTraits(.updatesFrequently) }
+                }
+            }.navigationTitle("Reset password")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
     }
 }
 
