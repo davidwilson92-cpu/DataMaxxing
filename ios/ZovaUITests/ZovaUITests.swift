@@ -343,8 +343,14 @@ final class ZovaUITests: XCTestCase {
         for _ in 0..<3 { if save.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(save.waitForExistence(timeout: 8)); save.tap()
         XCTAssertTrue(app.staticTexts["Saved to your brand"].waitForExistence(timeout: 8))
-        app.swipeDown(); app.swipeDown(); app.buttons["Close Your strategy"].tap()
-        app.buttons["next-move"].tap()
+        let close = app.buttons["Close Your strategy"]
+        let nextMove = app.buttons["next-move"]
+        for _ in 0..<4 where !close.isHittable && !nextMove.isHittable {
+            app.swipeDown()
+        }
+        if close.isHittable { close.tap() }
+        XCTAssertTrue(nextMove.waitForExistence(timeout: 8))
+        nextMove.tap()
         XCTAssertTrue(app.buttons["your-strategy"].waitForExistence(timeout: 8)); app.buttons["your-strategy"].tap()
         XCTAssertTrue((direction.value as? String ?? "").contains("Include studio tours."))
         app.buttons["Close Your strategy"].tap(); app.buttons["next-move"].tap()
