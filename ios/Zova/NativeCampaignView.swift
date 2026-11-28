@@ -199,7 +199,7 @@ struct NativeCampaignView: View {
                 }
             }.padding(.vertical, 6)
         }.listRowBackground(ZovaDesign.pale.opacity(0.65))
-        Section("Photos and videos") {
+        Section("Campaign media") {
             if !uploadProgress.isEmpty { ProgressView(uploadProgress).accessibilityLabel(uploadProgress) }
             ForEach(media, id: \.["id"].int) { asset in
                 HStack { CampaignMediaTile(asset:asset,height:64).frame(width:64,height:64).clipped(); Text(asset["filename"].string).font(.caption).lineLimit(2); Spacer(); Button {media.removeAll {$0["id"]==asset["id"]}} label:{Image(systemName:"xmark.circle")}.accessibilityLabel("Remove "+asset["filename"].string) }
