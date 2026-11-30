@@ -1,3 +1,13 @@
+# Account timezone validation preparation — 30 November 2026
+
+Review-only shared timezone correction is recorded in
+ACCOUNT_TIMEZONE_VALIDATION_20261130.md. Invalid, blank and duplicate timezone
+submissions must be rejected before changing voice preferences; valid named zones
+and the legacy omitted-field default remain compatible. This change is not
+deployed. Exact-candidate validation, PostgreSQL/Linux evidence and deployment
+approval remain required. Android's separate saved-timezone readback warning does
+not establish backend correctness. All 79 inherited findings remain retained.
+
 # Android browser-auth preparation — 30 November 2026
 
 Review-only Android client registration and association preparation is recorded in

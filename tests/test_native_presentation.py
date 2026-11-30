@@ -47,6 +47,46 @@ def test_repeated_native_voice_saves_reply_directly_and_persist(native):
         assert profile['voice']['timezone'] == 'Asia/Karachi'
 
 
+@pytest.mark.parametrize('accept', ['application/json', 'text/html'])
+@pytest.mark.parametrize('timezone', ['Unknown/Timezone', '../Europe/London', '   ', ''])
+def test_invalid_timezone_rejects_entire_voice_update_without_fallback(native, accept, timezone):
+    client, *_ = native
+    initial = {'writing_tone': 'Keep my saved voice', 'timezone': 'Asia/Kathmandu',
+               'example_posts': 'Keep these writing examples', 'preferred_post_length': '180'}
+    assert client.post('/account/preferences', headers={'Accept': 'application/json'}, data=initial).status_code == 200
+    before = client.get('/api/native/account').json()['voice']
+    reply = client.post('/account/preferences', headers={'Accept': accept},
+                        data={'timezone': timezone, 'writing_tone': 'Must not be applied',
+                              'example_posts': 'Must not replace saved examples'}, follow_redirects=False)
+    assert reply.status_code == 422
+    assert 'Choose a valid timezone' in reply.text
+    assert client.get('/api/native/account').json()['voice'] == before
+
+
+@pytest.mark.parametrize('timezone', ['America/New_York', 'Asia/Kathmandu', 'Australia/Lord_Howe', 'Etc/UTC'])
+def test_named_timezone_is_saved_exactly_for_json_and_web_clients(native, timezone):
+    client, *_ = native
+    for accept, status_code in [('application/json', 200), ('text/html', 303)]:
+        reply = client.post('/account/preferences', headers={'Accept': accept},
+                            data={'timezone': timezone, 'writing_tone': 'Explicit timezone'}, follow_redirects=False)
+        assert reply.status_code == status_code
+        if accept == 'application/json':
+            assert reply.json() == {'saved': True}
+        assert client.get('/api/native/account').json()['voice']['timezone'] == timezone
+
+
+def test_timezone_omission_remains_compatible_but_duplicate_values_are_rejected(native):
+    client, *_ = native
+    reply = client.post('/account/preferences', headers={'Accept': 'application/json'}, data={'writing_tone': 'Legacy caller'})
+    assert reply.status_code == 200 and reply.json() == {'saved': True}
+    before = client.get('/api/native/account').json()['voice']
+    assert before['timezone'] == 'Europe/London'
+    reply = client.post('/account/preferences', headers={'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded'},
+                        content='timezone=America%2FNew_York&timezone=Etc%2FUTC&writing_tone=Must+not+change')
+    assert reply.status_code == 422
+    assert client.get('/api/native/account').json()['voice'] == before
+
+
 def test_native_account_brands_and_revoked_device_are_rejected(native):
     client, _, uid, pair = native
     from test_account_integrity import account

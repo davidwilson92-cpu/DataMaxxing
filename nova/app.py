@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import quote_plus
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 import jwt
@@ -733,12 +733,25 @@ def admin_users(request: Request, q: str = "", subscription: str = "", country: 
     countries = db.scalars(select(User.country_code).where(User.country_code != "").distinct().order_by(User.country_code)).all()
     return templates.TemplateResponse(request, "admin_users.html", template_context(request, admin, users=users, summary=summary, statuses=statuses, countries=countries, total=total, page=page, page_size=page_size, q=search, subscription=subscription, country=country_code))
 
+async def submitted_voice_timezone(request:Request, timezone_name:Annotated[str,Form(alias="timezone")]="Europe/London") -> str:
+    # Form defaults otherwise turn an explicit empty value into the legacy omitted-field default.
+    values = (await request.form()).getlist("timezone")
+    if len(values) > 1 or (values and not isinstance(values[0], str)):
+        raise HTTPException(status_code=422, detail="Choose a valid timezone before saving your voice settings.")
+    return values[0] if values else timezone_name
+
+
 @app.post("/account/preferences")
-def save_preferences(request:Request,writing_tone:Annotated[str,Form()]="",audience:Annotated[str,Form()]="",topics:Annotated[str,Form()]="",things_to_avoid:Annotated[str,Form()]="",example_posts:Annotated[str,Form()]="",preferred_post_length:Annotated[int,Form()]=220,timezone_name:Annotated[str,Form(alias="timezone")]="Europe/London",next_url:Annotated[str,Form(alias="next")]="",db:Session=Depends(get_db)):
+def save_preferences(request:Request,writing_tone:Annotated[str,Form()]="",audience:Annotated[str,Form()]="",topics:Annotated[str,Form()]="",things_to_avoid:Annotated[str,Form()]="",example_posts:Annotated[str,Form()]="",preferred_post_length:Annotated[int,Form()]=220,timezone_name:str=Depends(submitted_voice_timezone),next_url:Annotated[str,Form(alias="next")]="",db:Session=Depends(get_db)):
     from .voice_memory import mark_edits, lock_active_owner
-    user=current_user(request); lock_active_owner(db,user.id); prefs=get_preferences(db,user.id)
-    try:ZoneInfo(timezone_name)
-    except Exception:timezone_name="Europe/London"
+    user=current_user(request)
+    try:
+        if not timezone_name or timezone_name != timezone_name.strip():
+            raise ValueError("Invalid timezone")
+        ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise HTTPException(status_code=422, detail="Choose a valid timezone before saving your voice settings.")
+    lock_active_owner(db,user.id); prefs=get_preferences(db,user.id)
     mark_edits(prefs,dict(writing_tone=writing_tone[:5000],audience=audience[:5000],topics=topics[:5000],things_to_avoid=things_to_avoid[:5000],example_posts=example_posts[:12000],preferred_post_length=max(30,min(preferred_post_length,4000)),timezone=timezone_name))
     db.commit()
     if 'application/json' in request.headers.get('accept', ''):
