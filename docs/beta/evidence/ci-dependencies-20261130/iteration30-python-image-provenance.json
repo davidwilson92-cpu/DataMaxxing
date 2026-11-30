@@ -1,0 +1,12 @@
+{
+  "image": "docker.io/library/python:3.12-slim",
+  "index_digest": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+  "linux_amd64_digest": "sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217",
+  "config_digest": "sha256:d497f3e5689c500c07dd6c13dee73cd21ed4da604e09ecd99059843c09ab8cd6",
+  "version_environment": [
+    "PYTHON_VERSION=3.12.16",
+    "PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c"
+  ],
+  "source": "https://registry-1.docker.io/v2/library/python/manifests/3.12-slim",
+  "scope": "Official registry manifests and config hashes verified; no image execution or vulnerability clearance"
+}

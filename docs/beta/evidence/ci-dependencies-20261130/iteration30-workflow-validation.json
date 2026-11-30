@@ -1,0 +1,20 @@
+{
+  "scope": "Local YAML and exact dependency review; no hosted workflow execution",
+  "workflows": [
+    {
+      "file": "app-store-screenshots.yml",
+      "verified_action_references": 2,
+      "only_reviewed_dependency_and_credential_persistence_changes": true
+    },
+    {
+      "file": "ios-beta.yml",
+      "verified_action_references": 2,
+      "only_reviewed_dependency_and_credential_persistence_changes": true
+    },
+    {
+      "file": "validate.yml",
+      "verified_action_references": 11,
+      "only_reviewed_dependency_and_credential_persistence_changes": true
+    }
+  ]
+}

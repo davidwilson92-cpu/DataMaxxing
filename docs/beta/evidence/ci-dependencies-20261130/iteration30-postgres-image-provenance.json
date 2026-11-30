@@ -1,0 +1,12 @@
+{
+  "image": "docker.io/library/postgres:18",
+  "index_digest": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+  "linux_amd64_digest": "sha256:32f5fdbf4d27ebe0d4552313126a593400f40b21bff207e43617b2305838bce3",
+  "config_digest": "sha256:71351f08f4be0e8675d0c8c35c7613b37a8e247e1a346e87ae06592cfa6e2b63",
+  "version_environment": [
+    "PG_MAJOR=18",
+    "PG_VERSION=18.7-1.pgdg13+5"
+  ],
+  "source": "https://registry-1.docker.io/v2/library/postgres/manifests/18",
+  "scope": "Registry manifests and config hashes verified; no image execution or vulnerability clearance"
+}

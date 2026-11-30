@@ -1,3 +1,13 @@
+# CI dependency review preparation — 30 November 2026
+
+CI_DEPENDENCY_REVIEW_20261130.md records the current workflow review. Current
+source had floating action tags, PostgreSQL and Python images despite historical
+pinning evidence below. Local preparation now pins verified upstream commits and
+registry digests and disables checkout credential persistence. This is not a
+hosted workflow, image execution, vulnerability-clearance or deployment pass.
+The pinned Linux Python image and local Windows test interpreter have different
+patch versions; Linux verification remains mandatory. All79 findings are retained.
+
 # Account timezone validation preparation — 30 November 2026
 
 Review-only shared timezone correction is recorded in
