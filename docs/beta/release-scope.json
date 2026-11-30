@@ -1,6 +1,6 @@
 {
   "authorised_on": "2026-10-10",
-  "candidate_review": "Review-only candidate: private reusable media selection in Studio/Campaign; frozen publication/schedule usage, clear status and deterministic AI evidence disclosure on web/native. Preserve approvals, ownership, consent, revisions and disabled customer charges. No deployment or distribution authorised by this task. Required application/PostgreSQL/native validation. Existing 79-gap register retained.",
+  "candidate_review": "Review-only Android browser-auth preparation: explicit Android callback/client registration, client-specific consent/configuration and fail-closed package/certificate association; unchanged iOS default and session controls. No deployment, provider grant, signing registration or distribution approved. Preserve all79 findings and charges off. SQLite import failure investigation and mandatory PostgreSQL/application checks remain open.",
   "commercial_ready": false,
   "external_beta_authorised_on": "2026-10-20",
   "files": {
@@ -208,10 +208,10 @@
     "ios/Zova/NativeScheduleView.swift": "19be6e4190032a5349841a42cbf36929e1fee1dfcdcba45ba0ff8b2f6c7d26e7",
     "nova/static/nova.css": "61222817f1bbdce5bd4c46d1cef907f59ec887b575597081b16b31662e3cbeca",
     "infra/aws/README.md": "88a0b84e4d5f2320900719bafa59e3b8b0b3662a6ba3fe51b4f7a625bc948555",
-    "nova/mobile_auth.py": "d826d9039666045d54ec72e7a4f7ce82021b3b2bca1af6cc0df27064c52b6d72",
+    "nova/mobile_auth.py": "78510a5a3b4570c2b3de7311ada08a8811d16d0c1928ce012bddd1b9c9a04ad5",
     "nova/templates/account_deletion.html": "2dc04862e025857067a3dd0ced44184bedd5522f0e9bb4e2c057cf8ceeb73863",
     "tests/account_fields_browser.cjs": "199eb62ac643a11ff7d6eebb49a93ec306fc4334c085a0146b59edf2c2a8b144",
-    "nova/mobile_shell.py": "4fcb2a6dca9ef92018fc5c156dce06924ce5a231ab8f5f8991cb6b917fb09d0e",
+    "nova/mobile_shell.py": "dcbea3de2c6f2b1f8ac90ef058bb8a3e957638e5982e2c356dbe175af5cbb6fc",
     "nova/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "ios/Zova/NativeProductFixtures.swift": "60485e1aef44d94280ec394c67f3f467141e9ff198876f94bd7206df1eacef83",
     "tests/test_studio_fork_pending.py": "3e7f8021fa99cc8a1c2b0a0ea98c3f876d5c40526f10b90a94d7efcfab636187",
@@ -254,7 +254,7 @@
     "tests/test_release_product.py": "553bf8593de49239072ca2153d4e129709d0f6c30ddbc60073094595e70089e8",
     "ios/project.yml": "3c073a0fe5c69985c0db1e8e830351bb83669a72c58735d02a1b4c475ce579e3",
     "nova/templates/brand_switch.html": "965868c7544e11f3b19ac6fabcbb652a3465c4723b20d8a2c515f103c1bbd3c4",
-    "docs/beta/KNOWN_GAPS.md": "6c8d6cc47f725f8dba209c6af270d63a95797d08d7d95ec97fd8dce1c7f78e64",
+    "docs/beta/KNOWN_GAPS.md": "e8be83e8509840f0f9da9f25a9aa7eb45b3e01e87ddd168ab4576cdccf570811",
     "tests/test_performance_commercial.py": "535e6755c4a29e9e251c813e6960eeaae0d905a0bf23dbf9ff3f9306cd0353c6",
     "nova/templates/ai_privacy.html": "a3302fc8d38802449603b7a4b91ad8fd89dd6790a9b6d12e838a865f3423aa45",
     "scripts/native_brand_assets.cjs": "4a9f515638138955bcd00a8ac001d0f06a60ff2fa2803c79ebc27d5677d5ee6c",
@@ -373,7 +373,8 @@
     "tests/confidence_browser.cjs": "facab7c8cf5eb15993b04ced78586a73bff71ce9404e0847f762a1a3341eb984",
     "tests/confidence_preview.py": "66b6fec6a081f32a5d523d5cb4460ced1a59ee16002065f5d02b95d65cccc67c",
     "tests/test_confidence_media_learning.py": "9c7978f459c3d0e420560f4d11870ff891ff1b63e53cc9baa6405d6096a671d1",
-    "tests/test_first_draft_brief.py": "8f8fe00fcf52de75ecaa258316ff92bb2d6fb8154440528b734961c3f06bd72b"
+    "tests/test_first_draft_brief.py": "8f8fe00fcf52de75ecaa258316ff92bb2d6fb8154440528b734961c3f06bd72b",
+    "tests/test_android_auth.py": "f1372382c167de11c29afb5859ce2a2b8ee8590b52d178c8931ba750b4d7a1b2"
   },
   "release_class": "limited-beta",
   "reviewed_update": "2026-10-27 native QA gap fixes; first candidate passed application and native CI, visual review found tab-label wrapping and sheet text-size test weakness. Follow-up applies Large Content Viewer to compact tabs, verifies UIKit text-size in sheets, and preserves a strictly validated deletion receipt after sign-out. Backend/auth/billing unchanged. Fresh follow-up CI pending; external release held, charges disabled, all 79 commercial findings retained.",

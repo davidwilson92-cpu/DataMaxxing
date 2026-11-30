@@ -21,7 +21,7 @@ from sqlalchemy import select, update
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from .db import MobileHandoff, MobileSession, SessionLocal, SocialConnection, User, get_db, utcnow
-from .mobile_auth import enabled, future, native_user, require_enabled
+from .mobile_auth import enabled, future, native_user, require_enabled, configured_redirect
 from .security import current_user, hash_api_key, session_secret, user_from_session
 
 router = APIRouter()
@@ -97,9 +97,12 @@ class HandoffRequest(BaseModel):
 
 
 @router.get('/api/v1/native-config')
-def config():
-    return {'enabled': enabled(), 'api_version': 1, 'client_id': 'zova-ios',
-            'redirect_uri': os.environ.get('ZOVA_IOS_REDIRECT_URI', '') if enabled() else '',
+def config(client_id: str = 'zova-ios'):
+    if client_id not in {'zova-ios', 'zova-android'}:
+        raise HTTPException(400, 'Unrecognised mobile client')
+    callback = configured_redirect(client_id) if enabled() else ''
+    return {'enabled': enabled() and (client_id == 'zova-ios' or bool(callback)), 'api_version': 1, 'client_id': client_id,
+            'redirect_uri': callback,
             'review_required': True, 'native_billing': False}
 
 
@@ -313,6 +316,7 @@ def browser_accept(ticket: str, request: Request, proof: str = Form(...), decisi
 
 
 @router.get('/mobile/callback', include_in_schema=False)
+@router.get('/mobile/android/callback', include_in_schema=False)
 def callback(request: Request):
     if request.query_params.get('social') in {'connected', 'cancelled', 'connection_failed', 'no_pages'}:
         return HTMLResponse('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Return to Zova</title><link rel="stylesheet" href="/static/mobile-auth.css?v=20261019-dark"></head><body><main><h1>Return to Zova</h1><p>Your connection flow has finished. If the app did not reopen, close this browser and open Zova. Your connection status refreshes automatically.</p></main></body></html>')
@@ -325,6 +329,20 @@ def association():
     if not enabled() or not re.fullmatch(r'[A-Z0-9]{10}\.[A-Za-z0-9.-]+', app_id):
         raise HTTPException(404, 'Not found')
     return JSONResponse({'applinks': {'details': [{'appIDs': [app_id], 'components': [{'/': '/mobile/callback', 'comment': 'Zova native sign-in only'}]}]}, 'webcredentials': {'apps': [app_id]}})
+
+
+@router.get('/.well-known/assetlinks.json', include_in_schema=False)
+def android_association():
+    package = os.environ.get('ZOVA_ANDROID_PACKAGE_NAME', '')
+    fingerprints = [value.strip().upper() for value in os.environ.get('ZOVA_ANDROID_SHA256_CERT_FINGERPRINTS', '').split(',')]
+    if (not enabled() or not configured_redirect('zova-android')
+            or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+', package)
+            or not 1 <= len(fingerprints) <= 4
+            or any(not re.fullmatch(r'(?:[A-F0-9]{2}:){31}[A-F0-9]{2}', value) for value in fingerprints)):
+        raise HTTPException(404, 'Not found')
+    return JSONResponse([{'relation': ['delegate_permission/common.handle_all_urls'],
+                          'target': {'namespace': 'android_app', 'package_name': package,
+                                     'sha256_cert_fingerprints': list(dict.fromkeys(fingerprints))}}])
 
 
 class NativeBillingMiddleware(BaseHTTPMiddleware):

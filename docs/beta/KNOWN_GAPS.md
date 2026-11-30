@@ -1,3 +1,13 @@
+# Android browser-auth preparation — 30 November 2026
+
+Review-only Android client registration and association preparation is recorded in
+ANDROID_AUTH_PREPARATION_20261130.md. No deployment, package/certificate registration,
+provider grant or distribution has occurred. Native Android browser handling and
+real app-link/Apple/provider acceptance remain incomplete. Initial focused backend
+tests pass; broader SQLite validation exposed an intermittent campaign-media import
+failure, retained for diagnosis. PostgreSQL/application CI remains required.
+Keep all 79 historical findings, existing iOS flows and disabled charges unchanged.
+
 # Publishing confidence, media reuse and evidence — 10 November 2026
 
 Review-only candidate on `codex/confidence-media-learning-20261110`. Private saved-media

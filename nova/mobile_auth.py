@@ -34,13 +34,26 @@ def require_enabled():
         raise HTTPException(404, 'Not found')
 
 
+def configured_redirect(client_id):
+    variable = {'zova-ios': 'ZOVA_IOS_REDIRECT_URI',
+                'zova-android': 'ZOVA_ANDROID_REDIRECT_URI'}.get(client_id)
+    configured = os.environ.get(variable, '') if variable else ''
+    # Only operator-registered exact HTTPS callbacks; never derive one from a request.
+    try:
+        parts = urlsplit(configured)
+        valid = (configured and not re.search(r'[\s\\]', configured)
+                 and parts.scheme == 'https' and parts.hostname and parts.username is None
+                 and parts.password is None and '?' not in configured and '#' not in configured
+                 and parts.port in (None, 443) and parts.path.startswith('/'))
+    except ValueError:
+        valid = False
+    return configured if valid else ''
+
+
 def validate_client(client_id, redirect_uri):
     require_enabled()
-    configured = os.environ.get('ZOVA_IOS_REDIRECT_URI', '')
-    parts = urlsplit(configured)
-    if (client_id != 'zova-ios' or not configured or redirect_uri != configured
-            or parts.scheme != 'https' or not parts.hostname or parts.username
-            or parts.password or parts.query or parts.fragment):
+    configured = configured_redirect(client_id)
+    if not configured or redirect_uri != configured:
         raise HTTPException(400, 'Unrecognised mobile callback')
 
 
@@ -102,10 +115,11 @@ def consent(grant_id: str, request: Request):
     if not user:
         return RedirectResponse('/login?'+urlencode({'next':'/mobile/authorize/'+grant_id}), 303)
     proof = consent_proof(grant_id, token)
-    return HTMLResponse(f'''<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in to Zova for iOS</title>
+    platform = 'Android' if grant.client_id == 'zova-android' else 'iOS'
+    return HTMLResponse(f'''<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in to Zova for {platform}</title>
     <link rel="stylesheet" href="/static/mobile-auth.css?v=20261019-dark"></head><body><main>
     <img src="/static/zova-mark.svg" alt="Zova" width="48" height="48">
-    <h1>Continue to Zova for iOS</h1><p>Sign in as <strong>{html.escape(user.email)}</strong>.</p>
+    <h1>Continue to Zova for {platform}</h1><p>Sign in as <strong>{html.escape(user.email)}</strong>.</p>
     <p>Your drafts, strategy and connected accounts will be available in the app. Posting still needs your approval.</p>
     <form method="post"><input type="hidden" name="proof" value="{proof}"><button type="submit">Continue to the app</button></form>
     <p><a href="/login?next=/mobile/authorize/{html.escape(grant_id)}">Use a different account</a></p>
