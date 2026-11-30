@@ -1,7 +1,6 @@
 """Validate bounded media before persisting any part of an upload batch."""
 import io
 import warnings
-import av
 from PIL import Image, UnidentifiedImageError
 from fastapi import HTTPException
 
@@ -45,6 +44,12 @@ def validate_bytes(data,mime):
     else:
         valid=(data.startswith(b'\x1a\x45\xdf\xa3') if mime=='video/webm' else data[4:8] in ({b'ftyp',b'moov',b'mdat',b'wide'} if mime=='video/quicktime' else {b'ftyp'}))
         if not valid: raise HTTPException(400,'Video content does not match the selected file type.')
+        try:
+            import av
+        except ImportError:
+            # A video-decoder outage must neither accept unvalidated video nor
+            # prevent independently validated images from being uploaded.
+            raise HTTPException(503,'Video validation is temporarily unavailable. Please try again later.') from None
         try:
             with av.open(io.BytesIO(data)) as container:
                 if not container.streams.video:raise ValueError('No video stream')

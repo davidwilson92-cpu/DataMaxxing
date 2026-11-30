@@ -1,3 +1,10 @@
+# Media decoder isolation preparation — 30 November 2026
+
+See MEDIA_DECODER_ISOLATION_20261130.md. Image validation is independent of video
+decoder imports; decoder outage fails video safely before writes. Synthetic fault
+injection is not a diagnosis or closure of the historical intermittent ImportError.
+Full candidate validation remains required; all79 findings and release gates remain.
+
 # CI dependency review preparation — 30 November 2026
 
 CI_DEPENDENCY_REVIEW_20261130.md records the current workflow review. Current
