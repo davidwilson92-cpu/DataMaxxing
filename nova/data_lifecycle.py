@@ -24,7 +24,7 @@ ERASE_FIELDS={
     models.ScheduledPost:['content_json','error','post_url','platform_post_id','media_asset_ids_json'],
     models.SocialConnection:['account_id','username','display_name','encrypted_access_token','encrypted_refresh_token','encrypted_audio_user_token','metadata_json','scope'],
 }
-ERASE_ROWS=[models.DraftCreationOperation,models.GenerationOperation,models.CampaignBriefDraft,models.CampaignPreview,models.Campaign,models.DiscoveryJob,models.AIConsent,models.SeriesApproval,models.SeriesOccurrence,models.ContentSeries,models.StrategyAction,
+ERASE_ROWS=[models.BrandCreationOperation,models.DraftCreationOperation,models.GenerationOperation,models.CampaignBriefDraft,models.CampaignPreview,models.Campaign,models.DiscoveryJob,models.AIConsent,models.SeriesApproval,models.SeriesOccurrence,models.ContentSeries,models.StrategyAction,
     models.Strategy,models.PerformanceSnapshot,models.AuthIdentity,models.RecoveryToken,models.EmailVerification,
     models.OAuthState,models.PendingConnection,models.ProductEvent]
 
@@ -33,6 +33,7 @@ def empty_field(name):
     return ('[]' if name in {'platforms_json','media_asset_ids_json'} else '{}') if name.endswith('_json') else ''
 
 EXPORT = {
+    models.BrandCreationOperation: ['operation_id','status','requested_name','result_brand_id','result_identity','created_at'],
     models.DraftCreationOperation: ['brand_id','operation_id','status','result_draft_id','result_revision','result_created_at','created_at'],
     models.GenerationOperation: ['brand_id','operation_id','status','input_draft_id','result_draft_id','result_revision','created_at','updated_at'],
     models.CampaignBriefDraft: ['brand_id','payload_json'],

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from uuid import uuid4
 from datetime import datetime, timezone
 from fastapi import Request
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, create_engine, select
@@ -37,6 +38,21 @@ class Brand(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('nova_users.id'), index=True)
     name: Mapped[str] = mapped_column(String(100))
+    creation_identity: Mapped[str | None] = mapped_column(String(36), nullable=True, default=lambda: str(uuid4()))
+
+
+class BrandCreationOperation(Base):
+    """Account-scoped, non-expiring receipt; never infer creation from a matching name."""
+    __tablename__ = 'zova_brand_creation_operations'
+    __table_args__ = (UniqueConstraint('user_id', 'operation_id'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('nova_users.id'), index=True)
+    operation_id: Mapped[str] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(20))
+    requested_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    result_brand_id: Mapped[int | None] = mapped_column(ForeignKey('zova_brands.id', ondelete='SET NULL'), nullable=True)
+    result_identity: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class BrandVoice(BrandScoped, Base):

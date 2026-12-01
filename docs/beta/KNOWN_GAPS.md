@@ -1,3 +1,11 @@
+# Brand creation recovery preparation
+
+BRAND_CREATION_RECOVERY_PREPARATION.md documents review-only durable account-scoped
+creation/cancellation receipts and a small additive schema. Legacy last-slot reply
+loss is reproduced; focused synthetic SQLite/PostgreSQL checks pass. Full exact
+candidate/hosted validation, Android adoption, deployment and live acceptance remain
+required. All79 findings remain; this does not close brand rename or commercial gates.
+
 # Generation result identity follow-up — 1 December 2026
 
 Outcome receipts expose their existing creation timestamp so Android can reject

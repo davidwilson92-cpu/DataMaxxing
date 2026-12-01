@@ -427,6 +427,29 @@ def create_brand(request:Request,name:Annotated[str,Form()],db:Session=Depends(g
     response.set_cookie('zova_brand',str(row.id),httponly=True,secure=base_url().startswith('https://'),samesite='lax',max_age=30*86400)
     return response
 
+
+class BrandCreateRequest(BaseModel):
+    model_config = {'extra': 'forbid'}
+    name: str = Field(strict=True, min_length=1, max_length=1000)
+
+
+@app.post('/api/brand-creations/{operation_id}')
+def api_brand_creation(operation_id:UUID,body:BrandCreateRequest,request:Request,db:Session=Depends(get_db)):
+    from .brand_creation import create
+    return create(db,current_user(request),operation_id,body.name)
+
+
+@app.get('/api/brand-creations/{operation_id}')
+def api_brand_creation_outcome(operation_id:UUID,request:Request,db:Session=Depends(get_db)):
+    from .brand_creation import outcome
+    return outcome(db,current_user(request).id,operation_id)
+
+
+@app.post('/api/brand-creations/{operation_id}/cancel')
+def api_cancel_brand_creation(operation_id:UUID,request:Request,db:Session=Depends(get_db)):
+    from .brand_creation import cancel
+    return cancel(db,current_user(request),operation_id)
+
 @app.post('/brands/switch')
 def switch_brand(request:Request,brand_id:Annotated[int,Form()],db:Session=Depends(get_db)):
     from .db import Brand
