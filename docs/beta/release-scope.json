@@ -178,7 +178,7 @@
     "scripts/synthetic_recovery.py": "471cb7f57f3f3d6de40960d59a6dcadebbea9c8d157546d4cdef278ec4fe460d",
     "nova/recommendation_basis.py": "00a9a8bd1d6917d45b039b5b890959c4cbdedf3b036960eb1b50b570863ee33e",
     "nova/templates/work_summary.html": "f695157a672a8653ff5930a7921ed9812f2af5f4901b79ab27bd2d799c3ee102",
-    "docs/beta/KNOWN_GAPS.md": "a48dfc6635724da289e926e51587d53fe871d7c6d45a6771eff0fcf3f0c18dae",
+    "docs/beta/KNOWN_GAPS.md": "e56a5e214639efa8ea5a1c1c3e4f69ab61bcb9054d5b597704f50172439b61a8",
     "nova/media_inspection.py": "997fdcb8401343a45b2063f6c0e7ecdc4aa1f453e7932dc5f0efaa6eaeab229f",
     "nova/instagram_audio.py": "02bfb167fea77b5d7757ff9bd6b2602f9a30d0c07e614fe68d89b764e9b362c5",
     "nova/templates/instagram_music.html": "9676844f434573f5c2d65e122e93df5b9b053106a0ec00ee3c6208528cc80592",
@@ -378,8 +378,8 @@
     ".gitattributes": "64fcd23fa58cbdc3fcf7764de36a61437f2c59f1b1546b98966715c42165fe33",
     "tests/test_generation_expected_revision.py": "caa4607c91178145c28690d974141843bdc1ee6e3607a4304419f983008ea5ba",
     "tests/test_generation_invalid_target.py": "49a1fa710b4f2efbdf99777e6b70af1952b8595f4cecff7f5844f7e596eebbb0",
-    "nova/generation_recovery.py": "a4e602e33bdde7867b697184e29624b88a8aebd0038df7b4851013091220fdce",
-    "tests/test_generation_recovery.py": "42bab421464a7d695249e7bf300c7ed34ab1cd6cbc921b8a4c5f5030b61e5ced"
+    "nova/generation_recovery.py": "82ddc405ac0a32fcdebc2d482b1a09cf4aacd543bfa1d9b5f32d44b5ba733998",
+    "tests/test_generation_recovery.py": "d16dcca18b13fcb9e0a1b52c6508b9baed8e44094b1fdd14ae3d1acd36e9342a"
   },
   "release_class": "limited-beta",
   "reviewed_update": "2026-10-27 native QA gap fixes; first candidate passed application and native CI, visual review found tab-label wrapping and sheet text-size test weakness. Follow-up applies Large Content Viewer to compact tabs, verifies UIKit text-size in sheets, and preserves a strictly validated deletion receipt after sign-out. Backend/auth/billing unchanged. Fresh follow-up CI pending; external release held, charges disabled, all 79 commercial findings retained.",
