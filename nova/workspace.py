@@ -24,9 +24,28 @@ def draft_kind(row):
     return 'post'
 
 
-def delete_unsubmitted_draft(db,row):
+def delete_unsubmitted_draft(db,row,*,auth_version,expected_revision=None,expected_created_at=None):
     from .db import Publication,PublishReview,ScheduledPost,Activity
-    if row.status not in EDITABLE or any(db.scalar(select(model.id).where(model.draft_id==row.id).limit(1)) for model in (Publication,ScheduledPost,Activity)):
+    from .generation_recovery import lock_account
+    # Capture the record the caller observed, before waiting for another writer.
+    identity=(row.id,row.user_id,row.brand_id,row.created_at,row.revision,row.status)
+    lock_account(db,identity[1],auth_version)
+    if ((expected_revision is not None and expected_revision!=identity[4])
+            or (expected_created_at is not None and expected_created_at!=identity[3].isoformat())):
+        db.rollback()
+        raise HTTPException(409,'This draft changed. Refresh it and review the current version before deleting.')
+    # PostgreSQL FOR UPDATE also excludes new FK references while delivery records
+    # are checked. SQLite's account write lock serializes writers for this transaction.
+    # Reviewed publishing, recoverable generation and erasure take the account lock first.
+    row=db.scalar(select(Draft).where(Draft.id==identity[0],Draft.user_id==identity[1],
+        Draft.brand_id==identity[2],Draft.created_at==identity[3],Draft.revision==identity[4],
+        Draft.status==identity[5]).with_for_update().execution_options(populate_existing=True))
+    if row is None:
+        db.rollback()
+        raise HTTPException(409,'This draft changed. Refresh it and review the current version before deleting.')
+    # Even legacy mis-scoped delivery references protect history. Presence only;
+    # no foreign content is returned or mutated.
+    if row.status not in EDITABLE or any(db.scalar(select(model.id).where(model.draft_id==row.id).limit(1).execution_options(all_brands=True)) for model in (Publication,ScheduledPost,Activity)):
         raise HTTPException(409,'This draft has delivery records and is retained in your history.')
     # Keep operation tombstones, but sever deleted content references and fence
     # pending provider replies before deleting the draft (also on SQLite).

@@ -417,3 +417,21 @@ Android durable journal/adoption, process-death/native integration, production
 preparation/deployment, backup replay reconciliation and real-device acceptance
 remain required. No broad account/service/RLS migration, provider/billing action,
 deployment or commercial approval. All79 inherited findings remain retained.
+
+
+## Draft deletion identity and history — 1 December 2026 review preparation
+
+Both databases reproduced in-flight deletion of a replaced record, newer edit and
+scheduled status; initial4failuresSQLite9.75s/PostgreSQL10.81s included missing checked
+route. Account-version and locked record identity/revision/status now fence cleanup.
+New DELETE /api/drafts/{id}/checked requires the user's reviewed revision/creation
+identity and advertises draft_identity_delete:1. Browser/legacy APIs share in-flight
+protection but retain pre-read stale-screen exposure. Mis-scoped legacy delivery
+references also block deletion (additional SQLite baseline1fail7.16s). Tombstone
+cleanup is atomic; reviewed publication/deletion races exercise both orderings with
+synthetic adapters. Fixture failures and corrections are retained in iteration92.
+Final focused99checks SQLite67.38s/PostgreSQL71.16s passed, plus3checked-ID bound
+checks SQLite6.88s. Exact full/hosted verification and Android adoption remain
+required. See DRAFT_DELETE_IDENTITY_PREPARATION.md. No schema/dependency migration,
+production data deletion, deployment, real delivery, charges or commercial approval.
+All79 inherited findings retained; other mutation and legacy input boundaries remain.

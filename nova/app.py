@@ -1050,6 +1050,9 @@ class DraftSaveRequest(BaseModel):
 class CheckedDraftSaveRequest(DraftSaveRequest):
     revision:int=Field(ge=0,le=2**63-1,strict=True)
     expected_created_at:str=Field(min_length=1,max_length=64,strict=True)
+class CheckedDraftDeleteRequest(BaseModel):
+    revision:int=Field(ge=0,le=2**63-1,strict=True)
+    expected_created_at:str=Field(min_length=1,max_length=64,strict=True)
 class LegacyPostRequest(BaseModel):
     text:str=Field(min_length=1,max_length=280); approved:bool=False
 
@@ -1420,7 +1423,19 @@ def api_delete_draft(draft_id:int,request:Request,db:Session=Depends(get_db)):
     if not row or row.user_id!=user.id:raise HTTPException(404,"Draft not found")
     if row.status not in {"draft","failed","cancelled"}:raise HTTPException(409,"Published or scheduled drafts are retained in your history")
     from .workspace import delete_unsubmitted_draft
-    delete_unsubmitted_draft(db,row);return Response(status_code=204)
+    delete_unsubmitted_draft(db,row,auth_version=user.auth_version);return Response(status_code=204)
+
+@app.delete("/api/drafts/{draft_id}/checked",status_code=204)
+def api_delete_checked_draft(draft_id:int,body:CheckedDraftDeleteRequest,request:Request,db:Session=Depends(get_db)):
+    user=current_user(request)
+    if not 0<draft_id<=2**63-1:raise HTTPException(422,"Invalid draft identifier")
+    row=db.get(Draft,draft_id)
+    if not row or row.user_id!=user.id:raise HTTPException(404,"Draft not found")
+    if row.status not in {"draft","failed","cancelled"}:raise HTTPException(409,"Published or scheduled drafts are retained in your history")
+    from .workspace import delete_unsubmitted_draft
+    delete_unsubmitted_draft(db,row,auth_version=user.auth_version,
+        expected_revision=body.revision,expected_created_at=body.expected_created_at)
+    return Response(status_code=204)
 
 @app.post("/drafts/{draft_id}/delete")
 def delete_draft_page(draft_id:int,request:Request,db:Session=Depends(get_db)):
@@ -1428,7 +1443,7 @@ def delete_draft_page(draft_id:int,request:Request,db:Session=Depends(get_db)):
     if not row or row.user_id!=user.id:raise HTTPException(404,"Draft not found")
     if row.status not in {"draft","failed","cancelled"}:return RedirectResponse("/drafts?error=Published+and+scheduled+items+remain+in+your+history",303)
     from .workspace import delete_unsubmitted_draft
-    try:delete_unsubmitted_draft(db,row)
+    try:delete_unsubmitted_draft(db,row,auth_version=user.auth_version)
     except HTTPException:return RedirectResponse("/drafts?error=This+draft+has+delivery+records+and+is+retained",303)
     return RedirectResponse("/drafts?deleted=1",303)
 
