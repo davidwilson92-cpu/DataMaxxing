@@ -1296,6 +1296,27 @@ def api_schedule(body:ScheduleRequest,request:Request,db:Session=Depends(get_db)
     user=current_user(request);subscription_guard(user)
     return confirm_review(db,user.id,body,'schedule',publish_platform)
 
+@app.get('/api/draft-creations/{operation_id}')
+def api_draft_creation_outcome(operation_id:UUID,request:Request,db:Session=Depends(get_db)):
+    from .draft_creation import outcome
+    return outcome(db,current_user(request).id,operation_id)
+
+
+@app.post('/api/draft-creations/{operation_id}')
+def api_draft_creation(operation_id:UUID,body:dict,request:Request,db:Session=Depends(get_db)):
+    from .draft_creation import create
+    user=current_user(request)
+    if body:
+        raise HTTPException(422,'Draft creation accepts an empty object only')
+    return create(db,user,operation_id,subscription_guard)
+
+
+@app.post('/api/draft-creations/{operation_id}/cancel')
+def api_cancel_draft_creation(operation_id:UUID,request:Request,db:Session=Depends(get_db)):
+    from .draft_creation import cancel
+    return cancel(db,current_user(request),operation_id)
+
+
 @app.post("/api/drafts")
 def api_create_draft(request:Request,db:Session=Depends(get_db)):
     user=current_user(request); subscription_guard(user)

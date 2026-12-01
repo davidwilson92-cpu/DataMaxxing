@@ -250,6 +250,19 @@ class Draft(BrandScoped, Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class DraftCreationOperation(BrandScoped, Base):
+    """Content-free receipts retained to prevent replay of empty draft creation."""
+    __tablename__ = 'zova_draft_creation_operations'
+    __table_args__ = (UniqueConstraint('user_id', 'brand_id', 'operation_id'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    operation_id: Mapped[str] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(20))
+    result_draft_id: Mapped[int | None] = mapped_column(ForeignKey('nova_drafts.id', ondelete='SET NULL'), nullable=True, index=True)
+    result_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    result_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class GenerationOperation(BrandScoped, Base):
     """Durable generation authority; retained tombstones prevent request replay."""
     __tablename__ = 'zova_generation_operations'

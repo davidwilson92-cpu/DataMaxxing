@@ -401,3 +401,19 @@ migration, provider/billing activity, broad account/RLS change or commercial app
 All79 inherited findings retained. Other mutation identity boundaries, legacy-client
 pre-read replacement, creation lost-ack idempotency and real-device/live acceptance
 remain open.
+
+
+## Durable empty-draft creation — 1 December 2026 review preparation
+
+New scoped UUID creation receipts atomically commit with the empty draft. Retry
+returns its original revision/identity; cancellation fences delayed creation;
+deleted/reused IDs cannot be replayed into new drafts. Account-version lock and
+existing assisted export/erasure cover metadata. Capability draft_creation_recovery:1
+is additive; legacy POST /api/drafts remains compatible and lacks replay protection.
+Baseline1failed/1passed3.35s; focused89SQLite50.68s/89PostgreSQL53.99s passed with
+2dependency warnings each. Schema/unauthenticated/full exact-candidate evidence is
+retained separately under iteration88. See DRAFT_CREATION_RECOVERY_PREPARATION.md.
+Android durable journal/adoption, process-death/native integration, production
+preparation/deployment, backup replay reconciliation and real-device acceptance
+remain required. No broad account/service/RLS migration, provider/billing action,
+deployment or commercial approval. All79 inherited findings remain retained.

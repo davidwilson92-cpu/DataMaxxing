@@ -30,7 +30,8 @@ def delete_unsubmitted_draft(db,row):
         raise HTTPException(409,'This draft has delivery records and is retained in your history.')
     # Keep operation tombstones, but sever deleted content references and fence
     # pending provider replies before deleting the draft (also on SQLite).
-    from .db import GenerationOperation
+    from .db import GenerationOperation, DraftCreationOperation
+    db.execute(update(DraftCreationOperation).where(DraftCreationOperation.user_id==row.user_id,DraftCreationOperation.brand_id==row.brand_id,DraftCreationOperation.result_draft_id==row.id).values(result_draft_id=None))
     db.execute(update(GenerationOperation).where(GenerationOperation.user_id==row.user_id,GenerationOperation.brand_id==row.brand_id,GenerationOperation.input_draft_id==row.id,
         GenerationOperation.status=='pending').values(status='cancelled'))
     db.execute(update(GenerationOperation).where(GenerationOperation.user_id==row.user_id,GenerationOperation.brand_id==row.brand_id,GenerationOperation.input_draft_id==row.id).values(input_draft_id=None))
