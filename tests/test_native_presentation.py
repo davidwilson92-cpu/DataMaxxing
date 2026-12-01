@@ -28,6 +28,7 @@ def test_native_account_contract_exposes_only_owned_presentation(native):
     assert reply.status_code == 200, reply.text
     data = reply.json()
     assert data['presentation_version'] == 1
+    assert data['capabilities']['generation_expected_revision'] == 1
     assert data['profile']['id'] == uid
     assert data['connections'][0]['name'] == 'Creator name'
     assert data['billing']['native_purchases'] is False
@@ -122,6 +123,26 @@ def test_native_deletion_proof_is_bound_to_this_session(native):
     proof = client.get('/api/native/deletion-confirmation').json()['proof']
     reply = web.post('/account/deletion', data={'confirmation':'DELETE', 'current_password':'old-password-123', 'proof':proof})
     assert reply.status_code == 400
+
+
+def test_native_checked_generation_keeps_device_origin_and_revision_boundaries(native, monkeypatch):
+    import nova.app as module
+    client, _, _, pair = native
+    draft = client.post('/api/drafts', json={}).json()
+    payload = {'draft_id': draft['id'], 'expected_revision': draft['revision'],
+               'brief': 'Synthetic checked generation', 'platforms': ['instagram']}
+    calls = []
+    monkeypatch.setattr(module.ai, 'generate_variants', lambda **kw:
+        calls.append(kw) or {'instagram': {'posts': ['Synthetic native copy']}})
+    assert client.post('/api/ai/generate-checked', json=payload,
+        headers={'Origin': 'https://untrusted.example'}).status_code == 403
+    assert TestClient(app).post('/api/ai/generate-checked', json=payload).status_code == 401
+    assert calls == []
+    assert client.post('/api/ai/generate-checked', json=payload).status_code == 200
+    assert client.post('/api/ai/generate-checked', json=payload).status_code == 409
+    assert len(calls) == 1
+    assert client.post('/api/v1/auth/logout', headers={'Authorization': 'Bearer ' + pair['access_token']}).status_code == 204
+    assert client.post('/api/ai/generate-checked', json=payload).status_code == 401
 
 
 def test_native_history_pagination_retains_owner_filter_and_revisions(native):

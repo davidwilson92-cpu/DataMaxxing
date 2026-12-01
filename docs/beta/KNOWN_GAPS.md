@@ -1,3 +1,12 @@
+# Generation revision preparation — 1 December 2026
+
+Review-only existing-draft expected_revision enforcement and native capability
+advertising are documented in GENERATION_REVISION_PREPARATION_20261201.md.
+Stale-client overwrite was reproduced locally. Legacy requests without a revision,
+deployed enforcement, mixed-version rollback, full candidate validation and real
+cross-device acceptance remain open. Android's corresponding capability guard is
+not proof of deployed protection. All79 inherited findings are retained.
+
 # Media decoder isolation preparation — 30 November 2026
 
 See MEDIA_DECODER_ISOLATION_20261130.md. Image validation is independent of video

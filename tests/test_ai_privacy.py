@@ -12,7 +12,7 @@ def real_permission_gate(monkeypatch):
 
 
 @pytest.mark.parametrize('path', [
-    '/api/ai/generate', '/api/ai/rewrite', '/api/ai/schedule', '/api/voice/learn',
+    '/api/ai/generate', '/api/ai/generate-checked', '/api/ai/rewrite', '/api/ai/schedule', '/api/voice/learn',
     '/api/voice/scan-socials', '/api/conversation/plan', '/api/insights',
     '/api/strategy/propose', '/api/strategy/recommend',
     '/api/strategy/actions/1/draft', '/api/series/occurrences/1/draft',

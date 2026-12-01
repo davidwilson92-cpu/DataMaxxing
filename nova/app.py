@@ -960,11 +960,14 @@ class GenerateRequest(BaseModel):
     brief:str=Field(min_length=1,max_length=12000); instruction:str=Field(default="",max_length=5000); platforms:list[str]; thread_length:int=1; link_url:str=""; draft_id:int|None=None
     source_draft_id:int|None=Field(default=None,gt=0)
     source_revision:int|None=Field(default=None,ge=0)
+    expected_revision:int|None=Field(default=None,ge=0,strict=True)
     @field_validator("thread_length")
     @classmethod
     def valid_thread(cls,v:int): return v if v in {1,3,5} else 1
     @model_validator(mode='after')
     def valid_source(self):
+        if self.expected_revision is not None and self.draft_id is None:
+            raise ValueError('An expected revision requires an existing target draft.')
         if (self.source_draft_id is None) != (self.source_revision is None):
             raise ValueError('A source draft requires its saved revision.')
         if self.source_draft_id is not None and self.draft_id is not None:
@@ -1114,13 +1117,18 @@ from .media_delivery import router as media_delivery_router
 app.include_router(media_delivery_router)
 
 @app.post("/api/ai/generate")
+@app.post("/api/ai/generate-checked")
 def api_generate(body:GenerateRequest,request:Request,db:Session=Depends(get_db)):
+    if request.url.path == '/api/ai/generate-checked' and (body.draft_id is None or body.expected_revision is None):
+        raise HTTPException(422,'Checked generation requires an existing draft and its saved revision.')
     with allowances.ai_action(db,current_user(request).id):
         from .workspace import EDITABLE, clean_workspace
         user=current_user(request); subscription_guard(user); platforms=_validate_platforms(body.platforms); prefs=get_preferences(db,user.id)
         row=db.get(Draft,body.draft_id) if body.draft_id else None
         if body.draft_id and (not row or row.user_id!=user.id):raise HTTPException(404,'Draft not found')
         if row and row.status not in EDITABLE:raise HTTPException(409,'This draft is already submitted.')
+        if row and body.expected_revision is not None and row.revision!=body.expected_revision:
+            raise HTTPException(409,'This draft changed. Open the latest saved version before generating.')
         source=db.get(Draft,body.source_draft_id) if body.source_draft_id is not None else None
         if body.source_draft_id is not None:
             if not source or source.user_id!=user.id:raise HTTPException(404,'Source draft not found')
