@@ -648,15 +648,12 @@ def drafts_page(request:Request,db:Session=Depends(get_db)):
 @app.post('/drafts/{draft_id}/title')
 def rename_draft(draft_id:int,request:Request,title:str=Form(...),revision:int=Form(...),db:Session=Depends(get_db)):
     user=current_user(request)
+    if not 0<draft_id<=2**63-1:raise HTTPException(422,'Invalid draft identifier')
     row=db.get(Draft,draft_id)
     if not row or row.user_id!=user.id:raise HTTPException(404,'Draft not found')
-    title=' '.join(title.split())
-    if not title or len(title)>120:raise HTTPException(400,'Use a title between 1 and 120 characters.')
-    changed=db.execute(update(Draft).where(Draft.id==draft_id,Draft.user_id==user.id,Draft.revision==revision).values(title=title,revision=Draft.revision+1,updated_at=utcnow()).execution_options(synchronize_session=False))
-    if changed.rowcount!=1:
-        db.rollback();raise HTTPException(409,'This draft changed in another tab. Your title is still here; reload the latest version before renaming.')
-    db.commit()
-    return {'saved':True,'title':title,'revision':revision+1}
+    from .workspace import rename_saved_draft
+    result=rename_saved_draft(db,row,title=title,revision=revision,auth_version=user.auth_version)
+    return {key:result[key] for key in ('saved','title','revision')}
 
 
 @app.get("/analytics",response_class=HTMLResponse)
@@ -1053,6 +1050,10 @@ class CheckedDraftSaveRequest(DraftSaveRequest):
 class CheckedDraftDeleteRequest(BaseModel):
     revision:int=Field(ge=0,le=2**63-1,strict=True)
     expected_created_at:str=Field(min_length=1,max_length=64,strict=True)
+class CheckedDraftRenameRequest(BaseModel):
+    title:str=Field(min_length=1,max_length=1000,strict=True)
+    revision:int=Field(ge=0,le=2**63-2,strict=True)
+    expected_created_at:str=Field(min_length=1,max_length=64,strict=True)
 class LegacyPostRequest(BaseModel):
     text:str=Field(min_length=1,max_length=280); approved:bool=False
 
@@ -1425,6 +1426,15 @@ def api_delete_draft(draft_id:int,request:Request,db:Session=Depends(get_db)):
     from .workspace import delete_unsubmitted_draft
     delete_unsubmitted_draft(db,row,auth_version=user.auth_version);return Response(status_code=204)
 
+@app.post("/api/drafts/{draft_id}/title/checked")
+def api_rename_checked_draft(draft_id:int,body:CheckedDraftRenameRequest,request:Request,db:Session=Depends(get_db)):
+    user=current_user(request)
+    if not 0<draft_id<=2**63-1:raise HTTPException(422,'Invalid draft identifier')
+    row=db.get(Draft,draft_id)
+    if not row or row.user_id!=user.id:raise HTTPException(404,'Draft not found')
+    from .workspace import rename_saved_draft
+    return rename_saved_draft(db,row,title=body.title,revision=body.revision,auth_version=user.auth_version,expected_created_at=body.expected_created_at)
+
 @app.delete("/api/drafts/{draft_id}/checked",status_code=204)
 def api_delete_checked_draft(draft_id:int,body:CheckedDraftDeleteRequest,request:Request,db:Session=Depends(get_db)):
     user=current_user(request)
@@ -1444,7 +1454,11 @@ def delete_draft_page(draft_id:int,request:Request,db:Session=Depends(get_db)):
     if row.status not in {"draft","failed","cancelled"}:return RedirectResponse("/drafts?error=Published+and+scheduled+items+remain+in+your+history",303)
     from .workspace import delete_unsubmitted_draft
     try:delete_unsubmitted_draft(db,row,auth_version=user.auth_version)
-    except HTTPException:return RedirectResponse("/drafts?error=This+draft+has+delivery+records+and+is+retained",303)
+    except HTTPException as error:
+        if error.status_code!=409:raise
+        message=('This draft changed. Refresh and review the current version before deleting.'
+            if str(error.detail).startswith('This draft changed.') else 'This draft has delivery records and is retained.')
+        return RedirectResponse('/drafts?error='+quote_plus(message),303)
     return RedirectResponse("/drafts?deleted=1",303)
 
 @app.get("/api/activity")

@@ -24,6 +24,28 @@ def draft_kind(row):
     return 'post'
 
 
+def rename_saved_draft(db,row,*,title,revision,auth_version,expected_created_at=None):
+    from .generation_recovery import lock_account
+    identity=(row.id,row.user_id,row.brand_id,row.created_at,row.revision)
+    title=' '.join(title.split())
+    if not title or len(title)>120:
+        raise HTTPException(400,'Use a title between 1 and 120 characters.')
+    if not 0<=revision<2**63-1:
+        raise HTTPException(422,'Invalid draft revision')
+    lock_account(db,identity[1],auth_version)
+    if revision!=identity[4] or (expected_created_at is not None and expected_created_at!=identity[3].isoformat()):
+        db.rollback()
+        raise HTTPException(409,'This draft changed. Your title is still here; refresh and review the current version before renaming.')
+    changed=db.execute(update(Draft).where(Draft.id==identity[0],Draft.user_id==identity[1],
+        Draft.brand_id==identity[2],Draft.created_at==identity[3],Draft.revision==revision)
+        .values(title=title,revision=revision+1,updated_at=utcnow()).execution_options(synchronize_session=False))
+    if changed.rowcount!=1:
+        db.rollback()
+        raise HTTPException(409,'This draft changed. Your title is still here; refresh and review the current version before renaming.')
+    db.commit()
+    return {'saved':True,'title':title,'revision':revision+1,'created_at':identity[3].isoformat()}
+
+
 def delete_unsubmitted_draft(db,row,*,auth_version,expected_revision=None,expected_created_at=None):
     from .db import Publication,PublishReview,ScheduledPost,Activity
     from .generation_recovery import lock_account

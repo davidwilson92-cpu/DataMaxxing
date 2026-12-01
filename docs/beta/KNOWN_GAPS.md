@@ -435,3 +435,21 @@ checks SQLite6.88s. Exact full/hosted verification and Android adoption remain
 required. See DRAFT_DELETE_IDENTITY_PREPARATION.md. No schema/dependency migration,
 production data deletion, deployment, real delivery, charges or commercial approval.
 All79 inherited findings retained; other mutation and legacy input boundaries remain.
+
+
+## Draft rename identity and browser recovery — 1 December 2026 review preparation
+
+Legacy rename could update a replacement draft sharing ID/revision after lookup.
+Baseline3failSQLite6.76s/PostgreSQL5.43s also covered absent checked rename contract.
+Shared rename now binds observed owner/brand/creation identity/revision atomically
+under account auth-version locking. Separate checked JSON route requires client
+identity/revision and returns normalized title, next revision and creation identity;
+capability draft_identity_rename:1. Legacy response and historical-post metadata
+renaming remain compatible. Browser deletion now distinguishes stale-draft409
+from retained delivery history and propagates revoked-access401;2fail3.47s baseline.
+Expanded88focused checks passed SQLite53.34s/PostgreSQL53.79s,2dependency warnings
+each, including races, malformed inputs, owner/brand/revocation, metadata preservation,
+replay and path bounds. Full exact/hosted validation and Android adoption remain
+required. See DRAFT_RENAME_IDENTITY_PREPARATION.md. No schema/dependency changes,
+production deployment, publishing, charges or commercial approval. All79 findings
+retained. Legacy preread stale-ID exposure and other mutation boundaries remain open.

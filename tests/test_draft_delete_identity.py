@@ -213,6 +213,8 @@ def test_existing_browser_delete_remains_compatible_and_rejects_inflight_edit(mo
     monkeypatch.setattr(workspace,'delete_unsubmitted_draft',changed)
     result=client.post(f"/drafts/{draft['id']}/delete",follow_redirects=False)
     assert result.status_code==303 and 'error=' in result.headers['location']
+    from urllib.parse import unquote_plus
+    assert 'draft changed' in unquote_plus(result.headers['location']).lower()
     assert client.get(f"/api/drafts/{draft['id']}").json()['brief']=='New browser edit'
     monkeypatch.setattr(workspace,'delete_unsubmitted_draft',remove)
     result=client.post(f"/drafts/{draft['id']}/delete",follow_redirects=False)
@@ -236,3 +238,18 @@ def test_checked_delete_rejects_out_of_range_identifier_without_mutation(draft_i
     reply=client.request('DELETE',f'/api/drafts/{draft_id}/checked',json={'revision':draft['revision'],'expected_created_at':draft['created_at']})
     assert reply.status_code==422
     assert client.get(f"/api/drafts/{draft['id']}").json()==draft
+
+
+def test_browser_delete_revocation_keeps_authentication_error(monkeypatch):
+    from nova import generation_recovery
+    from nova.db import User
+    client,uid,draft=prepared();lock=generation_recovery.lock_account
+    def revoked(*args):
+        with SessionLocal() as other:
+            user=other.get(User,uid);user.auth_version+=1;other.commit()
+        return lock(*args)
+    monkeypatch.setattr(generation_recovery,'lock_account',revoked)
+    response=client.post(f"/drafts/{draft['id']}/delete",follow_redirects=False)
+    assert response.status_code==401,response.text
+    assert 'Sign in again' in response.json()['detail']
+    with SessionLocal() as db:assert db.get(Draft,draft['id']) is not None

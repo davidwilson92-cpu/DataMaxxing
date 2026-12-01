@@ -31,7 +31,7 @@ def account(request: Request, db=Depends(get_db)):
     ).order_by(SocialConnection.id.desc())).all()
     return {
         'presentation_version': 1,
-        'capabilities': {'generation_expected_revision': 1, 'generation_recovery': 1, 'draft_identity_save': 1, 'draft_creation_recovery': 1, 'draft_identity_delete': 1},
+        'capabilities': {'generation_expected_revision': 1, 'generation_recovery': 1, 'draft_identity_save': 1, 'draft_creation_recovery': 1, 'draft_identity_delete': 1, 'draft_identity_rename': 1},
         'profile': {'id': user.id, 'name': user.display_name, 'email': user.email,
                     'email_verified': user.email_verified_at is not None},
         'brand': context(user, db.info.get('brand_id', 0)),
