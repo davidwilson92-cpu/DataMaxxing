@@ -20,6 +20,7 @@ def test_completed_operation_can_be_recovered_without_repeating_generation(monke
     assert result.json() == first.json()
     assert result.json()['draft_id'] == draft['id']
     assert result.json()['revision'] == draft['revision'] + 1
+    assert result.json()['result_created_at'] == client.get(f"/api/drafts/{draft['id']}").json()['created_at']
     assert client.post(path, json=body).json() == first.json()
     assert len(calls) == 1
 
@@ -134,9 +135,11 @@ def test_failure_after_commit_does_not_destroy_recorded_result(monkeypatch):
 
 def test_deleted_result_cannot_be_recreated_by_replay(monkeypatch):
     client,_,body,operation,calls,result=successful(monkeypatch)
+    original_identity = result["result_created_at"]
     assert client.delete(f"/api/drafts/{result['draft_id']}").status_code==204
     result=client.get(f'/api/generations/{operation}').json()
     assert result['status']=='completed' and not result['result_available'] and result['draft_id'] is None
+    assert result['result_created_at'] == original_identity
     assert client.post(f'/api/ai/generations/{operation}',json=body).status_code==410
     assert len(calls)==1
 
@@ -215,6 +218,7 @@ def test_reused_draft_id_does_not_become_the_recorded_result(monkeypatch):
         db.add(Draft(id=result['draft_id'],user_id=uid,brief='Different draft',created_at=utcnow()));db.commit()
     receipt=client.get(f'/api/generations/{operation}').json()
     assert receipt['status']=='completed' and not receipt['result_available'] and receipt['draft_id'] is None
+    assert receipt['result_created_at'] == result['result_created_at']
     assert client.post(f'/api/ai/generations/{operation}',json=body).status_code==410
     assert client.get(f"/api/drafts/{result['draft_id']}").json()['brief']=='Different draft'
     assert len(calls)==1

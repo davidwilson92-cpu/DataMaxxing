@@ -1,3 +1,11 @@
+# Generation result identity follow-up — 1 December 2026
+
+Outcome receipts expose their existing creation timestamp so Android can reject
+replaced result rows between outcome and draft reads. Additive metadata only;
+no database migration or deployment. See GENERATION_RECOVERY_PREPARATION_20261201.md.
+New exact-candidate full checks, downstream write identity fences, live acceptance
+and all79 inherited findings remain open.
+
 # Generation outcome recovery preparation — 1 December 2026
 
 GENERATION_RECOVERY_PREPARATION_20261201.md records review-only durable operation

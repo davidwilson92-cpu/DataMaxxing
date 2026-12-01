@@ -39,3 +39,25 @@ Do not deploy until exact-candidate full SQLite/PostgreSQL/hosted checks pass an
 Rollback must retain the operation table and completed/cancelled records. Never clear receipts to force retry. Old clients do not gain recovery protection merely because the table exists. PostgreSQL foreign keys and current draft cleanup preserve deleted-result semantics; SQLite identity checks protect lookup when legacy maintenance bypasses reference cleanup. Mixed-version production acceptance remains unverified.
 
 The receipt table contains no generated-content copy. Metadata/tombstone retention and capacity need an explicit operational policy: naive expiry permits delayed replay and is not implemented. Process termination, real provider/network acceptance, Android secure journal/recovery UI, physical-device testing, individual mobile-session revocation, deployed capability/auth configuration and all broader commercial gates remain open. Charges remain disabled. No broad migration or production data operation is authorised by this preparation.
+
+
+## Result identity follow-up — 1 December 2026, iteration78
+
+The outcome response now includes result_created_at from the existing immutable
+receipt identity, including after result deletion. Pending/cancelled operations
+without a result return null. No schema migration is introduced. Older clients
+ignore the additive property. Android must match it against the fetched draft's
+created_at before accepting the result, including normal successful generation;
+a reused numeric id and a higher revision are insufficient identity evidence.
+Missing metadata on rollback must preserve the local recovery record, not retry
+through the legacy generation endpoint. This is not a claim that all later draft
+writes have creation-identity fencing; that broader race remains for review.
+
+Previous b270639 full local suites passed918SQLite/919PostgreSQL plus2subtests,
+and hosted run46690127140 passed all4jobs; artifacts are retained outside the repo.
+New field baseline1fail7.44s. New focused137SQLite226.02s and137PostgreSQL226.88s
+passed with2library warnings each. Deletion/id-reuse retention assertions added
+afterward. Exact new full application and PostgreSQL validation remains required.
+No production deployment, live provider acceptance, billing change or closure of
+all79 inherited findings. Operational retention, numeric bounds, individual-session
+revocation, mixed-version rollout and physical-device evidence remain open.

@@ -37,7 +37,8 @@ def outcome(db, uid, operation):
             Draft.brand_id == db.info.get('brand_id', 0), Draft.created_at == row.result_created_at)) is not None
     return {'operation_id': row.operation_id, 'status': row.status,
             'draft_id': row.result_draft_id if available else None, 'revision': row.result_revision,
-            'result_available': available}
+            'result_available': available,
+            'result_created_at': row.result_created_at.isoformat() if row.result_created_at is not None else None}
 
 
 def lock_account(db, uid, auth_version):
