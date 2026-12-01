@@ -957,7 +957,7 @@ def oauth_tiktok_callback(request:Request,code:str|None=None,state:str|None=None
 class GenerateRequest(BaseModel):
     include_saved_draft: bool = False
     media_asset_ids:list[int]=Field(default_factory=list,max_length=10)
-    brief:str=Field(min_length=1,max_length=12000); instruction:str=Field(default="",max_length=5000); platforms:list[str]; thread_length:int=1; link_url:str=""; draft_id:int|None=None
+    brief:str=Field(min_length=1,max_length=12000); instruction:str=Field(default="",max_length=5000); platforms:list[str]; thread_length:int=1; link_url:str=""; draft_id:int|None=Field(default=None,gt=0,strict=True)
     source_draft_id:int|None=Field(default=None,gt=0)
     source_revision:int|None=Field(default=None,ge=0)
     expected_revision:int|None=Field(default=None,ge=0,strict=True)

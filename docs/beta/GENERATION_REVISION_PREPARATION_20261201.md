@@ -70,3 +70,28 @@ These supersede the earlier112-test runs for the endpoint contract. Native Andro
 54synthetic/API36 checks passed41.945s including cached-capability rollback,
 missing capability, stale generation and original caption preservation. Full
 application validation, release packaging and live integration remain pending.
+
+
+## Adversarial review and corrected candidate
+
+Full initial SQLite validation at7056256:885passed,1failed,2skipped,24warnings,
+2subtests passed538.92s. Initial PostgreSQL:886passed,1failed,1skipped,24warnings,
+2subtests passed509.07s. Both failures were test_current_beta_scope_matches:
+the intentional code/test/known-gap changes had not yet been reviewed into the
+scope manifest. This is not an application-suite pass or deployment permission.
+
+Further adversarial review found target0 took the legacy new-draft branch on the
+checked route and created a new draft. Baseline2failed7.61s covers target0 returning
+200 and target-1 returning404 rather than schema422. That test was added after
+full-suite collection and is not covered by those earlier runs. GenerateRequest
+now requires a strict positive integer when draft_id is supplied; omission/null
+for legacy new generation remains supported. Expanded regression includes0,-1,
+boolean,fractional and string targets. This is a correction to this review change,
+not a deployed incident. Normal Android supplies its positive saved draft id.
+
+The exact scope manifest is deliberately refreshed only for the reviewed handler,
+native capability, tests and known-gap note, retaining commercial_ready=false and
+all79 findings. No checks are removed or weakened and no deployment authorization
+is inferred from manifest validation. Corrected exact-candidate full application
+and PostgreSQL verification is required; terminal evidence remains in iteration69
+outputs. Android80250b7 is unchanged by this server validation correction.
