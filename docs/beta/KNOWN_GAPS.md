@@ -360,3 +360,19 @@ Live validation of PR19 reproduced model recommendations failing strict shape/so
 18 October 2026: Focused sent-message recovery and TikTok intent update reproduces stale-X routing on sponsor edits and removes duplicate composer text after submission. Pending turns are preserved separately with retry, ownership/revision protections and reload evidence. This does not resolve provider revocation, broad recovery/operations or other retained findings. Paid-partnership Direct Post remains externally blocked by TikTok public-access audit; Only me sandbox cannot post paid partnerships. See latest ZOVA_CONTINUE_HERE.md for final validation/deployment state.
 
 18 October follow-up: Reproduced video staying in composer, first-post imperative reaching a dead end, and generic unknown TikTok error hiding definite provider rejections. Bounded candidate moves media into sent turns with owned canonical previews, creates a first caption before review, and records safe rejection/receipt checkpoints with exact-attempt concurrency checks. Old receiptless publication-1 remains unresolved and must not be resent; no retrospective failure assumption. Sandbox now explains/enforces private-only testing and rejects paid partnerships before send. Live access logs include OAuth callback query strings: operational redaction remains an explicit follow-up; no credential values copied. These fixes do not complete provider/audit approval or the wider79 security/operations findings. No schema migration or native rollout. See current handoff for tests/deployment status.
+
+
+## Android readiness numeric bounds follow-up — 1 December 2026
+
+Review-only: generation target/source IDs and revisions above signed 64-bit range
+were accepted by the request models. Controlled SQLite oversized IDs produced
+HTTP500 OverflowError; the four boundary cases failed on both SQLite and PostgreSQL
+(old suites:62passed/4failed each). Bound the existing fields before database access
+while retaining legacy source coercion and the stricter recoverable contract.
+Focused generation/fork regression:67passed SQLite43.75s and PostgreSQL45.88s,
+2 dependency deprecation warnings each. Strengthened invalid-input checks verify
+HTTP422, no recovery receipt and unchanged saved draft:9passed6.21s.
+Full exact-candidate checks and hosted validation remain required. No deployment,
+schema migration, billing/provider change or commercial approval. This closes only
+these generation-input bounds, not every API numeric boundary or downstream draft
+write creation-identity races. All79 inherited findings remain retained.

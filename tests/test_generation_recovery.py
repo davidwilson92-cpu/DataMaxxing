@@ -233,15 +233,18 @@ def test_recorded_result_is_readable_after_ai_permission_is_withdrawn(monkeypatc
     assert len(calls)==1
 
 
-@pytest.mark.parametrize('field,value',[('draft_id',0),('draft_id',True),('expected_revision',True),('source_draft_id',True),('source_revision',1.5)])
+@pytest.mark.parametrize('field,value',[('draft_id',0),('draft_id',True),('expected_revision',True),('source_draft_id',True),('source_revision',1.5),('draft_id',2**63),('source_draft_id',2**63),('expected_revision',2**63),('source_revision',2**63)])
 def test_recoverable_generation_rejects_invalid_target_types_before_provider(monkeypatch,field,value):
     import nova.app as module
-    client,_,body=prepared()
+    client,draft,body=prepared()
     if field.startswith('source_'):
         body['source_draft_id']=body.pop('draft_id');body['source_revision']=body.pop('expected_revision')
     body[field]=value
     monkeypatch.setattr(module.ai,'generate_variants',lambda **kw:pytest.fail('Invalid request reached AI'))
-    assert client.post(f'/api/ai/generations/{uuid4()}',json=body).status_code==422
+    operation=str(uuid4())
+    assert client.post(f'/api/ai/generations/{operation}',json=body).status_code==422
+    assert client.get(f'/api/generations/{operation}').status_code==404
+    assert client.get(f"/api/drafts/{draft['id']}").json()==draft
 
 
 @pytest.mark.parametrize('fork',[False,True])

@@ -47,7 +47,7 @@ def test_matching_generation_advances_revision_and_rejects_replay(monkeypatch):
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize('revision', [-1, True, 1.5, '1'])
+@pytest.mark.parametrize('revision', [-1, True, 1.5, '1', 2**63])
 def test_invalid_expected_revision_is_rejected(revision):
     client, _, payload = prepared()
     payload['expected_revision'] = revision
