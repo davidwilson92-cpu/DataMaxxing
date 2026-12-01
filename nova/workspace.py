@@ -185,7 +185,12 @@ def clean_workspace(value, db, user_id, *, previous_workspace=None):
 def save_workspace(db, row, body, user_id):
     if not row or row.user_id!=user_id: raise HTTPException(404,'Draft not found')
     if row.status not in EDITABLE: raise HTTPException(409,'This draft is already submitted. Start a new chat to create another post.')
+    if body.expected_created_at is not None and body.expected_created_at != row.created_at.isoformat():
+        raise HTTPException(409,'This draft was replaced. Your local changes are still visible; recover them in a new draft.')
     revision=row.revision if body.revision is None else body.revision
+    # Bind the write to the exact record read before workspace validation.
+    # A deleted/reused ID with the same revision must not receive this edit.
+    identity=(row.id,row.user_id,row.brand_id,row.created_at)
     platforms=list(dict.fromkeys(p for p in body.platforms if p in PLATFORMS))
     variants={}
     for p in platforms:
@@ -194,7 +199,7 @@ def save_workspace(db, row, body, user_id):
         variants[p]={'posts':[str(v)[:5000] for v in value['posts'][:5]]}
     previous=json.loads(row.workspace_json or '{}')
     workspace=clean_workspace(body.workspace,db,user_id,previous_workspace=previous) if body.workspace is not None else previous
-    claimed=db.execute(update(Draft).where(Draft.id==row.id,Draft.user_id==user_id,Draft.revision==revision,Draft.status.in_(EDITABLE)).values(
+    claimed=db.execute(update(Draft).where(Draft.id==identity[0],Draft.user_id==identity[1],Draft.brand_id==identity[2],Draft.created_at==identity[3],Draft.revision==revision,Draft.status.in_(EDITABLE)).values(
         brief=body.brief,instruction=body.instruction,platforms_json=json.dumps(platforms),variants_json=json.dumps(variants,ensure_ascii=False),
         workspace_json=json.dumps(workspace,ensure_ascii=False),thread_length=body.thread_length if body.thread_length in {1,3,5} else 1,
         revision=Draft.revision+1,updated_at=utcnow()).execution_options(synchronize_session=False))

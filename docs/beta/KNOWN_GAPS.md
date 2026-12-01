@@ -376,3 +376,28 @@ Full exact-candidate checks and hosted validation remain required. No deployment
 schema migration, billing/provider change or commercial approval. This closes only
 these generation-input bounds, not every API numeric boundary or downstream draft
 write creation-identity races. All79 inherited findings remain retained.
+
+
+## Draft write creation identity — 1 December 2026 review preparation
+
+Controlled replacement during workspace validation reproduced stale overwrite on
+both SQLite1failed3.05s and PostgreSQL1failed3.38s. Atomic saves now bind id/user/
+brand/created_at captured before validation plus revision/editable state. Initial
+58checks passed on each database (38.90s/40.79s). A distinct checked-save endpoint
+requires the client's original creation identity and revision; draft creation
+receipts now supply that identity. Native capability draft_identity_save:1 advertises
+the contract. Legacy route remains compatible; it only closes the in-request race
+when the old client omits identity. Android integration remains required.
+
+New-route/receipt baseline2fail3.41s; initial API SQLite92passed65.70s. A helper
+selection mistake started full PostgreSQL instead of focused verification; stopped
+that run deliberately, retained its partial log and corrected selection. It is not
+a passing full-suite result. Final94focused SQLite73.19s/PostgreSQL75.45s passed,
+2dependency warnings each, including both routes' in-flight race, pre-request reuse,
+replay, malformed fields, account/brand isolation and creation receipt. Full exact
+candidate/hosted validation and deployment approval still required. See
+DRAFT_IDENTITY_SAVE_PREPARATION.md for contract and rollback obligations. No database
+migration, provider/billing activity, broad account/RLS change or commercial approval.
+All79 inherited findings retained. Other mutation identity boundaries, legacy-client
+pre-read replacement, creation lost-ack idempotency and real-device/live acceptance
+remain open.

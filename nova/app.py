@@ -1046,6 +1046,10 @@ class DraftSaveRequest(BaseModel):
     thread_length:int=1
     workspace:dict[str,Any]|None=None
     revision:int|None=None
+    expected_created_at:str|None=Field(default=None,min_length=1,max_length=64,strict=True)
+class CheckedDraftSaveRequest(DraftSaveRequest):
+    revision:int=Field(ge=0,le=2**63-1,strict=True)
+    expected_created_at:str=Field(min_length=1,max_length=64,strict=True)
 class LegacyPostRequest(BaseModel):
     text:str=Field(min_length=1,max_length=280); approved:bool=False
 
@@ -1297,7 +1301,7 @@ def api_create_draft(request:Request,db:Session=Depends(get_db)):
     user=current_user(request); subscription_guard(user)
     row=Draft(user_id=user.id)
     db.add(row);db.commit();db.refresh(row)
-    return {"id":row.id,"revision":row.revision}
+    return {"id":row.id,"revision":row.revision,"created_at":row.created_at.isoformat()}
 
 @app.get("/api/drafts")
 def api_drafts(request:Request,offset:int=Query(0,ge=0,le=100000),status:str=Query("all",pattern="^(all|draft|scheduled|published|needs_review|awaiting_results)$"),limit:int=Query(100,ge=1,le=100),db:Session=Depends(get_db)):
@@ -1382,6 +1386,12 @@ def api_save_draft(draft_id:int,body:DraftSaveRequest,request:Request,db:Session
     result=save_workspace(db,db.get(Draft,draft_id),body,user.id)
     readiness.event(user.id,'revised',f"{draft_id}:{result.get('revision',0)}")
     return result
+
+@app.patch("/api/drafts/{draft_id}/checked")
+def api_save_checked_draft(draft_id:int,body:CheckedDraftSaveRequest,request:Request,db:Session=Depends(get_db)):
+    # Separate route cannot silently fall back to identity-blind older servers.
+    return api_save_draft(draft_id,body,request,db)
+
 
 @app.delete("/api/drafts/{draft_id}",status_code=204)
 def api_delete_draft(draft_id:int,request:Request,db:Session=Depends(get_db)):
