@@ -6,6 +6,7 @@ from sqlalchemy import Engine, inspect, text
 
 
 MIGRATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("20261201_default_brand_name_revision", ("default_brand_name_revision INTEGER NOT NULL DEFAULT 0",)),
     ("20261025_studio_intro", ("studio_intro_pending BOOLEAN NOT NULL DEFAULT FALSE",)),
     ("20260918_default_brand_name", ("default_brand_name VARCHAR(100) NOT NULL DEFAULT 'My brand'",)),
     ("20260914_auth_version", ("auth_version INTEGER NOT NULL DEFAULT 0",)),
@@ -59,8 +60,7 @@ def run_migrations(engine: Engine, migrations: Iterable[tuple[str, tuple[str, ..
 
     additions = {'nova_drafts': ("workspace_json TEXT NOT NULL DEFAULT '{}'", "revision INTEGER NOT NULL DEFAULT 0", "title VARCHAR(120) NOT NULL DEFAULT ''")}
     additions['nova_media_assets'] = ("analysis_json TEXT NOT NULL DEFAULT '{}'",)
-    # Existing brands stay intact; only new ORM-created brands receive an identity.
-    additions['zova_brands'] = ('creation_identity VARCHAR(36) NULL',)
+    additions['zova_brands'] = ('creation_identity VARCHAR(36) NULL', 'name_revision INTEGER NOT NULL DEFAULT 0')
     additions['zova_deletion_requests'] = ('completed_at TIMESTAMP NULL',)
     additions['nova_social_connections'] = ('encrypted_audio_user_token TEXT NULL', 'audio_user_token_expires_at TIMESTAMP NULL')
     for table in ('nova_creator_preferences', 'zova_brand_voices'):
@@ -74,3 +74,11 @@ def run_migrations(engine: Engine, migrations: Iterable[tuple[str, tuple[str, ..
             for definition in definitions:
                 if definition.split()[0] not in columns:
                     connection.execute(text(f'ALTER TABLE {table} ADD COLUMN {definition}'))
+    # Checked renames also cover pre-identity workspaces. Assign only missing
+    # opaque identities; names, ownership, content and existing receipts stay intact.
+    from uuid import uuid4
+    with engine.begin() as connection:
+        missing = connection.execute(text('SELECT id FROM zova_brands WHERE creation_identity IS NULL')).scalars().all()
+        for brand_id in missing:
+            connection.execute(text('UPDATE zova_brands SET creation_identity=:identity WHERE id=:id AND creation_identity IS NULL'),
+                               {'identity': str(uuid4()), 'id': brand_id})

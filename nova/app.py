@@ -462,15 +462,29 @@ def switch_brand(request:Request,brand_id:Annotated[int,Form()],db:Session=Depen
 
 @app.post('/brands/{brand_id}/name')
 def rename_brand(brand_id:int,request:Request,name:Annotated[str,Form()],db:Session=Depends(get_db)):
-    from .db import Brand
-    user=current_user(request);name=name.strip()
-    if not name or len(name)>100:raise HTTPException(400,'Use a brand name between 1 and 100 characters.')
-    if brand_id:
-        row=db.get(Brand,brand_id)
-        if not row or row.user_id!=user.id:raise HTTPException(404,'Brand workspace not found')
-        row.name=name
-    else:db.get(User,user.id).default_brand_name=name
-    db.commit();return RedirectResponse('/brands',303)
+    from .brand_names import rename
+    if not 0<=brand_id<=2**31-1:raise HTTPException(422,'Invalid brand identifier')
+    rename(db,current_user(request),brand_id,name)
+    return RedirectResponse('/brands',303)
+
+
+class BrandRenameRequest(BrandCreateRequest):
+    revision: int = Field(strict=True, ge=0, le=2147483646)
+    creation_identity: UUID
+
+
+@app.get('/api/brands/{brand_id}/name')
+def api_brand_name(brand_id:int,request:Request,db:Session=Depends(get_db)):
+    from .brand_names import snapshot
+    if not 0<=brand_id<=2**31-1:raise HTTPException(422,'Invalid brand identifier')
+    return snapshot(db,current_user(request).id,brand_id)
+
+
+@app.post('/api/brands/{brand_id}/name/checked')
+def api_rename_checked_brand(brand_id:int,body:BrandRenameRequest,request:Request,db:Session=Depends(get_db)):
+    from .brand_names import rename
+    if not 0<=brand_id<=2**31-1:raise HTTPException(422,'Invalid brand identifier')
+    return rename(db,current_user(request),brand_id,body.name,body.revision,str(body.creation_identity))
 
 @app.get("/billing/checkout")
 def checkout_link(request:Request):

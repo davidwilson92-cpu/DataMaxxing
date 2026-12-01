@@ -67,5 +67,10 @@ def prepare_schema(metadata, engine):
             if not set(table.columns.keys()) <= columns:
                 raise RuntimeError('Database columns are incomplete; run offline preparation')
         # Compatibility only: this is not a database grants or RLS audit.
+        if 'zova_brands' in metadata.tables:
+            from sqlalchemy import text
+            with engine.connect() as connection:
+                if connection.execute(text('SELECT 1 FROM zova_brands WHERE creation_identity IS NULL LIMIT 1')).first():
+                    raise RuntimeError('Brand identities are incomplete; run offline preparation')
     else:
         raise ValueError('ZOVA_SCHEMA_MODE must be initialize or verify')

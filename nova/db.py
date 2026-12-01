@@ -38,6 +38,7 @@ class Brand(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('nova_users.id'), index=True)
     name: Mapped[str] = mapped_column(String(100))
+    name_revision: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
     creation_identity: Mapped[str | None] = mapped_column(String(36), nullable=True, default=lambda: str(uuid4()))
 
 
@@ -126,6 +127,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(160), default='')
     default_brand_name: Mapped[str] = mapped_column(String(100), default='My brand', server_default='My brand')
+    default_brand_name_revision: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
     country_code: Mapped[str] = mapped_column(String(2), default='')
     password_hash: Mapped[str] = mapped_column(Text)
     auth_version: Mapped[int] = mapped_column(Integer, default=0)

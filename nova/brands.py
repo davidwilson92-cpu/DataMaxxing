@@ -55,10 +55,13 @@ def scope_writes(db, context, instances):
 
 
 def context(user, brand_id=0):
+    from .brand_names import snapshot
     with SessionLocal() as db:
         rows = db.scalars(select(Brand).where(Brand.user_id == user.id).order_by(Brand.id)).all()
-        choices = [{'id': 0, 'name': user.default_brand_name}] + [{'id': row.id, 'name': row.name} for row in rows]
-    return {'id': brand_id, 'name': next((b['name'] for b in choices if b['id'] == brand_id), 'My brand'), 'choices': choices}
+        default = snapshot(db, user.id, 0)
+        choices = [{'id': 0, 'name': default['name']}] + [{'id': row.id, 'name': row.name} for row in rows]
+        selected = snapshot(db, user.id, brand_id) if brand_id else default
+    return {**selected, 'choices': choices}
 
 
 def voice(db, user_id):

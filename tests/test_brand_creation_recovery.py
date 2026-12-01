@@ -97,17 +97,32 @@ def test_populated_upgrade_and_repeat_preparation_preserve_existing_data(tmp_pat
             brand = Brand(user_id=uid, name='Existing brand'); db.add(brand); db.flush(); bid = brand.id
             draft = Draft(user_id=uid, brand_id=bid, brief='Preserve existing work', revision=9)
             db.add(draft); db.commit(); did = draft.id
-        with isolated.begin() as conn: conn.execute(text('ALTER TABLE zova_brands DROP COLUMN creation_identity'))
+        with isolated.begin() as conn:
+            conn.execute(text('ALTER TABLE zova_brands DROP COLUMN creation_identity'))
+            conn.execute(text('ALTER TABLE zova_brands DROP COLUMN name_revision'))
+            conn.execute(text('ALTER TABLE nova_users DROP COLUMN default_brand_name_revision'))
         monkeypatch.setenv('ZOVA_SCHEMA_MODE', 'verify')
         with pytest.raises(RuntimeError, match='incomplete'): prepare_schema(Base.metadata, isolated)
         assert not inspect(isolated).has_table('zova_brand_creation_operations')
         assert 'creation_identity' not in {c['name'] for c in inspect(isolated).get_columns('zova_brands')}
         monkeypatch.setenv('ZOVA_SCHEMA_MODE', 'initialize')
-        prepare_schema(Base.metadata, isolated); prepare_schema(Base.metadata, isolated)
+        prepare_schema(Base.metadata, isolated)
+        with Session(isolated) as db: prepared_identity = db.get(Brand, bid).creation_identity
+        prepare_schema(Base.metadata, isolated)
         monkeypatch.setenv('ZOVA_SCHEMA_MODE', 'verify'); prepare_schema(Base.metadata, isolated)
+        with isolated.begin() as conn: conn.execute(text('UPDATE zova_brands SET creation_identity=NULL WHERE id=:id'), {'id': bid})
+        with pytest.raises(RuntimeError, match='Brand identities are incomplete'): prepare_schema(Base.metadata, isolated)
+        # Verify does not silently allocate a different identity or alter user data.
+        with isolated.begin() as conn:
+            assert conn.execute(text('SELECT creation_identity FROM zova_brands WHERE id=:id'), {'id': bid}).scalar() is None
+            conn.execute(text('UPDATE zova_brands SET creation_identity=:identity WHERE id=:id'), {'id': bid, 'identity': prepared_identity})
         with Session(isolated) as db:
             assert (db.get(User, uid).auth_version, db.get(User, uid).password_hash) == (7, 'synthetic-retained')
-            assert (db.get(Brand, bid).name, db.get(Brand, bid).creation_identity) == ('Existing brand', None)
+            assert db.get(Brand, bid).name == 'Existing brand'
+            # Rename preparation now assigns missing opaque identities to old brands.
+            assert db.get(Brand, bid).creation_identity == prepared_identity and prepared_identity
+            assert db.get(Brand, bid).name_revision == 0
+            assert db.get(User, uid).default_brand_name_revision == 0
             assert (db.get(Draft, did).brief, db.get(Draft, did).revision, db.get(Draft, did).brand_id) == ('Preserve existing work', 9, bid)
             new = Brand(user_id=uid, name='New brand'); db.add(new); db.flush()
             assert new.creation_identity

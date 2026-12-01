@@ -1,3 +1,12 @@
+# Checked brand rename preparation
+
+BRAND_RENAME_IDENTITY_PREPARATION.md documents review-only workspace name revision
+and identity fences, legacy-compatible revision advancement and small additive
+schema preparation. Focused synthetic SQLite/PostgreSQL checks pass; full exact
+candidate/hosted, Android adoption and deployed acceptance remain required. All79
+findings remain. Name-only legacy clients still allow stale-screen overwrite;
+mixed old/new writers must not be treated as verified checked-rename protection.
+
 # Brand creation recovery preparation
 
 BRAND_CREATION_RECOVERY_PREPARATION.md documents review-only durable account-scoped
