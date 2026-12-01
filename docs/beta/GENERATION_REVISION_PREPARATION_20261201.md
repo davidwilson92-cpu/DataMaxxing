@@ -95,3 +95,20 @@ all79 findings. No checks are removed or weakened and no deployment authorizatio
 is inferred from manifest validation. Corrected exact-candidate full application
 and PostgreSQL verification is required; terminal evidence remains in iteration69
 outputs. Android80250b7 is unchanged by this server validation correction.
+
+
+Final corrected runtime5c20ada validation completed: SQLite891passed,2skipped,
+24warnings,2subtests passed492.01s; PostgreSQL892passed,1skipped,24warnings,
+2subtests passed487.88s. SQLite skips require PostgreSQL advisory locks and title
+migration; both are exercised in the PostgreSQL run. PostgreSQL skips the SQLite
+backup test; its separate dump/restore and hosted Linux pipeline remain required.
+Focused corrected validation121passed47.09s. Full-suite source content was already
+final when tests started; an initially incorrect git working-directory argument
+failed before being corrected, with no runtime changes during those runs.
+
+Android80250b7 release56s,lint0errors20warnings,development-signed smoke1pass4.622s
+and screen inspected. Android's additional2checks8.801s cover first generation and
+missing-capability presentation. The candidate is not distribution-signed and the
+backend is not deployed. The following documentation-only record preserves the
+runtime5c20ada evidence. Scope JSON key ordering is restored for review readability
+without changing any hash, authority field or commercial_ready=false value.
