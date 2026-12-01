@@ -29,6 +29,7 @@ def test_native_account_contract_exposes_only_owned_presentation(native):
     data = reply.json()
     assert data['presentation_version'] == 1
     assert data['capabilities']['generation_expected_revision'] == 1
+    assert data['capabilities']['generation_recovery'] == 1
     assert data['profile']['id'] == uid
     assert data['connections'][0]['name'] == 'Creator name'
     assert data['billing']['native_purchases'] is False

@@ -28,6 +28,13 @@ def delete_unsubmitted_draft(db,row):
     from .db import Publication,PublishReview,ScheduledPost,Activity
     if row.status not in EDITABLE or any(db.scalar(select(model.id).where(model.draft_id==row.id).limit(1)) for model in (Publication,ScheduledPost,Activity)):
         raise HTTPException(409,'This draft has delivery records and is retained in your history.')
+    # Keep operation tombstones, but sever deleted content references and fence
+    # pending provider replies before deleting the draft (also on SQLite).
+    from .db import GenerationOperation
+    db.execute(update(GenerationOperation).where(GenerationOperation.user_id==row.user_id,GenerationOperation.brand_id==row.brand_id,GenerationOperation.input_draft_id==row.id,
+        GenerationOperation.status=='pending').values(status='cancelled'))
+    db.execute(update(GenerationOperation).where(GenerationOperation.user_id==row.user_id,GenerationOperation.brand_id==row.brand_id,GenerationOperation.input_draft_id==row.id).values(input_draft_id=None))
+    db.execute(update(GenerationOperation).where(GenerationOperation.user_id==row.user_id,GenerationOperation.brand_id==row.brand_id,GenerationOperation.result_draft_id==row.id).values(result_draft_id=None))
     db.execute(delete(PublishReview).where(PublishReview.draft_id==row.id))
     from .db import StrategyAction, SeriesOccurrence
     db.execute(update(StrategyAction).where(StrategyAction.draft_id==row.id).values(draft_id=None,status="dismissed"))

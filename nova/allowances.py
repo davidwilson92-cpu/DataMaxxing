@@ -76,9 +76,15 @@ def ai_action(db, uid):
     from .readiness import ai_user
     context_token=ai_user.set(uid)
     try:
-        yield
+        yield key
     except Exception:
-        db.rollback(); finish(db,key,False); db.commit()
+        db.rollback()
+        # A recoverable generation commits consumed usage with its saved result.
+        # A later response failure must not turn that completed action into credit.
+        prior = db.get(UsageEntry, key)
+        if prior is None or prior.state != 'used':
+            finish(db,key,False)
+        db.commit()
         raise
     else:
         finish(db,key); db.commit()

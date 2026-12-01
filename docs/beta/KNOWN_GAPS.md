@@ -1,3 +1,11 @@
+# Generation outcome recovery preparation — 1 December 2026
+
+GENERATION_RECOVERY_PREPARATION_20261201.md records review-only durable operation
+receipts, cancellation fencing, ownership/lifecycle integration and atomic consumed
+allowance. No deployment or Android end-to-end acceptance. Final application,
+PostgreSQL, hosted validation and operational retention/rollback remain required.
+All79 inherited findings remain; legacy unversioned generation is still exposed.
+
 # Generation revision preparation — 1 December 2026
 
 Review-only existing-draft expected_revision enforcement and native capability

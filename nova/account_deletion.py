@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, update
 
 from . import allowances
-from .db import (ContentSeries, DeletionRequest, DiscoveryJob, MobileSession, OAuthState,
+from .db import (ContentSeries, DeletionRequest, DiscoveryJob, GenerationOperation, MobileSession, OAuthState,
                  PendingConnection, Publication, PublishReview, RecoveryToken,
                  ScheduledPost, SeriesOccurrence, SocialConnection, User, utcnow)
 from .security import hash_api_key, session_secret, verify_password
@@ -48,6 +48,10 @@ def initiate(db, uid, password):
     if receipt is None:
         receipt=DeletionRequest(code=code,subject_hash=hash_api_key(f'account:{uid}'))
         db.add(receipt)
+    # Generation cancellation is a local commit fence, not a claim that an
+    # already-running provider request or a publication has been undone.
+    db.execute(update(GenerationOperation).where(GenerationOperation.user_id==uid,
+        GenerationOperation.status=='pending').values(status='cancelled',updated_at=utcnow()))
     # These conditional writes never overwrite claimed/pending/unknown outcomes.
     for row in db.scalars(select(Publication).where(Publication.user_id==uid,Publication.status.in_(('queued','scheduled')))).all():
         changed=db.execute(update(Publication).where(Publication.id==row.id,Publication.status.in_(('queued','scheduled'))).values(status='cancelled',updated_at=utcnow()).execution_options(synchronize_session=False))

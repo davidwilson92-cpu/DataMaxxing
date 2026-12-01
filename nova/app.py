@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Any
+from uuid import UUID
 from urllib.parse import quote_plus
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -1116,12 +1117,63 @@ async def upload_media(request:Request,files:list[UploadFile]=File(...),db:Sessi
 from .media_delivery import router as media_delivery_router
 app.include_router(media_delivery_router)
 
+class RecoverableGenerateRequest(GenerateRequest):
+    source_draft_id: int | None = Field(default=None, gt=0, strict=True)
+    source_revision: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode='after')
+    def require_saved_input(self):
+        if self.draft_id is None and self.source_draft_id is None:
+            raise ValueError('Recoverable generation requires a saved input draft.')
+        if self.draft_id is not None and self.expected_revision is None:
+            raise ValueError('Recoverable generation requires the saved revision.')
+        return self
+
+
+@app.get('/api/generations/{operation_id}')
+def api_generation_outcome(operation_id: UUID, request: Request, db: Session = Depends(get_db)):
+    from .generation_recovery import outcome
+    return outcome(db, current_user(request).id, operation_id)
+
+
+@app.post('/api/generations/{operation_id}/cancel')
+def api_generation_cancel(operation_id: UUID, request: Request, db: Session = Depends(get_db)):
+    from .generation_recovery import cancel
+    user = current_user(request)
+    return cancel(db, user.id, operation_id, user.auth_version)
+
+
+@app.post('/api/ai/generations/{operation_id}')
+def api_recoverable_generation(operation_id: UUID, body: RecoverableGenerateRequest,
+                               request: Request, db: Session = Depends(get_db)):
+    from . import generation_recovery
+    user = current_user(request)
+    uid = user.id
+    _, fresh = generation_recovery.claim(db, uid, operation_id, body, user.auth_version)
+    if fresh:
+        try:
+            _generate(body, request, db, operation_id)
+        except Exception:
+            generation_recovery.fail(db, uid, operation_id)
+            raise
+    result = generation_recovery.outcome(db, uid, operation_id)
+    code = 200 if result['status'] == 'completed' else 202 if result['status'] == 'pending' else 409
+    if result['status'] == 'completed' and not result['result_available']:
+        code = 410
+    return JSONResponse(result, status_code=code)
+
+
 @app.post("/api/ai/generate")
 @app.post("/api/ai/generate-checked")
 def api_generate(body:GenerateRequest,request:Request,db:Session=Depends(get_db)):
     if request.url.path == '/api/ai/generate-checked' and (body.draft_id is None or body.expected_revision is None):
         raise HTTPException(422,'Checked generation requires an existing draft and its saved revision.')
-    with allowances.ai_action(db,current_user(request).id):
+    return _generate(body, request, db)
+
+
+def _generate(body, request, db, operation_id=None):
+    from . import generation_recovery
+    with allowances.ai_action(db,current_user(request).id) as usage_key:
         from .workspace import EDITABLE, clean_workspace
         user=current_user(request); subscription_guard(user); platforms=_validate_platforms(body.platforms); prefs=get_preferences(db,user.id)
         row=db.get(Draft,body.draft_id) if body.draft_id else None
@@ -1139,13 +1191,18 @@ def api_generate(body:GenerateRequest,request:Request,db:Session=Depends(get_db)
         inspected=inspect_assets(db,user.id,body.media_asset_ids)
         try:variants=ai.generate_variants(brief=body.brief,instruction=body.instruction+strategy_context(db,user.id)+media_context(inspected),platforms=platforms,thread_length=body.thread_length,preferences=prefs,link_url=body.link_url)
         except Exception:raise HTTPException(502,'Content generation failed. Your previous draft is unchanged; try again.')
+        if operation_id is not None:
+            generation_recovery.acquire_commit(db, user.id, operation_id, body.draft_id or body.source_draft_id)
         if row:
             existing=json.loads(row.variants_json or '{}');existing.update(variants);variants=existing
             all_platforms=list(dict.fromkeys(json.loads(row.platforms_json or '[]')+platforms))
             workspace=json.loads(row.workspace_json or '{}');workspace['pending_message']=''
             workspace.pop('pending_media_asset_ids',None);workspace.pop('pending_link_url',None)
-            claimed=db.execute(update(Draft).where(Draft.id==row.id,Draft.revision==revision,Draft.status.in_(EDITABLE)).values(brief=body.brief,instruction=body.instruction,platforms_json=json.dumps(all_platforms),variants_json=json.dumps(variants,ensure_ascii=False),workspace_json=json.dumps(workspace,ensure_ascii=False),thread_length=body.thread_length,revision=Draft.revision+1,updated_at=utcnow()).execution_options(synchronize_session=False))
+            claimed=db.execute(update(Draft).where(Draft.id==row.id,Draft.created_at==row.created_at,Draft.revision==revision,Draft.status.in_(EDITABLE)).values(brief=body.brief,instruction=body.instruction,platforms_json=json.dumps(all_platforms),variants_json=json.dumps(variants,ensure_ascii=False),workspace_json=json.dumps(workspace,ensure_ascii=False),thread_length=body.thread_length,revision=Draft.revision+1,updated_at=utcnow()).execution_options(synchronize_session=False))
             if claimed.rowcount!=1:db.rollback();raise HTTPException(409,'This draft changed while generating. Open the latest saved version.')
+            if operation_id is not None:
+                generation_recovery.complete(db, user.id, operation_id, row)
+                allowances.finish(db, usage_key)
             db.commit();db.refresh(row)
         else:
             target_workspace={}
@@ -1158,13 +1215,17 @@ def api_generate(body:GenerateRequest,request:Request,db:Session=Depends(get_db)
                 target_workspace=clean_workspace({**workspace,'selected_platforms':platforms,
                     'active_platform':platforms[0],'text_history':[]},db,user.id,previous_workspace=workspace)
                 claimed=db.execute(update(Draft).where(Draft.id==source.id,Draft.user_id==user.id,
-                    Draft.revision==body.source_revision,Draft.status.in_(EDITABLE)).values(
+                    Draft.created_at==source.created_at,Draft.revision==body.source_revision,Draft.status.in_(EDITABLE)).values(
                     workspace_json=json.dumps(workspace,ensure_ascii=False),revision=Draft.revision+1,
                     updated_at=utcnow()).execution_options(synchronize_session=False))
                 if claimed.rowcount!=1:
                     db.rollback();raise HTTPException(409,'The source draft changed while generating. Open the latest saved version before retrying.')
             row=Draft(user_id=user.id,brief=body.brief,instruction=body.instruction,platforms_json=json.dumps(platforms),variants_json=json.dumps(variants,ensure_ascii=False),workspace_json=json.dumps(target_workspace,ensure_ascii=False),thread_length=body.thread_length)
-            db.add(row);db.commit();db.refresh(row)
+            db.add(row)
+            if operation_id is not None:
+                generation_recovery.complete(db, user.id, operation_id, row)
+                allowances.finish(db, usage_key)
+            db.commit();db.refresh(row)
         readiness.event(user.id,'generated',row.id)
         if body.include_saved_draft:
             snapshot = api_draft(row.id, request, db)
