@@ -2433,7 +2433,7 @@
       "status": "partial",
       "severity": "P1",
       "owner": "Engineering",
-      "finding": "This assessment applies P0â€“P3 and blocks all unresolved applicable sections; previously deployed code has not been certified against the model.",
+      "finding": "This assessment applies P0Ã¢â‚¬â€œP3 and blocks all unresolved applicable sections; previously deployed code has not been certified against the model.",
       "next_action": "Assign accountable owners and verify release policy is required in repository and hosting controls.",
       "evidence": [
         {
@@ -2548,5 +2548,6 @@
     "evidence": "PUBLICATION_ATTEMPT_OUTCOME_PREPARATION.md;prefinal20/63SQLite/63PostgreSQL focused passes;full exact validation required",
     "remaining": "All79 findings retained. Android adoption,legacy/historical receipt recovery,unsubmitted cancellation,provider refresh concurrency,physical/provider/iPhone/production/operations remain unresolved.",
     "commercial_ready": false
-  }
+  },
+  "instagram_reconciliation_followup_20261202": "Review-only Instagram reconciliation fences delayed provider responses against exact publication owner/brand/draft/destination/status/review/receipt. Confirm only provider-receipted activity and exactly attributed unknown scheduled attempts; legacy unattributed history remains unresolved. Synthetic baseline3fail4.05s;focusedSQLite51pass32.43s/PostgreSQL51pass32.58s before final schedule guard/HTTP-route test. Full exact/hosted validation required. No migration/deployment/provider grant/resend;all79 findings retained;commercial readiness unapproved."
 }

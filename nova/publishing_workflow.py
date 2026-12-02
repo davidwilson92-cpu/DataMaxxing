@@ -182,8 +182,12 @@ def results_for(db,uid,draft_id,refresh=False,stored_only=False):
 def reconcile_instagram(db, publication):
     """Only authoritative PUBLISHED resolves an uncertain send; never resend here."""
     if publication.platform!='instagram' or publication.status!='unknown':return
-    result=json.loads(publication.result_json or '{}')
-    if not result.get('container_id'):return
+    previous=publication.result_json
+    try:result=json.loads(previous or '{}')
+    except (ValueError,TypeError):return
+    if not isinstance(result,dict) or not isinstance(result.get('container_id'),str) or not result['container_id']:return
+    attempt=publication.review_code
+    owner,brand,draft_id,connection_id=publication.user_id,publication.brand_id,publication.draft_id,publication.connection_id
     from .request_security import allowed_request
     if not allowed_request('publication-check:'+str(publication.id),1,30):return
     try:
@@ -195,11 +199,35 @@ def reconcile_instagram(db, publication):
     except Exception:return
     result.pop('error',None)
     result.update(phase='published',confirmed_by='Instagram container status')
-    publication.result_json=json.dumps(result);publication.status='published'
-    for activity in db.scalars(select(Activity).where(Activity.user_id==publication.user_id,Activity.draft_id==publication.draft_id,Activity.platform=='instagram',Activity.status=='unknown')).all():
-        activity.status='published';activity.error=None
+    saved=db.execute(update(Publication).where(
+        Publication.id==publication.id,Publication.user_id==owner,Publication.brand_id==brand,
+        Publication.draft_id==draft_id,Publication.connection_id==connection_id,
+        Publication.platform=='instagram',Publication.status=='unknown',
+        Publication.review_code==attempt,Publication.result_json==previous,
+    ).values(status='published',result_json=json.dumps(result),updated_at=utcnow()).execution_options(synchronize_session=False))
+    if saved.rowcount!=1:
+        db.rollback();db.refresh(publication);return
+    # Legacy activity has no review identity. Only an actual matching provider post
+    # receipt can attribute it; draft/platform alone must not confirm other history.
+    post_id=result.get('post_id')
+    if isinstance(post_id,str) and post_id:
+        db.execute(update(Activity).where(Activity.user_id==owner,Activity.brand_id==brand,
+            Activity.draft_id==draft_id,Activity.platform=='instagram',Activity.status=='unknown',
+            Activity.platform_post_id==post_id).values(status='published',error=None))
+    for job in db.scalars(select(ScheduledPost).where(ScheduledPost.user_id==owner,ScheduledPost.brand_id==brand,
+            ScheduledPost.draft_id==draft_id,ScheduledPost.platform=='instagram',ScheduledPost.connection_id==connection_id,
+            ScheduledPost.status=='unknown')).all():
+        try:content=json.loads(job.content_json or '{}')
+        except (ValueError,TypeError):continue
+        if (isinstance(content,dict) and type(content.get('publication_id')) is int
+                and content['publication_id']==publication.id and content.get('review_code')==attempt):
+            db.execute(update(ScheduledPost).where(ScheduledPost.id==job.id,ScheduledPost.status=='unknown',
+                ScheduledPost.user_id==owner,ScheduledPost.brand_id==brand,ScheduledPost.draft_id==draft_id,
+                ScheduledPost.platform=='instagram',ScheduledPost.connection_id==connection_id,
+                ScheduledPost.content_json==job.content_json).values(status='published',error=None).execution_options(synchronize_session=False))
     db.commit()
-    update_draft_status(db,publication.draft_id)
+    db.refresh(publication)
+    update_draft_status(db,draft_id)
 
 
 def update_draft_status(db,draft_id):

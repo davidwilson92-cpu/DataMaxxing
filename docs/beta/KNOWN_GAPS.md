@@ -1,3 +1,10 @@
+# Instagram reconciliation attempt guard — 2 December2026
+
+INSTAGRAM_RECONCILIATION_PREPARATION.md records reproduced delayed-response and
+history-attribution defects. Conditional updates preserve newer attempts and
+receipts. Unattributed legacy history remains unknown; no resend or deployment.
+Full exact validation and all79 inherited findings remain required.
+
 # Reviewed publication outcome preparation — 2 December2026
 
 PUBLICATION_ATTEMPT_OUTCOME_PREPARATION.md documents the review-only stored-evidence
