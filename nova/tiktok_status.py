@@ -23,8 +23,11 @@ def reconcile(db, item):
     claimed_status = item.status
     claimed_review = item.review_code
     claimed_json = json.dumps(stored)
+    owner,brand,draft_id,connection_id=item.user_id,item.brand_id,item.draft_id,item.connection_id
     claimed = db.execute(update(Publication).where(
         Publication.id == item.id, Publication.status == claimed_status,
+        Publication.user_id==owner,Publication.brand_id==brand,Publication.draft_id==draft_id,
+        Publication.platform=='tiktok',Publication.connection_id==connection_id,
         Publication.review_code == claimed_review,
         Publication.result_json == previous,
     ).values(result_json=claimed_json).execution_options(synchronize_session=False))
@@ -34,8 +37,10 @@ def reconcile(db, item):
         return
     db.commit()
     db.refresh(item)
+    if (item.user_id,item.brand_id,item.draft_id,item.connection_id,item.platform,item.review_code,item.status,item.result_json) != (
+            owner,brand,draft_id,connection_id,'tiktok',claimed_review,claimed_status,claimed_json):return
     try:
-        conn = selected_connection(db, item.user_id, 'tiktok', item.connection_id)
+        conn = selected_connection(db, owner, 'tiktok', connection_id)
         state = resolve_tiktok_post(db, conn, stored['post_id'])
         remote = str(state.get('status', '')).upper()
         next_status = claimed_status
@@ -69,6 +74,8 @@ def reconcile(db, item):
         # Commit only against the exact receipt snapshot claimed by this request.
         saved = db.execute(update(Publication).where(
             Publication.id == item.id, Publication.status == claimed_status,
+            Publication.user_id==owner,Publication.brand_id==brand,Publication.draft_id==draft_id,
+            Publication.platform=='tiktok',Publication.connection_id==connection_id,
             Publication.review_code == claimed_review,
             Publication.result_json == claimed_json,
         ).values(status=next_status, result_json=json.dumps(stored)).execution_options(synchronize_session=False))
@@ -77,15 +84,22 @@ def reconcile(db, item):
         if release_allowance:
             from .allowances import finish
             finish(db, f'publication:{item.id}', False)
-        db.execute(update(Activity).where(Activity.draft_id == item.draft_id, Activity.platform == 'tiktok', Activity.platform_post_id == stored['post_id']).values(status=next_status, url=stored.get('url'), error=stored.get('error')))
+        db.execute(update(Activity).where(Activity.user_id==owner,Activity.brand_id==brand,
+            Activity.draft_id == draft_id, Activity.platform == 'tiktok', Activity.platform_post_id == stored['post_id']).values(status=next_status, url=stored.get('url'), error=stored.get('error')))
         for job in db.query(ScheduledPost).filter(
-            ScheduledPost.user_id == item.user_id, ScheduledPost.draft_id == item.draft_id,
-            ScheduledPost.platform == 'tiktok', ScheduledPost.connection_id == item.connection_id,
+            ScheduledPost.user_id == owner, ScheduledPost.brand_id==brand, ScheduledPost.draft_id == draft_id,
+            ScheduledPost.platform == 'tiktok', ScheduledPost.connection_id == connection_id,
             ScheduledPost.status.in_(['pending', 'published', 'unknown']),
         ).all():
-            content = json.loads(job.content_json or '{}')
-            if content.get('publication_id') == item.id and content.get('review_code') == claimed_review:
-                job.status = next_status; job.post_url = stored.get('url'); job.error = stored.get('error')
+            try:content = json.loads(job.content_json or '{}')
+            except (ValueError,TypeError):continue
+            if (isinstance(content,dict) and type(content.get('publication_id')) is int
+                    and content['publication_id'] == item.id and content.get('review_code') == claimed_review):
+                db.execute(update(ScheduledPost).where(ScheduledPost.id==job.id,ScheduledPost.user_id==owner,
+                    ScheduledPost.brand_id==brand,ScheduledPost.draft_id==draft_id,ScheduledPost.platform=='tiktok',
+                    ScheduledPost.connection_id==connection_id,ScheduledPost.status==job.status,
+                    ScheduledPost.content_json==job.content_json).values(status=next_status,post_url=stored.get('url'),
+                    error=stored.get('error')).execution_options(synchronize_session=False))
         db.commit()
         db.refresh(item)
         from .publishing_workflow import update_draft_status

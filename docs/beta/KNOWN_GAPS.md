@@ -1,3 +1,10 @@
+# Exact publication provider refresh — 2 December2026
+
+PUBLICATION_REFRESH_PREPARATION.md documents the review-only provider-read path,
+strict post links and polling hints. TikTok destination-race baseline reproduced
+and guarded. No migration,dispatch or deployment. Android adoption and real-provider
+acceptance remain open; all79 inherited findings remain required.
+
 # Instagram reconciliation attempt guard — 2 December2026
 
 INSTAGRAM_RECONCILIATION_PREPARATION.md records reproduced delayed-response and
