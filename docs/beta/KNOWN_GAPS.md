@@ -1,3 +1,11 @@
+# Reviewed publication outcome preparation — 2 December2026
+
+PUBLICATION_ATTEMPT_OUTCOME_PREPARATION.md documents the review-only stored-evidence
+contract. Exact review,draft creation identity and every selected destination must
+match;missing/legacy/different-attempt evidence remains unresolved. No schema
+migration,provider refresh,dispatch,cancellation or deployment. Android adoption,
+full exact/hosted validation and all79 inherited findings remain required.
+
 # Checked brand rename preparation
 
 BRAND_RENAME_IDENTITY_PREPARATION.md documents review-only workspace name revision

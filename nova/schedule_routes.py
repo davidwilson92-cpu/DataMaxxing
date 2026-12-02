@@ -11,6 +11,30 @@ from .publishing_workflow import schedule_time,update_draft_status,results_for
 
 router=APIRouter()
 
+
+@router.post('/api/publication-outcomes/check')
+async def publication_attempt_outcome(request: Request):
+    # A review token authorises confirmation elsewhere: keep it out of URLs and validation diagnostics.
+    import re
+    from starlette.concurrency import run_in_threadpool
+    from .publication_outcomes import reviewed_outcome
+    uid = (await run_in_threadpool(current_user, request)).id
+    raw = await request.body()
+    try:
+        if len(raw) > 1024:
+            raise ValueError()
+        body = json.loads(raw)
+        if (not isinstance(body, dict) or set(body) != {'review_token'} or not isinstance(body['review_token'], str)
+                or not re.fullmatch(r'[A-Za-z0-9_-]{20,64}', body['review_token'])):
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise HTTPException(422, 'A valid publication review is required.') from None
+    def read_stored_outcome():
+        with SessionLocal() as db:
+            bind_request(db, request)
+            return reviewed_outcome(db, uid, body['review_token'])
+    return await run_in_threadpool(read_stored_outcome)
+
 class Reschedule(BaseModel):
     scheduled_local:str
     timezone:str|None=None

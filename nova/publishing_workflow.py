@@ -151,6 +151,9 @@ def prepare_review(db,uid,body):
     if scheduled:scheduled=schedule_time(scheduled,tz).isoformat()
     payload={'draft_id':draft.id,'platforms':platforms,'variants':{p:variants[p] for p in platforms},'media_asset_ids':body.media_asset_ids,'media':[{'filename':a.filename,'kind':'video' if a.mime_type.startswith('video/') else 'image','url':a.public_url or f'/media/preview/{a.id}'} for a in media],
              'link_url':body.link_url,'publish_options':options,'targets':targets,'scheduled_utc':scheduled,'timezone':tz}
+    from .publication_outcomes import draft_stamp
+    payload['draft_created_at']=draft_stamp(draft.created_at)
+    payload['draft_revision']=draft.revision
     row=PublishReview(code=secrets.token_urlsafe(24),user_id=uid,draft_id=draft.id,revision=draft.revision,payload_json=json.dumps(payload,ensure_ascii=False),expires_at=utcnow()+timedelta(minutes=15))
     db.add(row);db.commit()
     from .readiness import event
@@ -292,6 +295,10 @@ def confirm_review(db,uid,body,mode,publisher=publish_platform):
     if body.platforms!=payload['platforms'] or body.variants!=payload['variants'] or body.media_asset_ids!=payload['media_asset_ids'] or body.link_url!=payload['link_url'] or body.publish_options!=payload['publish_options']:
         raise HTTPException(409,'The submission differs from the reviewed content. Review again.')
     draft=owned_draft(db,uid,review.draft_id)
+    if 'draft_created_at' in payload:
+        from .publication_outcomes import draft_stamp
+        if payload['draft_created_at'] != draft_stamp(draft.created_at):
+            raise HTTPException(409,'The reviewed draft identity changed. Review the current draft before publishing.')
     from .series import approval_guard
     approval_guard(db,draft.id)
     current=json.loads(draft.variants_json or '{}');ws=json.loads(draft.workspace_json or '{}')
