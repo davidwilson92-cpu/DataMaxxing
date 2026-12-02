@@ -1,3 +1,10 @@
+# Unsubmitted publication review withdrawal — 2 December2026
+
+UNSUBMITTED_REVIEW_WITHDRAWAL_PREPARATION.md describes review-only revocation
+of unused confirmation authority. Submitted and unknown deliveries are untouched.
+No migration or deployment. Android adoption and full validation remain pending;
+all79 inherited findings remain required.
+
 # Exact publication provider refresh — 2 December2026
 
 PUBLICATION_REFRESH_PREPARATION.md documents the review-only provider-read path,

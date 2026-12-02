@@ -5,8 +5,8 @@ import re
 from datetime import timezone
 from urllib.parse import urlsplit
 from fastapi import HTTPException
-from sqlalchemy import select
-from .db import Draft, Publication, PublishReview
+from sqlalchemy import select,update
+from .db import Draft, Publication, PublishReview,ScheduledPost,User
 from .publication_status import LABELS
 from .workspace import PLATFORMS
 
@@ -36,6 +36,17 @@ def object_value(raw):
         return value if isinstance(value, dict) else None
     except (ValueError, TypeError):
         return None
+
+
+def has_delivery_evidence(db, review):
+    if db.scalar(select(Publication.id).where(Publication.user_id==review.user_id,
+            Publication.brand_id==review.brand_id,Publication.draft_id==review.draft_id,
+            Publication.review_code==review.code)) is not None:return True
+    for raw in db.scalars(select(ScheduledPost.content_json).where(ScheduledPost.user_id==review.user_id,
+            ScheduledPost.brand_id==review.brand_id,ScheduledPost.draft_id==review.draft_id)):
+        content=object_value(raw)
+        if content is None or content.get('review_code')==review.code:return True
+    return False
 
 
 def reviewed_outcome(db, uid, token):
@@ -70,7 +81,13 @@ def reviewed_outcome(db, uid, token):
     if identity != draft_stamp(draft.created_at):
         result['state'] = 'draft_identity_changed'
         return result
-    if review.status not in {'review', 'submitted', 'cancelled'}:
+    if review.status not in {'review', 'submitted', 'cancelled','withdrawn'}:
+        return result
+    if review.status=='withdrawn':
+        # This status is a durable revocation of an unclaimed review, not a cancelled delivery.
+        if has_delivery_evidence(db,review):return result
+        result.update(state='withdrawn',complete=True,results={p:{'state':'not_submitted',
+            'connection_id':targets[p]['connection_id']} for p in platforms})
         return result
     result['state'] = 'unsubmitted' if review.status == 'review' else review.status
     rows = {row.platform: row for row in db.scalars(select(Publication).where(
@@ -105,6 +122,29 @@ def reviewed_outcome(db, uid, token):
         result['results'][platform] = evidence
     result['complete'] = complete
     return result
+
+
+def withdraw_reviewed_outcome(db,uid,token):
+    from . import allowances
+    # Match confirmation/account-deletion lock order. Whichever claims first wins.
+    allowances.lock(db,uid)
+    if not db.scalar(select(User.id).where(User.id==uid,User.active.is_(True))):
+        db.rollback();raise HTTPException(401,'This account is no longer active.')
+    before=reviewed_outcome(db,uid,token)
+    if before['state']=='withdrawn':return before
+    if before['state']!='unsubmitted':
+        raise HTTPException(409,'This attempt cannot be withdrawn. Check its delivery results; do not send again.')
+    review=db.scalar(select(PublishReview).where(PublishReview.code==token,PublishReview.user_id==uid))
+    if review is None or has_delivery_evidence(db,review):
+        raise HTTPException(409,'Delivery evidence needs checking before this attempt can be resolved.')
+    changed=db.execute(update(PublishReview).where(PublishReview.code==token,PublishReview.user_id==uid,
+        PublishReview.brand_id==review.brand_id,PublishReview.draft_id==review.draft_id,
+        PublishReview.status=='review',PublishReview.revision==review.revision,
+        PublishReview.payload_json==review.payload_json).values(status='withdrawn').execution_options(synchronize_session=False))
+    if changed.rowcount!=1:
+        db.rollback();raise HTTPException(409,'This attempt changed. Check its delivery results before continuing.')
+    db.commit();db.expire_all()
+    return reviewed_outcome(db,uid,token)
 
 
 def refresh_reviewed_outcome(db, uid, token):

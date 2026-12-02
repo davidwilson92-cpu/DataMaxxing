@@ -14,11 +14,12 @@ router=APIRouter()
 
 @router.post('/api/publication-outcomes/check')
 @router.post('/api/publication-outcomes/refresh')
+@router.post('/api/publication-outcomes/withdraw')
 async def publication_attempt_outcome(request: Request):
     # A review token authorises confirmation elsewhere: keep it out of URLs and validation diagnostics.
     import re
     from starlette.concurrency import run_in_threadpool
-    from .publication_outcomes import reviewed_outcome,refresh_reviewed_outcome
+    from .publication_outcomes import reviewed_outcome,refresh_reviewed_outcome,withdraw_reviewed_outcome
     uid = (await run_in_threadpool(current_user, request)).id
     raw = await request.body()
     try:
@@ -30,12 +31,13 @@ async def publication_attempt_outcome(request: Request):
             raise ValueError()
     except (ValueError, TypeError):
         raise HTTPException(422, 'A valid publication review is required.') from None
-    def read_stored_outcome():
+    def process_outcome():
         with SessionLocal() as db:
             bind_request(db, request)
             action=refresh_reviewed_outcome if request.url.path.endswith('/refresh') else reviewed_outcome
+            if request.url.path.endswith('/withdraw'):action=withdraw_reviewed_outcome
             return action(db, uid, body['review_token'])
-    return await run_in_threadpool(read_stored_outcome)
+    return await run_in_threadpool(process_outcome)
 
 class Reschedule(BaseModel):
     scheduled_local:str
