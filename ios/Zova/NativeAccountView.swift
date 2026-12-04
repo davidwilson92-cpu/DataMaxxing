@@ -17,11 +17,16 @@ struct NativeAccountView: View {
     @State private var unlinkID: Int?
     @State private var devices: JSONValue = .null
     @State private var timezonePicker = false
+    @State private var subscriptions = false
     private let voiceFields = [("Writing tone", "writing_tone"), ("Audience", "audience"), ("Topics", "topics"), ("Things to avoid", "things_to_avoid"), ("Writing examples", "example_posts"), ("Account timezone", "timezone")]
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Account").font(.title2.bold())
+                #if DEBUG && targetEnvironment(simulator)
+                Button("Subscriptions") { subscriptions = true }
+                    .accessibilityIdentifier("account-subscriptions")
+                #endif
                 NativeAdaptiveRow { VStack(alignment: .leading, spacing: 5) { Text(store.name).font(.headline); Text(store.account["profile"]["email"].string).font(.caption).foregroundStyle(.secondary) }; Button("Sign out") { run { try await store.save(); await session.logout() } }.font(.caption).frame(minWidth: 44, minHeight: 44).disabled(store.busy) }
                 if store.busy { ProgressView(session.connectingPlatform.map { "Connecting to " + $0 + "…" } ?? "Updating…") }
                 if !saved.isEmpty { Text(saved).font(.callout).foregroundStyle(ZovaDesign.violet).frame(maxWidth: .infinity).multilineTextAlignment(.center).accessibilityAddTraits(.updatesFrequently) }
@@ -112,6 +117,7 @@ struct NativeAccountView: View {
             .scrollDismissesKeyboard(.interactively)
             .sheet(isPresented: $timezonePicker) { NativeTimezonePicker(selection: Binding(get: { voice["timezone"] ?? store.timezone }, set: { voice["timezone"] = $0 })) }
             .sheet(isPresented: $guide) { NativeGuideView().environmentObject(store) }
+            .sheet(isPresented: $subscriptions) { NativeSubscriptionView() }
             .sheet(isPresented: $deleteSheet) { NativeDeletionView(session: session).environmentObject(store) }
             .confirmationDialog("Unlink this account? Unsent posts using this connection will be cancelled.", isPresented: Binding(get: { unlinkID != nil }, set: { if !$0 { unlinkID = nil } })) {
                 Button("Unlink", role: .destructive) { guard let id = unlinkID else { return }; unlinkID = nil; run { _ = try await store.api.form("/account/connections/\(id)/unlink", fields: [:], brand: store.brand); try await store.reloadAccount() } }

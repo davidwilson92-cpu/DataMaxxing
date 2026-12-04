@@ -1,0 +1,126 @@
+{
+  "identifier": "DD2C56D4-C195-400B-8403-AAB034E8FC83",
+  "products": [],
+  "nonRenewingSubscriptions": [],
+  "settings": {
+    "_locale": "en_GB",
+    "_storefront": "GBR"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "22646733",
+      "localizations": [],
+      "name": "Zova Social",
+      "subscriptions": [
+        {
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "100000010",
+          "introductoryOffer": {
+            "internalID": "200000010",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Manage one brand and schedule up to 100 posts per month.",
+              "displayName": "Zova Basic Monthly",
+              "locale": "en_GB"
+            }
+          ],
+          "productID": "com.zovasocial.app.basic.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Zova Basic Monthly",
+          "subscriptionGroupID": "22646733",
+          "type": "RecurringSubscription",
+          "adHocOffers": [],
+          "codeOffers": []
+        },
+        {
+          "displayPrice": "99.00",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "100000011",
+          "introductoryOffer": {
+            "internalID": "200000011",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Manage one brand and schedule up to 100 posts per month.",
+              "displayName": "Zova Basic Annual",
+              "locale": "en_GB"
+            }
+          ],
+          "productID": "com.zovasocial.app.basic.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Zova Basic Annual",
+          "subscriptionGroupID": "22646733",
+          "type": "RecurringSubscription",
+          "adHocOffers": [],
+          "codeOffers": []
+        },
+        {
+          "displayPrice": "19.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "100000020",
+          "introductoryOffer": {
+            "internalID": "200000020",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Manage two brands and schedule up to 250 posts per month.",
+              "displayName": "Zova Premium Monthly",
+              "locale": "en_GB"
+            }
+          ],
+          "productID": "com.zovasocial.app.premium.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Zova Premium Monthly",
+          "subscriptionGroupID": "22646733",
+          "type": "RecurringSubscription",
+          "adHocOffers": [],
+          "codeOffers": []
+        },
+        {
+          "displayPrice": "199.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "100000021",
+          "introductoryOffer": {
+            "internalID": "200000021",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Manage two brands and schedule up to 250 posts per month.",
+              "displayName": "Zova Premium Annual",
+              "locale": "en_GB"
+            }
+          ],
+          "productID": "com.zovasocial.app.premium.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Zova Premium Annual",
+          "subscriptionGroupID": "22646733",
+          "type": "RecurringSubscription",
+          "adHocOffers": [],
+          "codeOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
