@@ -60,7 +60,11 @@ targets:
   ZovaTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [ZovaTests]
+    sources:
+      - path: ZovaTests
+        excludes: [ZovaPlans.storekit]
+      - path: ZovaTests/ZovaPlans.storekit
+        buildPhase: resources
     dependencies:
       - target: Zova
     settings:
@@ -70,11 +74,7 @@ targets:
   ZovaUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources:
-      - path: ZovaUITests
-        excludes: [ZovaPlans.storekit]
-      - path: ZovaUITests/ZovaPlans.storekit
-        buildPhase: resources
+    sources: [ZovaUITests]
     dependencies:
       - target: Zova
     settings:

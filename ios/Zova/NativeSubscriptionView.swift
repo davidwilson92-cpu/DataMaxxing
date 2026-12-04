@@ -28,16 +28,7 @@ struct NativeSubscriptionView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .navigationDestination(for: String.self) { id in
                 if let product = products.first(where: { $0.id == id }) {
-                    SubscriptionStoreView(productIDs: [id]) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(product.displayName).font(.largeTitle.bold())
-                            Text(product.description).font(.body)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding()
-                    }
-                    .subscriptionStoreButtonLabel(.multiline)
-                    .storeButton(.visible, for: .restorePurchases)
-                    .subscriptionStorePolicyDestination(url: URL(string: "https://zova-social.com/privacy-policy")!, for: .privacyPolicy)
-                    .subscriptionStorePolicyDestination(url: URL(string: "https://zova-social.com/terms-of-service")!, for: .termsOfService)
+                    NativePlanDetail(product: product)
                 }
             }
         }.task { await loadProducts() }
@@ -50,5 +41,21 @@ struct NativeSubscriptionView: View {
             products = AppleSubscriptions.productIDs.compactMap { id in available.first { $0.id == id } }
             loadError = products.isEmpty
         } catch { loadError = true }
+    }
+}
+
+struct NativePlanDetail: View {
+    let product: Product
+    var body: some View {
+        SubscriptionStoreView(productIDs: [product.id]) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(product.displayName).font(.largeTitle.bold())
+                Text(product.description).font(.body)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding()
+        }
+        .subscriptionStoreButtonLabel(.multiline)
+        .storeButton(.visible, for: .restorePurchases)
+        .subscriptionStorePolicyDestination(url: URL(string: "https://zova-social.com/privacy-policy")!, for: .privacyPolicy)
+        .subscriptionStorePolicyDestination(url: URL(string: "https://zova-social.com/terms-of-service")!, for: .termsOfService)
     }
 }

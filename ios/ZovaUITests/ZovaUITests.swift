@@ -2,35 +2,6 @@ import XCTest
 import StoreKitTest
 
 final class ZovaUITests: XCTestCase {
-    func testSubscriptionReviewScreens() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--native-fixture"]
-        app.launch()
-        let account = app.buttons["tab-Account"]
-        XCTAssertTrue(account.waitForExistence(timeout: 15))
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: url)
-        session.resetToDefaultState()
-        session.clearTransactions()
-        session.storefront = "GBR"
-        session.locale = Locale(identifier: "en_GB")
-        account.tap()
-        app.buttons["account-subscriptions"].tap()
-        for tier in ["basic", "premium"] {
-            for period in ["monthly", "annual"] {
-                let id = "com.zovasocial.app." + tier + "." + period
-                let plan = app.buttons[id]
-                XCTAssertTrue(plan.waitForExistence(timeout: 20))
-                plan.tap()
-                let price = tier == "basic" ? (period == "monthly" ? "9.99" : "99.00") : (period == "monthly" ? "19.99" : "199.00")
-                let priceElement = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "£" + price)).firstMatch
-                XCTAssertTrue(priceElement.waitForExistence(timeout: 20))
-                XCTAssertTrue(app.staticTexts["Zova " + tier.capitalized + " " + period.capitalized].exists)
-                capture(app, "Zova-" + tier + "-" + period)
-                app.navigationBars.buttons.element(boundBy: 0).tap()
-            }
-        }
-    }
     private func expandCampaignLibrary(_ app: XCUIApplication) {
         let toggle = app.buttons["campaign-library-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))

@@ -29,7 +29,7 @@ jobs:
           sleep 8
           xcrun simctl terminate "$DEVICE_ID" com.zovasocial.app
           tests=(-only-testing:ZovaUITests/ZovaUITests/testNativeProductTabsAndNextMoveContainNoEmbeddedWebScreens -only-testing:ZovaUITests/ZovaUITests/testNativeComposerMovesSentIdeaIntoTranscriptAndKeepsEditableCaption)
-          if [[ "$GITHUB_REF_NAME" == 'codex/ios-beta-paid-review' ]]; then tests=(-only-testing:ZovaUITests/ZovaUITests/testSubscriptionReviewScreens); fi
+          if [[ "$GITHUB_REF_NAME" == 'codex/ios-beta-paid-review' ]]; then tests=(-only-testing:ZovaTests/SubscriptionReviewTests/testCaptureFourPlans); fi
           xcodebuild test-without-building -derivedDataPath ../build/screenshots -project Zova.xcodeproj -scheme Zova -destination "platform=iOS Simulator,id=$DEVICE_ID" -parallel-testing-enabled NO -resultBundlePath ../app-store-screenshots.xcresult "${tests[@]}" CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGNING_ALLOWED=YES
       - name: Export screenshot evidence
         if: always()
