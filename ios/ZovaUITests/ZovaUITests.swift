@@ -3,17 +3,17 @@ import StoreKitTest
 
 final class ZovaUITests: XCTestCase {
     func testSubscriptionReviewScreens() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-fixture"]
+        app.launch()
+        let account = app.buttons["tab-Account"]
+        XCTAssertTrue(account.waitForExistence(timeout: 15))
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: url)
         session.resetToDefaultState()
         session.clearTransactions()
         session.storefront = "GBR"
         session.locale = Locale(identifier: "en_GB")
-        let app = XCUIApplication()
-        app.launchArguments = ["--native-fixture"]
-        app.launch()
-        let account = app.buttons["tab-Account"]
-        XCTAssertTrue(account.waitForExistence(timeout: 15))
         account.tap()
         app.buttons["account-subscriptions"].tap()
         for tier in ["basic", "premium"] {
