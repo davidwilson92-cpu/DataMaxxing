@@ -1,6 +1,6 @@
 # Paid subscription release
 
-The internal TestFlight workflow uses the existing Zova sandbox hostname. Its backend must serve the new native configuration and account routes before a build is uploaded. Use an isolated database for sandbox purchases. The existing public version has a manual release setting.
+The internal TestFlight workflow uses the dedicated Zova paid staging hostname. Its backend must serve the new native configuration and account routes before a build is uploaded. Use an isolated database for sandbox purchases. The existing public version has a manual release setting.
 
 ## Server and storefront configuration
 
