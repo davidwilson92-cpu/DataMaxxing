@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 struct NativeAccountView: View {
@@ -18,15 +19,12 @@ struct NativeAccountView: View {
     @State private var devices: JSONValue = .null
     @State private var timezonePicker = false
     @State private var subscriptions = false
+    @State private var canTestSubscriptions = false
     private let voiceFields = [("Writing tone", "writing_tone"), ("Audience", "audience"), ("Topics", "topics"), ("Things to avoid", "things_to_avoid"), ("Writing examples", "example_posts"), ("Account timezone", "timezone")]
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Account").font(.title2.bold())
-                #if DEBUG && targetEnvironment(simulator)
-                Button("Subscriptions") { subscriptions = true }
-                    .accessibilityIdentifier("account-subscriptions")
-                #endif
                 NativeAdaptiveRow { VStack(alignment: .leading, spacing: 5) { Text(store.name).font(.headline); Text(store.account["profile"]["email"].string).font(.caption).foregroundStyle(.secondary) }; Button("Sign out") { run { try await store.save(); await session.logout() } }.font(.caption).frame(minWidth: 44, minHeight: 44).disabled(store.busy) }
                 if store.busy { ProgressView(session.connectingPlatform.map { "Connecting to " + $0 + "…" } ?? "Updating…") }
                 if !saved.isEmpty { Text(saved).font(.callout).foregroundStyle(ZovaDesign.violet).frame(maxWidth: .infinity).multilineTextAlignment(.center).accessibilityAddTraits(.updatesFrequently) }
@@ -104,8 +102,13 @@ struct NativeAccountView: View {
                     legal("Security information", "/security"); legal("Privacy", "/privacy-policy"); legal("Terms", "/terms-of-service")
                 }
                 group("Plan & help", icon: "questionmark.circle") {
-                    Text("Free access").font(.headline)
-                    Text("No payment card or subscription is required.").font(.callout).foregroundStyle(.secondary)
+                    if canTestSubscriptions {
+                        Button("Subscriptions") { subscriptions = true }
+                            .accessibilityIdentifier("account-subscriptions")
+                    } else {
+                        Text("Free access").font(.headline)
+                        Text("No payment card or subscription is required.").font(.callout).foregroundStyle(.secondary)
+                    }
                     Button("Guide") { guide = true }
                     Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
                 }
@@ -115,6 +118,16 @@ struct NativeAccountView: View {
             .task { name = store.name; brandName = store.account["brand"]["name"].string; fillVoice() }
             .onChange(of: store.account["brand"]["id"].int) { _, _ in brandName = store.account["brand"]["name"].string; fillVoice(); saved = "" }
             .scrollDismissesKeyboard(.interactively)
+            .task {
+                #if DEBUG && targetEnvironment(simulator)
+                canTestSubscriptions = true
+                #else
+                if let result = try? await AppTransaction.shared,
+                   case .verified(let transaction) = result {
+                    canTestSubscriptions = transaction.environment == .sandbox
+                }
+                #endif
+            }
             .sheet(isPresented: $timezonePicker) { NativeTimezonePicker(selection: Binding(get: { voice["timezone"] ?? store.timezone }, set: { voice["timezone"] = $0 })) }
             .sheet(isPresented: $guide) { NativeGuideView().environmentObject(store) }
             .sheet(isPresented: $subscriptions) { NativeSubscriptionView() }
