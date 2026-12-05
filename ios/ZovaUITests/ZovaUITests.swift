@@ -48,10 +48,12 @@ final class ZovaUITests: XCTestCase {
         app.launch()
         let register = app.buttons["Create an account"]
         XCTAssertTrue(register.waitForExistence(timeout: 12))
+        capture(app, "Zova sign in")
         register.tap()
         XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.secureTextFields["Confirm password"].exists)
         XCTAssertFalse(app.buttons["account-form-submit"].isEnabled)
+        capture(app, "Zova create account")
         let signIn = app.buttons["Already have an account? Sign in"]
         if !signIn.isHittable { app.swipeUp() }
         signIn.tap()
