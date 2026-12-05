@@ -30,8 +30,9 @@ def test_native_apple_creates_once_and_requires_terms(monkeypatch):
     assert sign_in(nonce='different').status_code == 401
     token = jwt.encode(claims, key, algorithm='RS256')
     assert client.post('/api/v1/auth/apple', json=dict(nonce=nonce, token=token)).status_code == 409
-    assert sign_in().status_code == 200
-    assert sign_in().status_code == 401
+    accepted = dict(nonce=nonce, token=token, accept_terms=True)
+    assert client.post('/api/v1/auth/apple', json=accepted).status_code == 200
+    assert client.post('/api/v1/auth/apple', json=accepted).status_code == 401
     nonce = client.post('/api/v1/auth/apple/challenge').json()['nonce']
     assert sign_in(nonce=nonce).status_code == 200
 

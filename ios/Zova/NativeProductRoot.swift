@@ -55,8 +55,14 @@ final class NativeProductSession: ObservableObject {
         do {
             try await api.ensureAvailable()
             try await api.login(email: email, password: password)
-            store.signedOut = false; try await store.start(); phase = .product
+            await openAuthenticatedAccount()
         } catch { message = error.localizedDescription }
+    }
+    func openAuthenticatedAccount() async {
+        store.signedOut = false
+        do { try await store.start(); phase = .product }
+        catch ZovaFailure.signInRequired { await reauthenticate() }
+        catch { message = error.localizedDescription; phase = .retryConnection }
     }
     func logout() async {
         deletionReceipt = nil; store.clear(); await api.logout(); phase = .signedOut
@@ -124,6 +130,7 @@ struct NativeProductRoot: View {
             }
             }
         }.onChange(of: session.phase) { _, phase in
+            if phase == .retryConnection { accountScreen = nil }
             if phase == .product {
                 email = ""; password = ""
                 accountScreen = pendingVerification.map { .verify($0) }
@@ -155,7 +162,7 @@ struct NativeProductRoot: View {
                 if let message = session.message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
                 Button("Forgot password?") { password = ""; accountScreen = .recovery }
                     .frame(minHeight: 44).disabled(session.working)
-                ZovaAppleButton(session: session, acceptsTerms: false) { accountScreen = .signup }
+                ZovaAppleButton(session: session, acceptsTerms: false)
                 Button("Create an account") { password = ""; session.message = nil; accountScreen = .signup }
                     .buttonStyle(.bordered).tint(ZovaDesign.violet).frame(minHeight: 44).disabled(session.working)
                 welcomeLinks
