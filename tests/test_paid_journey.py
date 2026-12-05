@@ -1,0 +1,70 @@
+import time
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from test_account_integrity import account
+from nova import membership, trial_reminders
+from nova.db import BillingEvent, SessionLocal, User, utcnow
+
+
+def test_closed_access_keeps_billing_and_account_reachable(monkeypatch):
+    client, uid, *_ = account()
+    monkeypatch.setenv('REQUIRE_SUBSCRIPTION', 'true')
+    monkeypatch.setenv('STRIPE_MODE', 'test')
+    monkeypatch.setenv('APPLE_BILLING_ENVIRONMENT', 'Sandbox')
+    response = client.get('/studio', headers={'accept': 'text/html'}, follow_redirects=False)
+    assert response.status_code == 303 and response.headers['location'] == '/subscribe'
+    assert client.get('/subscribe').status_code == 200
+    info = client.get('/api/native/account').json()['billing']
+    assert info['required'] and not info['active'] and info['account_token']
+    assert client.get('/api/native/account').json()['billing']['account_token'] == info['account_token']
+    assert client.get('/api/native/schedule-summary').status_code == 402
+    with SessionLocal() as db:
+        row = membership.apple_account(db, db.get(User, uid), 'apple-test')
+        row.status, row.period_end = 'trialing', int(time.time()) + 100
+        row.price_id = membership.PREFIX + 'premium.annual'
+        db.commit()
+    assert client.get('/api/native/account').json()['billing']['tier'] == 'premium'
+    with SessionLocal() as db:
+        row = membership.apple_account(db, db.get(User, uid), 'apple-test')
+        row.period_end = int(time.time()) - 1
+        db.commit()
+    assert client.get('/api/native/schedule-summary').status_code == 402
+    monkeypatch.setenv('APPLE_BILLING_ENVIRONMENT', 'Production')
+    assert not client.get('/api/native/account').json()['billing']['active']
+
+
+def test_delivery_reconciles_current_status_and_checks_owner(monkeypatch):
+    _, uid, *_ = account()
+    _, other, *_ = account()
+    monkeypatch.setenv('STRIPE_MODE', 'off')
+    monkeypatch.setenv('APPLE_BILLING_ENVIRONMENT', 'Production')
+    with SessionLocal() as db:
+        user = db.get(User, uid)
+        info = membership.presentation(db, user)
+        tx = SimpleNamespace(appAccountToken=info['account_token'], productId=membership.PREFIX+'basic.annual',
+                             originalTransactionId='original', revocationDate=None, isUpgraded=False,
+                             expiresDate=(int(time.time())+3600)*1000, offerDiscountType='FREE_TRIAL')
+        renewal = SimpleNamespace(originalTransactionId='original', autoRenewStatus=1)
+        verifier = SimpleNamespace(verify_and_decode_signed_transaction=lambda _: tx,
+                                   verify_and_decode_renewal_info=lambda _: renewal)
+        item = SimpleNamespace(status=1, signedTransactionInfo='verified', signedRenewalInfo='renewal')
+        apple = SimpleNamespace(get_all_subscription_statuses=lambda _: SimpleNamespace(
+            data=[SimpleNamespace(lastTransactions=[item])]))
+        monkeypatch.setattr(membership, 'apple_services', lambda: (verifier, apple))
+        with pytest.raises(HTTPException, match='Restore'):
+            membership.reconcile(db, 'signed', db.get(User, other))
+        membership.reconcile(db, 'signed', user)
+        assert membership.account_access(db, user)['status'] == 'trialing'
+        user.email_verified_at = utcnow()
+        db.commit()
+        sent = []
+        monkeypatch.setattr(trial_reminders.recovery, 'smtp_message', lambda *args: sent.append(args))
+        trial_reminders.send_if_due(f'{uid}:apple-prod')
+        trial_reminders.send_if_due(f'{uid}:apple-prod')
+        assert len(sent) == 1
+        item.status = 5
+        membership.reconcile(db, 'signed', user)
+        assert not membership.account_access(db, user)['active']

@@ -70,6 +70,14 @@ def subscription_guard(user: User) -> None:
 
 
 def template_context(request: Request, user: User | None = None, **kwargs: Any) -> dict[str, Any]:
+    if user and billing.require_subscription():
+        from .membership import account_access
+        with SessionLocal() as db:
+            access = account_access(db, user)
+        if access['status'] == 'trialing':
+            end = datetime.fromtimestamp(access['expires'], timezone.utc)
+            if end - datetime.now(timezone.utc) <= timedelta(hours=48):
+                kwargs['trial_notice'] = ('Your trial renews on ' if access['renewing'] else 'Your access ends on ') + end.strftime('%d %B %Y')
     if user and not hasattr(request.state,'brand_id'):
         with SessionLocal() as context_db:brands.bind_request(context_db,request)
     brand = brands.context(user, getattr(request.state, 'brand_id', 0)) if user else None
@@ -128,6 +136,8 @@ def require_legacy_creator(authorization: Annotated[str | None, Header()] = None
     creator = db.scalar(select(Creator).where(Creator.api_key_hash == hash_api_key(token), Creator.active.is_(True)))
     if not creator:
         raise HTTPException(401, "Invalid or inactive creator API key")
+    if billing.require_subscription():
+        raise HTTPException(402, "Sign in to a subscribed Zova account to use publishing tools.")
     return creator
 
 
@@ -202,6 +212,8 @@ from .ai_consent import router as ai_consent_router
 app.include_router(ai_consent_router)
 from .native_presentation import router as native_presentation_router
 app.include_router(native_presentation_router)
+from .membership import router as membership_router
+app.include_router(membership_router)
 from .schedule_routes import router as schedule_router
 app.include_router(schedule_router)
 from .strategy import router as strategy_router, strategy_context
@@ -231,6 +243,8 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(HTTPException)
 async def authentication_error(request: Request, exc: HTTPException):
+    if exc.status_code == 402 and request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse("/subscribe", status_code=303)
     # Only browser pages redirect. APIs and OAuth callbacks retain their errors.
     private_pages = {"/studio", "/campaigns", "/account", "/account/deletion", "/brands", "/analytics", "/drafts", "/subscribe",
                      "/onboarding/socials", "/onboarding/writing-style", "/onboarding/complete"}

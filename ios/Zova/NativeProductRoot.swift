@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 final class NativeProductSession: ObservableObject {
-    enum Phase { case opening, signedOut, product }
+    enum Phase { case opening, retryConnection, signedOut, product }
     let configuration = ZovaConfiguration.bundled
     let api: NativeAPI
     let store: ProductStore
@@ -46,7 +46,8 @@ final class NativeProductSession: ObservableObject {
         }
         guard (try? KeychainVault.load()) != nil else { phase = .signedOut; return }
         do { try await api.ensureAvailable(); try await store.start(); phase = .product }
-        catch { message = error.localizedDescription; phase = .signedOut }
+        catch ZovaFailure.signInRequired { await reauthenticate() }
+        catch { message = error.localizedDescription; phase = .retryConnection }
     }
     func login(email: String, password: String) async {
         guard !working else { return }; working = true; message = nil; deletionReceipt = nil
@@ -102,7 +103,13 @@ struct NativeProductRoot: View {
                 switch session.phase {
                 case .opening: ZovaDesign.dark.ignoresSafeArea().overlay(ProgressView("Opening Zova…").tint(ZovaDesign.violet).foregroundStyle(.white))
                 case .signedOut: welcome
-                case .product: NativeProductTabs(session: session).environmentObject(session.store)
+                case .retryConnection:
+                    VStack(spacing: 16) {
+                        Text(session.message ?? "Unable to verify your account.")
+                        Button("Try again") { Task { await session.start() } }
+                        Button("Sign out") { Task { await session.logout() } }
+                    }
+                case .product: MembershipRoot(session: session, store: session.store)
                 }
             }
             if !launched { ZovaLaunchScreen(ready: session.phase != .opening) { launched = true }.zIndex(1) }
@@ -131,6 +138,9 @@ struct NativeProductRoot: View {
                 HStack { Image("ZovaMark").resizable().scaledToFit().frame(width: 40); Text("Zova").font(.largeTitle.bold()) }
                 Text("Because content\nis the fun part.").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                 Text("Turn your ideas into captions and a content plan with Zova, your AI social media manager.").font(.title3).foregroundStyle(.white.opacity(0.75))
+                Button("Create an account") { password = ""; accountScreen = .signup }
+                    .buttonStyle(ZovaPrimary()).disabled(session.working)
+                Text("Already have an account? Sign in").font(.headline)
                 TextField("Email address", text: $email)
                     .textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -146,8 +156,6 @@ struct NativeProductRoot: View {
                 Button("Forgot password?") { password = ""; accountScreen = .recovery }
                     .frame(minHeight: 44).disabled(session.working)
                 ZovaAppleButton(session: session, acceptsTerms: false)
-                Button("Create an account") { password = ""; accountScreen = .signup }
-                    .disabled(session.working)
                 welcomeLinks
                 Text("When you ask for AI help, your idea and selected images or video frames are sent to OpenAI. Audio isn’t analysed.").font(.footnote).foregroundStyle(.white.opacity(0.75))
                 if let receipt = session.deletionReceipt {

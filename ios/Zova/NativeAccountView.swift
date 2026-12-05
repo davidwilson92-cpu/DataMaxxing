@@ -102,7 +102,18 @@ struct NativeAccountView: View {
                     legal("Security information", "/security"); legal("Privacy", "/privacy-policy"); legal("Terms", "/terms-of-service")
                 }
                 group("Plan & help", icon: "questionmark.circle") {
-                    if canTestSubscriptions {
+                    let plan = store.account["billing"]
+                    if plan["required"].bool || plan["native_purchases"].bool {
+                        Text(plan["tier"].string.capitalized).font(.headline)
+                        if plan["status"].string == "trialing" {
+                            Text("Trial ends \(Date(timeIntervalSince1970: Double(plan["expires"].int)).formatted(date: .long, time: .omitted))")
+                        }
+                        if plan["provider"].string == "stripe" {
+                            Text("Your subscription is managed through your Zova web account.")
+                        } else {
+                            Button(plan["tier"].string == "basic" ? "Upgrade to Premium" : "Subscriptions") { subscriptions = true }
+                        }
+                    } else if canTestSubscriptions {
                         Button("Subscriptions") { subscriptions = true }
                             .accessibilityIdentifier("account-subscriptions")
                     } else {
@@ -130,7 +141,11 @@ struct NativeAccountView: View {
             }
             .sheet(isPresented: $timezonePicker) { NativeTimezonePicker(selection: Binding(get: { voice["timezone"] ?? store.timezone }, set: { voice["timezone"] = $0 })) }
             .sheet(isPresented: $guide) { NativeGuideView().environmentObject(store) }
-            .sheet(isPresented: $subscriptions) { NativeSubscriptionView() }
+            .sheet(isPresented: $subscriptions) {
+                if store.account["billing"]["native_purchases"].bool {
+                    PaidPlanChooser(store: store)
+                } else { NativeSubscriptionView() }
+            }
             .sheet(isPresented: $deleteSheet) { NativeDeletionView(session: session).environmentObject(store) }
             .confirmationDialog("Unlink this account? Unsent posts using this connection will be cancelled.", isPresented: Binding(get: { unlinkID != nil }, set: { if !$0 { unlinkID = nil } })) {
                 Button("Unlink", role: .destructive) { guard let id = unlinkID else { return }; unlinkID = nil; run { _ = try await store.api.form("/account/connections/\(id)/unlink", fields: [:], brand: store.brand); try await store.reloadAccount() } }
