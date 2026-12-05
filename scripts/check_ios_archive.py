@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 
 def validate(path, expected_server='https://zova-social.com'):
-    if expected_server not in {'https://zova-social.com','https://zova-tiktok-sandbox.onrender.com'}:
+    if expected_server not in {'https://zova-social.com','https://zova-social-paid-staging.onrender.com'}:
         raise ValueError('Unexpected Zova server')
     with ZipFile(path) as archive:
         names = archive.namelist()
