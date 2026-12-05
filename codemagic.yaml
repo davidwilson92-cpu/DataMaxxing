@@ -59,6 +59,11 @@ workflows:
         release_type: MANUAL
 
   paid-testflight:
+    triggering:
+      events: [push]
+      branch_patterns:
+        - pattern: 'release/paid-testflight-20261205'
+          include: true
     name: Zova paid subscriptions - internal TestFlight
     max_build_duration: 50
     instance_type: mac_mini_m2

@@ -237,7 +237,7 @@
     "tests/schedule_agenda.test.cjs": "51804302a9b35980f91a4a3ff7f61a31039c735e141208c7ea68e7ab2b6dac4f",
     "nova/storage.py": "5bd756603d32c55308872bdb993e68d0841e128cfeb3512d27f3efa9224e21eb",
     "nova/templates/analytics.html": "6be7d85205ce0617e35bfe5c439de18a1cebc6cc37f9c405327bf667c99f1262",
-    "codemagic.yaml": "47671ffdb5d946c731cc273c5da21953a62ead4ac215f1fb95700c77330e018c",
+    "codemagic.yaml": "020c66b4aaacafc2d8b14da093b8e41dc1ae7012b7cece98ca5d88d6e700c738",
     "tests/analytics_commercial.test.cjs": "816ce50c86dc6c8dfbc5196be0d6b9733e4b566fa79c0daea1f278e4d8460dcb",
     "tests/test_verification_readiness.py": "392d95d698ab073228b45914503c5769fa4fabeba8e74e2947c15c3c6a1e0901",
     "ios/Zova/PrivacyInfo.xcprivacy": "a8cde659705a757b291233dd544d88978d358c5c5407fedd20f59daf2badc2cc",
