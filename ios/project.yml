@@ -14,6 +14,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: "$(ZOVA_TEAM_ID)"
+    ZOVA_ASSOCIATED_HOST: "zova-social.com"
     ZOVA_SERVER_URL: "https://zova-social.com"
     ZOVA_BUNDLE_ID: "com.zovasocial.app"
     ZOVA_TEAM_ID: "7B4W8RN6GX"
@@ -46,8 +47,8 @@ targets:
       path: Zova/Zova.entitlements
       properties:
         com.apple.developer.associated-domains:
-          - applinks:zova-social.com
-          - webcredentials:zova-social.com
+          - applinks:$(ZOVA_ASSOCIATED_HOST)
+          - webcredentials:$(ZOVA_ASSOCIATED_HOST)
         com.apple.developer.applesignin:
           - Default
     settings:

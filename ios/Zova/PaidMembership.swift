@@ -61,7 +61,8 @@ extension ProductStore {
         account = .object(snapshot)
     }
     var applePurchases: AppleSubscriptions? {
-        guard let token = UUID(uuidString: account["billing"]["account_token"].string) else { return nil }
+        guard account["billing"]["native_purchases"].bool,
+              let token = UUID(uuidString: account["billing"]["account_token"].string) else { return nil }
         return AppleSubscriptions(accountToken: token) { signed in
             _ = try await self.request("/api/native/subscription/transaction", method: "POST",
                                        body: .object(["transaction": .string(signed)]))

@@ -56,11 +56,21 @@ def apple_account(db, user, scope):
     return row
 
 
+def apple_purchases_ready():
+    if not apple_mode():
+        return False
+    try:
+        apple_services()
+    except (OSError, KeyError, ValueError, RuntimeError):
+        return False
+    return True
+
+
 def presentation(db, user):
     refresh_legacy_stripe(db, user)
     info = account_access(db, user)
     scope = apple_mode()
-    info.update(required=billing.require_subscription(), native_purchases=bool(scope))
+    info.update(required=billing.require_subscription(), native_purchases=apple_purchases_ready())
     if scope:
         row = db.get(BillingAccount, f'{user.id}:{scope}')
         if row is None:

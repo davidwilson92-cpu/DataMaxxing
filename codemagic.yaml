@@ -87,7 +87,7 @@ workflows:
           xcode-project use-profiles --project ios/Zova.xcodeproj --custom-export-options='{"testFlightInternalTestingOnly":true}'
           latest=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID")
           case "$latest" in ''|*[!0-9]*) exit 1;; esac
-          xcode-project build-ipa --project ios/Zova.xcodeproj --scheme Zova --archive-xcargs "CURRENT_PROJECT_VERSION=$((latest + 1)) ZOVA_SERVER_URL=$ZOVA_SERVER_URL SWIFT_ACTIVE_COMPILATION_CONDITIONS=ZOVA_PAID"
+          xcode-project build-ipa --project ios/Zova.xcodeproj --scheme Zova --archive-xcargs "CURRENT_PROJECT_VERSION=$((latest + 1)) ZOVA_SERVER_URL=$ZOVA_SERVER_URL ZOVA_ASSOCIATED_HOST=${ZOVA_SERVER_URL#https://} SWIFT_ACTIVE_COMPILATION_CONDITIONS=ZOVA_PAID"
           python3 scripts/check_ios_archive.py build/ios/ipa/Zova.ipa "$ZOVA_SERVER_URL"
     artifacts:
       - build/ios/ipa/*.ipa

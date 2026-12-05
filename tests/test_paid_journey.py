@@ -57,6 +57,10 @@ def test_closed_access_keeps_billing_and_account_reachable(monkeypatch):
     assert client.get('/subscribe').status_code == 200
     info = client.get('/api/native/account').json()['billing']
     assert info['required'] and not info['active'] and info['account_token']
+    monkeypatch.delenv('APPLE_ROOT_CERT_DIR', raising=False)
+    assert client.get('/api/native/account').json()['billing']['native_purchases'] is False
+    monkeypatch.setattr(membership, 'apple_services', lambda: (object(), object()))
+    assert client.get('/api/native/account').json()['billing']['native_purchases'] is True
     assert client.get('/api/native/account').json()['billing']['account_token'] == info['account_token']
     assert client.get('/api/native/schedule-summary').status_code == 402
     with SessionLocal() as db:
