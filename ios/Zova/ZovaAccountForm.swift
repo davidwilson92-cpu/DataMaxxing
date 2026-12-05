@@ -143,14 +143,14 @@ struct ZovaAccountForm: View {
                         }.font(.footnote)
                         ZovaAppleButton(session: session, acceptsTerms: terms).disabled(!terms || working)
                         Text("Or use email").font(.headline)
-                        TextField("Name", text: $name).textContentType(.name)
-                        TextField("Email address", text: $email).textContentType(.emailAddress)
+                        TextField("Name", text: $name, prompt: Text("Name").foregroundColor(.white.opacity(0.72))).textContentType(.name)
+                        TextField("Email address", text: $email, prompt: Text("Email address").foregroundColor(.white.opacity(0.72))).textContentType(.emailAddress)
                             .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                     switch screen {
                     case .signup, .reset:
-                        SecureField("New password", text: $password).textContentType(.newPassword)
-                        SecureField("Confirm password", text: $confirmation).textContentType(.newPassword)
+                        SecureField("New password", text: $password, prompt: Text("New password").foregroundColor(.white.opacity(0.72))).textContentType(.newPassword)
+                        SecureField("Confirm password", text: $confirmation, prompt: Text("Confirm password").foregroundColor(.white.opacity(0.72))).textContentType(.newPassword)
                         Text("Use 10–256 characters.")
                     default: EmptyView()
                     }
