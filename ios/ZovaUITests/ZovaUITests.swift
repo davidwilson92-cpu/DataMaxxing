@@ -642,7 +642,9 @@ final class ZovaUITests: XCTestCase {
         app.launchArguments = ["--test-fresh-install"]
         app.launch()
         XCTAssertTrue(app.buttons["continue-zova"].waitForExistence(timeout: 12))
-        XCTAssertTrue(app.staticTexts["Turn your ideas into captions and a content plan with Zova, your AI social media manager."].exists)
+        XCTAssertTrue(app.staticTexts["Sign in"].exists)
+        XCTAssertTrue(app.textFields["Email address"].exists)
+        XCTAssertTrue(app.buttons["Create an account"].exists)
         XCTAssertTrue(app.buttons["Privacy"].exists)
         XCTAssertTrue(app.buttons["Terms"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())

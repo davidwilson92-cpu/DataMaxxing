@@ -148,13 +148,13 @@ struct NativeProductRoot: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { Image("ZovaMark").resizable().scaledToFit().frame(width: 40); Text("Zova").font(.largeTitle.bold()) }
                 Text("Sign in").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                TextField("Email address", text: $email)
+                TextField("Email address", text: $email, prompt: Text("Email address").foregroundColor(.white.opacity(0.72)))
                     .textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .textFieldStyle(.roundedBorder)
                     .focused($focused, equals: .email).submitLabel(.next)
                     .onSubmit { focused = .password }
-                SecureField("Password", text: $password)
+                SecureField("Password", text: $password, prompt: Text("Password").foregroundColor(.white.opacity(0.72)))
                     .textContentType(.password).textFieldStyle(.roundedBorder)
                     .focused($focused, equals: .password).submitLabel(.go)
                     .onSubmit { submitCredentials() }
@@ -244,7 +244,7 @@ private struct NativeRecoveryForm: View {
             ZovaAuthSurface {
                 if sent {
                     Text("If this email belongs to a Zova account, check your inbox and spam folder for a reset link. It expires in 15 minutes.")
-                    SecureField("Paste reset link from email", text: $resetLink)
+                    SecureField("Paste reset link from email", text: $resetLink, prompt: Text("Paste reset link from email").foregroundColor(.white.opacity(0.72)))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button("Continue with reset link") {
                         guard let url = URL(string: resetLink),
@@ -258,7 +258,7 @@ private struct NativeRecoveryForm: View {
                     }.disabled(resetLink.isEmpty)
                     if let error { Text(error) }
                 } else {
-                    TextField("Email address", text: $email)
+                    TextField("Email address", text: $email, prompt: Text("Email address").foregroundColor(.white.opacity(0.72)))
                         .textContentType(.username).keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button(working ? "Requesting link…" : "Send reset link") {
