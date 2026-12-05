@@ -67,6 +67,10 @@ def process_legacy(limit=25, publisher=None):
         ids = db.scalars(select(LegacyPublication.id).where(LegacyPublication.status == 'queued')
                          .order_by(LegacyPublication.created_at).limit(limit)).all()
         for job_id in ids:
+            from .publishing_controls import may_claim
+            if not may_claim(db,'legacy'):
+                db.rollback()
+                continue
             claimed = db.execute(update(LegacyPublication).where(
                 LegacyPublication.id == job_id, LegacyPublication.status == 'queued'
             ).values(status='publishing', updated_at=utcnow()))

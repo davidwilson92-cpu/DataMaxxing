@@ -30,6 +30,23 @@ class Base(DeclarativeBase):
     pass
 
 
+class PublishingControl(Base):
+    __tablename__ = 'zova_publishing_controls'
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PublishingControlEvent(Base):
+    __tablename__ = 'zova_publishing_control_events'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    control_key: Mapped[str] = mapped_column(String(100), index=True)
+    actor: Mapped[str] = mapped_column(String(100))
+    paused: Mapped[bool] = mapped_column(Boolean)
+    revision: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class BrandScoped:
     brand_id: Mapped[int] = mapped_column(Integer, default=0, server_default='0', index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('nova_users.id'), index=True)
@@ -472,11 +489,13 @@ class SeriesApproval(BrandScoped, Base):
 
 
 Base.metadata.create_all(bind=engine, tables=[table for table in Base.metadata.sorted_tables
-                                             if table is not LegacyPublication.__table__])
+                                             if table.name not in {'zova_legacy_publications','zova_publishing_controls','zova_publishing_control_events'}])
 from .migrations import run_migrations
 run_migrations(engine)
 from .migrations import run_legacy_queue_migration
 run_legacy_queue_migration(engine, LegacyPublication.__table__)
+from .migrations import run_publishing_controls_migration
+run_publishing_controls_migration(engine,[PublishingControl.__table__,PublishingControlEvent.__table__])
 
 
 def get_db(request: Request):

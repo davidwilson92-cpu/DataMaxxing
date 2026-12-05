@@ -186,6 +186,8 @@ from .body_limit import BodyLimitMiddleware
 app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(SecurityMiddleware)
 app.include_router(recovery_router)
+from .publishing_controls import router as publishing_controls_router
+app.include_router(publishing_controls_router)
 from .schedule_routes import router as schedule_router
 app.include_router(schedule_router)
 from .strategy import router as strategy_router, strategy_context
@@ -1182,6 +1184,20 @@ def cancel_legacy_job(job_id:str,creator:Creator=Depends(require_legacy_creator)
 @app.get("/help",response_class=HTMLResponse)
 def help_page(request:Request):
     return templates.TemplateResponse(request, "help.html",template_context(request,current_user(request)))
+
+@app.get('/publishing-controls',response_class=HTMLResponse)
+def publishing_controls_page(request:Request,db:Session=Depends(get_db)):
+    from .publishing_controls import snapshot,workspace_key
+    user=current_user(request)
+    return templates.TemplateResponse(request,'publishing_controls.html',template_context(
+        request,user,control=snapshot(db,workspace_key(db,user.id))))
+
+@app.post('/publishing-controls')
+def publishing_controls_form(request:Request,paused:Annotated[bool,Form()],revision:Annotated[int,Form(ge=0)],db:Session=Depends(get_db)):
+    from .publishing_controls import change,workspace_key
+    user=current_user(request)
+    change(db,workspace_key(db,user.id),paused,revision,f'user:{user.id}')
+    return RedirectResponse('/publishing-controls?workspace='+str(db.info.get('brand_id',0)),303)
 
 from .operations import router as operations_router
 app.include_router(operations_router)

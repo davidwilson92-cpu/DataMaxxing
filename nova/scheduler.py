@@ -107,6 +107,9 @@ def process_due(limit: int = 25) -> dict[str, int]:
             .limit(limit)
         ).all()
         for row in rows:
+            from .publishing_controls import may_claim
+            if not may_claim(db,f'workspace:{row.user_id}:{row.brand_id}'):
+                db.rollback();continue
             claimed=db.execute(update(ScheduledPost).where(ScheduledPost.id==row.id,ScheduledPost.status=='scheduled').values(status='publishing',updated_at=utcnow()).execution_options(synchronize_session=False))
             if claimed.rowcount!=1:db.rollback();continue
             db.commit();db.refresh(row)
@@ -120,7 +123,7 @@ def process_due(limit: int = 25) -> dict[str, int]:
                             (review.user_id,review.brand_id,review.draft_id)!=(row.user_id,row.brand_id,row.draft_id)):
                         raise RuntimeError('Invalid reviewed publication ownership')
                     dispatch(db,item,json.loads(review.payload_json),publish_platform)
-                    db.refresh(item);row.status=item.status
+                    db.refresh(item);row.status='scheduled' if item.status=='queued' else item.status
                     result=json.loads(item.result_json or '{}');row.platform_post_id=result.get('post_id');row.post_url=result.get('url');row.error=result.get('error');db.commit()
                     update_draft_status(db,row.draft_id)
                     published+=int(row.status=='published');failed+=int(row.status in {'failed','unknown'})

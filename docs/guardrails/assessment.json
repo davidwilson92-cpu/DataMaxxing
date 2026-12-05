@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "assessed_at": "2026-09-29",
+  "assessed_at": "2026-12-05",
   "base_commit": "38f1c265d5eeaa6f8ba6cf09445570cc7943d961",
   "baseline_sha256": "953d7d3686edf255b6cda9f2b47b8982aeb97aa7bb9b53ca7171cfd1c77e0388",
   "reviewed_source_digest": null,
@@ -16,7 +16,7 @@
       "evidence": [
         {
           "path": "nova/publishing_workflow.py",
-          "sha256": "d18a23e1a185ba6ba3a1b3b0890c403c5507181b92551ba3731f095bd6f1fa3b"
+          "sha256": "343a273336a335a1dcdb705b7d5f6af12eb0e65c7e954fbb416141065d5b71b7"
         }
       ],
       "reviewed_by": null,
@@ -37,7 +37,7 @@
         },
         {
           "path": "nova/scheduler.py",
-          "sha256": "b28eee4f69bf54ded41a0299b6fae0fd64be102cb1035b9c4b6dd572cd20b8b2"
+          "sha256": "fa4812af6ff6f16f05b1cf40f9bc88cde2f1429e1cf1cd746f3a9c6b269f5562"
         },
         {
           "path": "tests/test_worker_boundaries.py",
@@ -45,7 +45,7 @@
         },
         {
           "path": "nova/publishing_workflow.py",
-          "sha256": "d18a23e1a185ba6ba3a1b3b0890c403c5507181b92551ba3731f095bd6f1fa3b"
+          "sha256": "343a273336a335a1dcdb705b7d5f6af12eb0e65c7e954fbb416141065d5b71b7"
         },
         {
           "path": "tests/test_reconciliation_boundaries.py",
@@ -70,7 +70,7 @@
         },
         {
           "path": "docs/guardrails/ITERATION_PROCESS.md",
-          "sha256": "ea32f678a5b8330d947e7a401dcc7eaa297af414bf6788f52a94c32dd1531d3e"
+          "sha256": "91ffa45a2c511a48cfcc5bc88c2f7d3ee9fcb0544bc9f717d0085bb7ff455c09"
         }
       ],
       "reviewed_by": null,
@@ -104,7 +104,7 @@
       "evidence": [
         {
           "path": "nova/app.py",
-          "sha256": "58b89899cc004af92f6afcd913af2443788e056d37735b76a06a2401be524027"
+          "sha256": "255145f13bafd728aabe081f82ea5b24e4f0ce5a82a1161d0bc5038fedb39eda"
         }
       ],
       "reviewed_by": null,
@@ -121,11 +121,11 @@
       "evidence": [
         {
           "path": "nova/publishing_workflow.py",
-          "sha256": "d18a23e1a185ba6ba3a1b3b0890c403c5507181b92551ba3731f095bd6f1fa3b"
+          "sha256": "343a273336a335a1dcdb705b7d5f6af12eb0e65c7e954fbb416141065d5b71b7"
         },
         {
           "path": "nova/legacy_queue.py",
-          "sha256": "6dc14baaa231d672247399af1b2883bb8206e1d4edde607608214269619776f2"
+          "sha256": "d0bf0511ad13606cf2ded12fb20643abeaf6e302c87125f95fe73123e93db776"
         },
         {
           "path": "tests/test_legacy_queue.py",
@@ -167,11 +167,11 @@
       "evidence": [
         {
           "path": "nova/scheduler.py",
-          "sha256": "b28eee4f69bf54ded41a0299b6fae0fd64be102cb1035b9c4b6dd572cd20b8b2"
+          "sha256": "fa4812af6ff6f16f05b1cf40f9bc88cde2f1429e1cf1cd746f3a9c6b269f5562"
         },
         {
           "path": "nova/legacy_queue.py",
-          "sha256": "6dc14baaa231d672247399af1b2883bb8206e1d4edde607608214269619776f2"
+          "sha256": "d0bf0511ad13606cf2ded12fb20643abeaf6e302c87125f95fe73123e93db776"
         },
         {
           "path": "tests/test_legacy_queue.py",
@@ -213,7 +213,7 @@
       "evidence": [
         {
           "path": "nova/db.py",
-          "sha256": "b1d41c3bf38fd58c6aec9ad054bec27fc000126c26699cfe730ae803537397ab"
+          "sha256": "deb267540f10763d28c4800cc2f832a3da3f64a200c8af72702f699ea01c1a54"
         }
       ],
       "reviewed_by": null,
@@ -230,7 +230,7 @@
       "evidence": [
         {
           "path": "nova/db.py",
-          "sha256": "b1d41c3bf38fd58c6aec9ad054bec27fc000126c26699cfe730ae803537397ab"
+          "sha256": "deb267540f10763d28c4800cc2f832a3da3f64a200c8af72702f699ea01c1a54"
         }
       ],
       "reviewed_by": null,
@@ -281,7 +281,7 @@
       "evidence": [
         {
           "path": "nova/db.py",
-          "sha256": "b1d41c3bf38fd58c6aec9ad054bec27fc000126c26699cfe730ae803537397ab"
+          "sha256": "deb267540f10763d28c4800cc2f832a3da3f64a200c8af72702f699ea01c1a54"
         }
       ],
       "reviewed_by": null,
@@ -412,7 +412,7 @@
       "evidence": [
         {
           "path": "nova/app.py",
-          "sha256": "58b89899cc004af92f6afcd913af2443788e056d37735b76a06a2401be524027"
+          "sha256": "255145f13bafd728aabe081f82ea5b24e4f0ce5a82a1161d0bc5038fedb39eda"
         }
       ],
       "reviewed_by": null,
@@ -480,7 +480,7 @@
       "evidence": [
         {
           "path": "nova/publishing_workflow.py",
-          "sha256": "d18a23e1a185ba6ba3a1b3b0890c403c5507181b92551ba3731f095bd6f1fa3b"
+          "sha256": "343a273336a335a1dcdb705b7d5f6af12eb0e65c7e954fbb416141065d5b71b7"
         }
       ],
       "reviewed_by": null,
@@ -565,7 +565,7 @@
       "evidence": [
         {
           "path": "nova/app.py",
-          "sha256": "58b89899cc004af92f6afcd913af2443788e056d37735b76a06a2401be524027"
+          "sha256": "255145f13bafd728aabe081f82ea5b24e4f0ce5a82a1161d0bc5038fedb39eda"
         }
       ],
       "reviewed_by": null,
@@ -744,15 +744,31 @@
     {
       "id": 41,
       "title": "AUDIT LOGGING",
-      "status": "gap",
+      "status": "partial",
       "severity": "P1",
       "owner": "Engineering",
-      "finding": "Activity rows are mutable, content-bearing and do not constitute a complete immutable actor/action audit trail.",
-      "next_action": "Add append-only structured audit records for all critical actions with retention, access controls and tamper detection.",
+      "finding": "Publishing pause changes now have transactional actor/revision history protected against UPDATE/DELETE by ORM and database triggers. Other critical actions still lack a complete immutable audit trail.",
+      "next_action": "Extend attributable append-only audit to every critical action; add restricted database roles, external tamper evidence and approved retention.",
       "evidence": [
         {
           "path": "nova/db.py",
-          "sha256": "b1d41c3bf38fd58c6aec9ad054bec27fc000126c26699cfe730ae803537397ab"
+          "sha256": "deb267540f10763d28c4800cc2f832a3da3f64a200c8af72702f699ea01c1a54"
+        },
+        {
+          "path": "nova/publishing_controls.py",
+          "sha256": "9811e21a4ffea9b46810376f1eaed760d4f3a8452c7bd4c93b34d67313a60426"
+        },
+        {
+          "path": "tests/test_publishing_controls.py",
+          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+        },
+        {
+          "path": "docs/guardrails/PUBLISHING_PAUSE.md",
+          "sha256": "56651b53b64308d2d9263518d4855565d682aa27a068ec6cbfd578b1ad451ce4"
+        },
+        {
+          "path": "nova/migrations.py",
+          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
         }
       ],
       "reviewed_by": null,
@@ -790,7 +806,7 @@
         },
         {
           "path": "nova/legacy_queue.py",
-          "sha256": "6dc14baaa231d672247399af1b2883bb8206e1d4edde607608214269619776f2"
+          "sha256": "d0bf0511ad13606cf2ded12fb20643abeaf6e302c87125f95fe73123e93db776"
         },
         {
           "path": "tests/test_legacy_queue.py",
@@ -815,7 +831,7 @@
       "evidence": [
         {
           "path": "nova/publishing_workflow.py",
-          "sha256": "d18a23e1a185ba6ba3a1b3b0890c403c5507181b92551ba3731f095bd6f1fa3b"
+          "sha256": "343a273336a335a1dcdb705b7d5f6af12eb0e65c7e954fbb416141065d5b71b7"
         }
       ],
       "reviewed_by": null,
@@ -883,11 +899,11 @@
       "evidence": [
         {
           "path": "nova/db.py",
-          "sha256": "b1d41c3bf38fd58c6aec9ad054bec27fc000126c26699cfe730ae803537397ab"
+          "sha256": "deb267540f10763d28c4800cc2f832a3da3f64a200c8af72702f699ea01c1a54"
         },
         {
           "path": "nova/legacy_queue.py",
-          "sha256": "6dc14baaa231d672247399af1b2883bb8206e1d4edde607608214269619776f2"
+          "sha256": "d0bf0511ad13606cf2ded12fb20643abeaf6e302c87125f95fe73123e93db776"
         },
         {
           "path": "tests/test_legacy_queue.py",
@@ -916,7 +932,7 @@
         },
         {
           "path": "nova/legacy_queue.py",
-          "sha256": "6dc14baaa231d672247399af1b2883bb8206e1d4edde607608214269619776f2"
+          "sha256": "d0bf0511ad13606cf2ded12fb20643abeaf6e302c87125f95fe73123e93db776"
         },
         {
           "path": "tests/test_legacy_queue.py",
@@ -941,7 +957,7 @@
       "evidence": [
         {
           "path": "nova/db.py",
-          "sha256": "b1d41c3bf38fd58c6aec9ad054bec27fc000126c26699cfe730ae803537397ab"
+          "sha256": "deb267540f10763d28c4800cc2f832a3da3f64a200c8af72702f699ea01c1a54"
         }
       ],
       "reviewed_by": null,
@@ -1013,7 +1029,7 @@
         },
         {
           "path": "docs/guardrails/ITERATION_PROCESS.md",
-          "sha256": "ea32f678a5b8330d947e7a401dcc7eaa297af414bf6788f52a94c32dd1531d3e"
+          "sha256": "91ffa45a2c511a48cfcc5bc88c2f7d3ee9fcb0544bc9f717d0085bb7ff455c09"
         }
       ],
       "reviewed_by": null,
@@ -1109,7 +1125,7 @@
         },
         {
           "path": "docs/guardrails/ITERATION_PROCESS.md",
-          "sha256": "ea32f678a5b8330d947e7a401dcc7eaa297af414bf6788f52a94c32dd1531d3e"
+          "sha256": "91ffa45a2c511a48cfcc5bc88c2f7d3ee9fcb0544bc9f717d0085bb7ff455c09"
         },
         {
           "path": "docs/guardrails/CI_SECURITY.md",
@@ -1155,7 +1171,7 @@
         },
         {
           "path": "nova/scheduler.py",
-          "sha256": "b28eee4f69bf54ded41a0299b6fae0fd64be102cb1035b9c4b6dd572cd20b8b2"
+          "sha256": "fa4812af6ff6f16f05b1cf40f9bc88cde2f1429e1cf1cd746f3a9c6b269f5562"
         },
         {
           "path": "tests/test_worker_boundaries.py",
@@ -1163,7 +1179,7 @@
         },
         {
           "path": "nova/publishing_workflow.py",
-          "sha256": "d18a23e1a185ba6ba3a1b3b0890c403c5507181b92551ba3731f095bd6f1fa3b"
+          "sha256": "343a273336a335a1dcdb705b7d5f6af12eb0e65c7e954fbb416141065d5b71b7"
         },
         {
           "path": "tests/test_reconciliation_boundaries.py",
@@ -1188,7 +1204,7 @@
         },
         {
           "path": "nova/scheduler.py",
-          "sha256": "b28eee4f69bf54ded41a0299b6fae0fd64be102cb1035b9c4b6dd572cd20b8b2"
+          "sha256": "fa4812af6ff6f16f05b1cf40f9bc88cde2f1429e1cf1cd746f3a9c6b269f5562"
         },
         {
           "path": "tests/test_worker_boundaries.py",
@@ -1196,7 +1212,7 @@
         },
         {
           "path": "nova/legacy_queue.py",
-          "sha256": "6dc14baaa231d672247399af1b2883bb8206e1d4edde607608214269619776f2"
+          "sha256": "d0bf0511ad13606cf2ded12fb20643abeaf6e302c87125f95fe73123e93db776"
         },
         {
           "path": "tests/test_legacy_queue.py",
@@ -1208,7 +1224,7 @@
         },
         {
           "path": "nova/publishing_workflow.py",
-          "sha256": "d18a23e1a185ba6ba3a1b3b0890c403c5507181b92551ba3731f095bd6f1fa3b"
+          "sha256": "343a273336a335a1dcdb705b7d5f6af12eb0e65c7e954fbb416141065d5b71b7"
         },
         {
           "path": "tests/test_reconciliation_boundaries.py",
@@ -1275,12 +1291,28 @@
       "status": "gap",
       "severity": "P1",
       "owner": "Operations and security",
-      "finding": "No complete OAuth-store compromise runbook, global invalidation, rotation and publishing suspension control is present.",
+      "finding": "No complete OAuth-store compromise runbook, global invalidation, rotation and publishing suspension control is present. Persistent worker publishing pause is now implemented; deployed response drills and full automation-policy coverage remain open.",
       "next_action": "Implement the emergency control path and exercise provider revocation/key rotation/affected-account identification.",
       "evidence": [
         {
           "path": "docs/OPERATIONS_AND_ROLLBACK.md",
           "sha256": "08dfc870bb5f673a398505fe557f6041deb1cf39b1bc172ed86745559e921a1b"
+        },
+        {
+          "path": "nova/publishing_controls.py",
+          "sha256": "9811e21a4ffea9b46810376f1eaed760d4f3a8452c7bd4c93b34d67313a60426"
+        },
+        {
+          "path": "tests/test_publishing_controls.py",
+          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+        },
+        {
+          "path": "docs/guardrails/PUBLISHING_PAUSE.md",
+          "sha256": "56651b53b64308d2d9263518d4855565d682aa27a068ec6cbfd578b1ad451ce4"
+        },
+        {
+          "path": "nova/migrations.py",
+          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
         }
       ],
       "reviewed_by": null,
@@ -1381,12 +1413,28 @@
       "status": "partial",
       "severity": "P1",
       "owner": "Product and engineering",
-      "finding": "Finite recurring plans declare timing/mode and reviewed snapshots; uniform trigger/condition/limits/authority declarations are incomplete.",
+      "finding": "Finite recurring plans declare timing/mode and reviewed snapshots; uniform trigger/condition/limits/authority declarations are incomplete. Persistent worker publishing pause is now implemented; deployed response drills and full automation-policy coverage remain open.",
       "next_action": "Define and display a versioned automation policy enforced by workers and approvals.",
       "evidence": [
         {
           "path": "nova/series.py",
           "sha256": "21d8cd0b3e97ca407c7294ef64461d39cbd154b98e7c44ead6bb24a8bdcd11f9"
+        },
+        {
+          "path": "nova/publishing_controls.py",
+          "sha256": "9811e21a4ffea9b46810376f1eaed760d4f3a8452c7bd4c93b34d67313a60426"
+        },
+        {
+          "path": "tests/test_publishing_controls.py",
+          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+        },
+        {
+          "path": "docs/guardrails/PUBLISHING_PAUSE.md",
+          "sha256": "56651b53b64308d2d9263518d4855565d682aa27a068ec6cbfd578b1ad451ce4"
+        },
+        {
+          "path": "nova/migrations.py",
+          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
         }
       ],
       "reviewed_by": null,
@@ -1395,15 +1443,31 @@
     {
       "id": 72,
       "title": "AUTOMATION KILL SWITCH",
-      "status": "gap",
+      "status": "partial",
       "severity": "P1",
       "owner": "Engineering",
-      "finding": "Series can pause/cancel, but workspace-wide automated publishing pause and system-wide emergency switch are absent.",
-      "next_action": "Add durable owner and operations switches enforced immediately before new dispatch, with audited changes and in-flight caveats.",
+      "finding": "Durable global and owner/workspace pauses now gate new worker claims across reviewed, older scheduled and legacy X publishing. Revision checks prevent lost control updates. Owner UI, separately authorized operations API and transactionally recorded change history are implemented; in-flight sends cannot be recalled.",
+      "next_action": "Verify operational credential provisioning, pause drills and staff identity attribution in the deployed environment; cover scripts outside worker paths and complete broader audit/RLS assurance.",
       "evidence": [
         {
           "path": "nova/series.py",
           "sha256": "21d8cd0b3e97ca407c7294ef64461d39cbd154b98e7c44ead6bb24a8bdcd11f9"
+        },
+        {
+          "path": "nova/publishing_controls.py",
+          "sha256": "9811e21a4ffea9b46810376f1eaed760d4f3a8452c7bd4c93b34d67313a60426"
+        },
+        {
+          "path": "tests/test_publishing_controls.py",
+          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+        },
+        {
+          "path": "docs/guardrails/PUBLISHING_PAUSE.md",
+          "sha256": "56651b53b64308d2d9263518d4855565d682aa27a068ec6cbfd578b1ad451ce4"
+        },
+        {
+          "path": "nova/migrations.py",
+          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
         }
       ],
       "reviewed_by": null,
@@ -1424,7 +1488,7 @@
         },
         {
           "path": "docs/guardrails/ITERATION_PROCESS.md",
-          "sha256": "ea32f678a5b8330d947e7a401dcc7eaa297af414bf6788f52a94c32dd1531d3e"
+          "sha256": "91ffa45a2c511a48cfcc5bc88c2f7d3ee9fcb0544bc9f717d0085bb7ff455c09"
         },
         {
           "path": "nova/storage.py",
@@ -1453,7 +1517,7 @@
       "evidence": [
         {
           "path": "nova/templates/account.html",
-          "sha256": "f2cd5d1ff13722252b65f6b6e10513bf77e4630386c36416909357573370673c"
+          "sha256": "8e3834218569abde1c88bf44ddf793f33cc7b484e705d8d3ea8ae41c8683f24b"
         }
       ],
       "reviewed_by": null,
@@ -1491,7 +1555,7 @@
         },
         {
           "path": "docs/guardrails/ITERATION_PROCESS.md",
-          "sha256": "ea32f678a5b8330d947e7a401dcc7eaa297af414bf6788f52a94c32dd1531d3e"
+          "sha256": "91ffa45a2c511a48cfcc5bc88c2f7d3ee9fcb0544bc9f717d0085bb7ff455c09"
         }
       ],
       "reviewed_by": null,
@@ -1525,7 +1589,7 @@
       "evidence": [
         {
           "path": "nova/db.py",
-          "sha256": "b1d41c3bf38fd58c6aec9ad054bec27fc000126c26699cfe730ae803537397ab"
+          "sha256": "deb267540f10763d28c4800cc2f832a3da3f64a200c8af72702f699ea01c1a54"
         }
       ],
       "reviewed_by": null,

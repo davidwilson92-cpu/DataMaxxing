@@ -20,3 +20,7 @@ print('Synthetic PostgreSQL restore: all table counts and identity/credential/wo
 with source.connect() as a, restored.connect() as b:
     query = text('SELECT id,creator_id,text,account,authority_digest,status,result_json FROM zova_legacy_publications ORDER BY id')
     assert a.execute(query).all() == b.execute(query).all(), 'legacy publication ledger'
+    for table,columns,order in [('zova_publishing_controls','key,paused,revision','key'),
+                                ('zova_publishing_control_events','id,control_key,actor,paused,revision,created_at','id')]:
+        query=text(f'SELECT {columns} FROM {table} ORDER BY {order}')
+        assert a.execute(query).all()==b.execute(query).all(),table

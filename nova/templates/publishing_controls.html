@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="shell" style="max-width:720px;margin:3rem auto;padding:1rem">
+  <h1>Publishing controls</h1>
+  <p>Workspace: {{ brand.name }}</p>
+  {% if control.global_paused %}<p role="status">Publishing is paused by Zova operations. Resuming this workspace will not override that pause.</p>{% endif %}
+  <p role="status">This workspace is {{ 'paused' if control.paused else 'enabled for publishing' }}.</p>
+  <p>Pausing keeps queued posts saved and prevents new sends from starting. It cannot recall requests already sent to a social platform.</p>
+  <p>Resuming allows saved, due posts to start sending. Check your queue before resuming.</p>
+  <form method="post" action="/publishing-controls?workspace={{ brand.id }}">
+    <input type="hidden" name="revision" value="{{ control.revision }}">
+    <input type="hidden" name="paused" value="{{ 'false' if control.paused else 'true' }}">
+    <button class="button primary" type="submit">{{ 'Resume saved posts' if control.paused else 'Pause publishing' }}</button>
+  </form>
+  <p><a href="/account?workspace={{ brand.id }}">Back to account</a></p>
+</main>
+{% endblock %}

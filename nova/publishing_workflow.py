@@ -200,6 +200,9 @@ def update_draft_status(db,draft_id):
 
 
 def dispatch(db,publication,payload,publisher=publish_platform):
+    from .publishing_controls import may_claim
+    if not may_claim(db,f'workspace:{publication.user_id}:{publication.brand_id}'):
+        db.rollback();return
     target=payload['targets'][publication.platform]
     claimed=db.execute(update(Publication).where(Publication.id==publication.id,Publication.status.in_(['queued','scheduled'])).values(status='publishing',updated_at=utcnow()).execution_options(synchronize_session=False))
     if claimed.rowcount!=1:db.rollback();return

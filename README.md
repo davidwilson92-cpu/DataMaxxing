@@ -29,7 +29,7 @@ Zova V5.1 is an AI social manager for content creators. It turns one piece of in
 - Recent activity
 - Right-hand analytics panel by social
 - Security/privacy page
-- Backward-compatible `/x/preview` and `/x/post` Custom GPT actions
+- Custom GPT X preview and durable publication jobs (updated action contract required)
 
 ## Important: provider setup is still required
 
@@ -111,7 +111,7 @@ The creator chooses any combination of X / Instagram / Facebook / TikTok. The AI
 - Instagram: caption adapted for a visual post; image required in this V5 build
 - TikTok: visual-first caption; image required in this V5 build
 
-## Backward compatibility
+## Custom GPT action migration
 
 Existing Custom GPT X Actions remain available at:
 
@@ -119,6 +119,18 @@ Existing Custom GPT X Actions remain available at:
 - `/x/post`
 
 Keep the legacy X environment variables in Render if you still use those GPTs. The Zova web product itself uses the new `nova_*` user/social tables.
+
+This remediation candidate changes `/x/post` to require an idempotency key and
+return HTTP 202 with a job status URL. Queued does not mean published. Update
+configured GPT actions from `openapi-action.yaml` before rollout and follow
+`docs/guardrails/LEGACY_QUEUE_ROLLOUT.md`; never retry an unknown outcome using
+a new key. The production guardrail gate currently blocks release.
+
+Owners can pause or resume saved publishing work from Account → Pause or resume
+publishing. A separate global operations pause covers all worker publishing.
+See `docs/guardrails/PUBLISHING_PAUSE.md` for authorization, in-flight limits,
+migration and rollback requirements. No infrastructure or MFA is configured by
+these source changes.
 
 ## Brand profile
 

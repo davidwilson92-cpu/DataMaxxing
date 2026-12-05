@@ -36,6 +36,23 @@ def run_legacy_queue_migration(engine, table):
                            {'version': version})
 
 
+def run_publishing_controls_migration(engine, tables):
+    version='20261205_publishing_controls'
+    with engine.begin() as connection:
+        if connection.execute(text('SELECT 1 FROM zova_schema_migrations WHERE version=:version'),{'version':version}).first():
+            return
+        for table in tables:table.create(connection,checkfirst=True)
+        if engine.dialect.name=='postgresql':
+            connection.execute(text("""CREATE OR REPLACE FUNCTION zova_control_audit_immutable()
+                RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+                RAISE EXCEPTION 'Publishing control audit is append-only'; END; $$"""))
+            connection.execute(text('CREATE TRIGGER zova_control_audit_immutable BEFORE UPDATE OR DELETE ON zova_publishing_control_events FOR EACH ROW EXECUTE FUNCTION zova_control_audit_immutable()'))
+        else:
+            for action in ('UPDATE','DELETE'):
+                connection.execute(text(f"CREATE TRIGGER IF NOT EXISTS zova_control_audit_no_{action.lower()} BEFORE {action} ON zova_publishing_control_events BEGIN SELECT RAISE(ABORT, 'Publishing control audit is append-only'); END"))
+        connection.execute(text('INSERT INTO zova_schema_migrations (version,applied_at) VALUES (:version,CURRENT_TIMESTAMP)'),{'version':version})
+
+
 def _user_columns(engine: Engine) -> set[str]:
     inspector = inspect(engine)
     if "nova_users" not in inspector.get_table_names():

@@ -94,6 +94,13 @@ The Render inventory review found `zova-cs-staging` runs a different repository
 and `zova-tiktok-sandbox` shares the production database. Neither is approved for
 these migration tests. See `STAGING_PLAN.md`; no cloud services were changed.
 
+11. Added persistent workspace and global publishing pauses, revision-checked
+    changes, owner controls in Account, a separately authorized operations API,
+    and transactionally recorded history protected by database triggers. Workers
+    check controls when claiming new sends. See `PUBLISHING_PAUSE.md` for the
+    in-flight boundary, migration and rollout limits. Whole-app auditing and
+    deployed operational assurance remain incomplete.
+
 ## Rollback and operational limits
 
 Iteration 8 adds the `zova_legacy_publications` table through migration
