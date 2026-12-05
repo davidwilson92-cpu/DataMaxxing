@@ -41,7 +41,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         if maintenance_mode() and not permits_request(path, request.method):
             return JSONResponse({'detail':'Zova is briefly unavailable for scheduled maintenance. Your saved work is safe. Please try again later.'},503,
                                 headers={'Retry-After':'300','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
-        external_callback = path in {'/billing/webhook','/data-deletion/callback','/auth/apple/callback'}
+        external_callback = path in {'/billing/webhook','/apple/subscription-notifications','/data-deletion/callback','/auth/apple/callback'}
         unsafe = request.method not in {'GET','HEAD','OPTIONS'}
         response = None
         if unsafe and not external_callback:

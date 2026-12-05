@@ -25,40 +25,77 @@ enum ZovaAccountScreen: Identifiable, Hashable {
 struct ZovaAppleButton: View {
     @ObservedObject var session: NativeProductSession
     let acceptsTerms: Bool
+    private struct PendingAppleSignup {
+        let token: String
+        let nonce: String
+    }
+    @State private var pendingSignup: PendingAppleSignup?
     @State private var nonce: String?
     @State private var attempt = 0
     @State private var problem: String?
 
     var body: some View {
-        VStack {
-            SignInWithAppleButton(.continue) { request in
-                request.requestedScopes = [.email]
-                request.nonce = nonce
-            } onCompletion: { result in
-                guard let challenge = nonce else { return }
-                nonce = nil
-                Task { @MainActor in
-                    session.working = true
-                    defer { session.working = false; attempt += 1 }
+        VStack(alignment: .leading, spacing: 10) {
+            if let pendingSignup {
+                Text("Create your Zova account").font(.headline)
+                Text("To finish signing up with Apple, accept the Terms of Service and Privacy Policy.").font(.callout)
+                HStack {
+                    Link("Terms of Service", destination: session.configuration.base.appendingPathComponent("terms-of-service"))
+                    Spacer()
+                    Link("Privacy Policy", destination: session.configuration.base.appendingPathComponent("privacy-policy"))
+                }.font(.footnote)
+                Button("Agree and continue") {
+                    Task { await finish(pendingSignup, consent: true) }
+                }.buttonStyle(ZovaPrimary()).disabled(session.working)
+                Button("Cancel") { self.pendingSignup = nil; attempt += 1 }.disabled(session.working)
+            } else {
+                SignInWithAppleButton(.continue) { request in
+                    request.requestedScopes = [.email]
+                    request.nonce = nonce
+                } onCompletion: { result in
+                    guard let challenge = nonce else { return }
+                    nonce = nil
                     do {
                         let authorization = try result.get()
                         guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
                               let bytes = credential.identityToken,
                               let token = String(data: bytes, encoding: .utf8) else { throw ZovaFailure.invalidResponse }
-                        try await session.api.appleLogin(token: token, nonce: challenge, acceptsTerms: acceptsTerms)
-                        session.store.signedOut = false
-                        try await session.store.start()
-                        session.phase = .product
+                        Task { await finish(PendingAppleSignup(token: token, nonce: challenge), consent: acceptsTerms) }
                     } catch let error as ASAuthorizationError where error.code == .canceled {
-                        problem = nil
-                    } catch { problem = error.localizedDescription }
+                        problem = nil; attempt += 1
+                    } catch { problem = error.localizedDescription; attempt += 1 }
+                }.signInWithAppleButtonStyle(.white).frame(height: 48)
+                    .disabled(nonce == nil || session.working)
+            }
+            if let problem {
+                Text(problem).font(.callout).accessibilityAddTraits(.updatesFrequently)
+                if nonce == nil && pendingSignup == nil && !session.working {
+                    Button("Retry Apple sign-in") { attempt += 1 }
                 }
-            }.frame(height: 48).disabled(nonce == nil || session.working)
-            if let problem { Text(problem); Button("Retry Apple sign-in") { attempt += 1 } }
+            }
         }.task(id: attempt) {
+            guard pendingSignup == nil else { return }
             do { nonce = try await session.api.appleChallenge() }
             catch { problem = error.localizedDescription }
         }
+    }
+
+    @MainActor private func finish(_ signup: PendingAppleSignup, consent: Bool) async {
+        guard !session.working else { return }
+        session.working = true; problem = nil
+        defer { session.working = false }
+        do {
+            try await session.api.appleLogin(token: signup.token, nonce: signup.nonce, acceptsTerms: consent)
+        } catch ZovaFailure.server(let detail) where !consent && detail.hasPrefix("Choose Create an account") {
+            // The server rolls back its challenge claim until the new account has consent.
+            pendingSignup = signup
+            return
+        } catch {
+            pendingSignup = nil; problem = error.localizedDescription; attempt += 1
+            return
+        }
+        pendingSignup = nil
+        await session.openAuthenticatedAccount()
     }
 }
 
@@ -71,6 +108,7 @@ struct ZovaAccountForm: View {
     @State private var policy: Policy?
     let screen: ZovaAccountScreen
     @ObservedObject var session: NativeProductSession
+    let returnToSignIn: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var email = ""
@@ -90,30 +128,40 @@ struct ZovaAccountForm: View {
     }
     var body: some View {
         NavigationStack {
-            Form {
+            ZovaAuthSurface {
+                if screen == .signup {
+                    Button("Already have an account? Sign in") { returnToSignIn(email) }
+                        .frame(minHeight: 44).disabled(working || session.working)
+                }
                 if !finished {
                     if screen == .signup {
-                        TextField("Name", text: $name).textContentType(.name)
-                        TextField("Email address", text: $email).textContentType(.emailAddress)
+                        Toggle("I accept the terms and privacy policy", isOn: $terms).tint(ZovaDesign.purple)
+                        HStack {
+                            Button("Terms of Service") { policy = .terms }
+                            Spacer()
+                            Button("Privacy Policy") { policy = .privacy }
+                        }.font(.footnote)
+                        ZovaAppleButton(session: session, acceptsTerms: terms).disabled(!terms || working)
+                        Text("Or use email").font(.headline)
+                        TextField("Name", text: $name, prompt: Text("Name").foregroundColor(.white.opacity(0.72))).textContentType(.name)
+                        TextField("Email address", text: $email, prompt: Text("Email address").foregroundColor(.white.opacity(0.72))).textContentType(.emailAddress)
                             .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                     switch screen {
                     case .signup, .reset:
-                        SecureField("New password", text: $password).textContentType(.newPassword)
-                        SecureField("Confirm password", text: $confirmation).textContentType(.newPassword)
+                        SecureField("New password", text: $password, prompt: Text("New password").foregroundColor(.white.opacity(0.72))).textContentType(.newPassword)
+                        SecureField("Confirm password", text: $confirmation, prompt: Text("Confirm password").foregroundColor(.white.opacity(0.72))).textContentType(.newPassword)
                         Text("Use 10–256 characters.")
                     default: EmptyView()
                     }
-                    if screen == .signup {
-                        Button("Terms of Service") { policy = .terms }
-                        Button("Privacy Policy") { policy = .privacy }
-                        Toggle("I accept the terms and privacy policy", isOn: $terms)
-                    }
-                    Button(title) { Task { await submit() } }.disabled(!ready || working)
+                    Button { Task { await submit() } } label: {
+                        HStack { if working { ProgressView().tint(.white) }; Text(title) }
+                    }.buttonStyle(ZovaPrimary()).disabled(!ready || working || session.working)
                         .accessibilityIdentifier("account-form-submit")
-                    if screen == .signup && terms { ZovaAppleButton(session: session, acceptsTerms: true) }
+
                 }
-                if let message { Text(message).accessibilityAddTraits(.updatesFrequently) }
+                if let message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
+
             }.navigationTitle(title)
                 .toolbar { Button(finished ? "Done" : "Close") { dismiss() }.disabled(working) }
         }.interactiveDismissDisabled(working)
@@ -136,7 +184,7 @@ struct ZovaAccountForm: View {
                 try await session.api.accountForm(path: "/signup", fields: ["name": name, "email": email,
                     "password": password, "password_confirmation": confirmation, "accept_terms": "yes"])
                 await session.login(email: email, password: password)
-                message = "Account created. You can sign in with your new password."
+                message = session.phase == .product ? nil : "Account created. " + (session.message ?? "Please sign in to continue.")
             case let .reset(token):
                 try await session.api.accountForm(path: "/reset-password", fields: ["token": token,
                     "password": password, "confirmation": confirmation])
@@ -149,6 +197,26 @@ struct ZovaAccountForm: View {
             finished = true
             password = ""; confirmation = ""
         } catch { message = error.localizedDescription }
+    }
+}
+
+struct ZovaAuthSurface<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                content()
+            }
+            .textFieldStyle(.roundedBorder)
+            .frame(maxWidth: 560)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(ZovaDesign.dark)
+        .foregroundStyle(.white)
+        .tint(ZovaDesign.violet)
+        .preferredColorScheme(.dark)
     }
 }
 

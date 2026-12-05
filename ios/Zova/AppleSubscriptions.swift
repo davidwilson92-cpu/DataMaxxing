@@ -42,6 +42,7 @@ struct AppleSubscriptions {
     func reconcile(_ result: VerificationResult<Transaction>) async throws {
         guard case .verified(let transaction) = result else { throw PurchaseError.unverified }
         guard Self.productIDs.contains(transaction.productID) else { return }
+        guard transaction.appAccountToken == accountToken else { throw PurchaseError.unsupportedProduct }
         try await deliver(result.jwsRepresentation)
         await transaction.finish()
     }

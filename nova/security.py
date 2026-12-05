@@ -132,6 +132,15 @@ def current_user(request: Request) -> User:
     user = user_from_session(request.cookies.get('nova_session'))
     if not user:
         raise HTTPException(status_code=401, detail='Sign in required')
+    from . import billing
+    if billing.require_subscription():
+        path = request.url.path.rstrip('/')
+        accessible = (path in {'/account', '/account/profile', '/account/password', '/account/deletion',
+                               '/subscribe', '/verify-email', '/api/native/account',
+                               '/api/native/deletion-confirmation', '/api/native/subscription/transaction'}
+                      or path.startswith(('/billing/', '/api/v1/auth/', '/account/verify-email')))
+        if not accessible and not billing.has_access(user):
+            raise HTTPException(402, 'An active subscription or trial is required.')
     return user
 
 

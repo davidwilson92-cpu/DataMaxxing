@@ -5,7 +5,9 @@ from pathlib import Path
 from zipfile import ZipFile
 
 
-def validate(path):
+def validate(path, expected_server='https://zova-social.com'):
+    if expected_server not in {'https://zova-social.com','https://zova-social-paid-staging.onrender.com'}:
+        raise ValueError('Unexpected Zova server')
     with ZipFile(path) as archive:
         names = archive.namelist()
         info_names = [name for name in names if name.startswith('Payload/') and name.count('/') == 2 and name.endswith('.app/Info.plist')]
@@ -15,7 +17,7 @@ def validate(path):
         expected = {
             'CFBundleIdentifier': 'com.zovasocial.app',
             'UIDeviceFamily': [1],
-            'ZovaServerURL': 'https://zova-social.com',
+            'ZovaServerURL': expected_server,
             'ITSAppUsesNonExemptEncryption': False,
         }
         for key, value in expected.items():
@@ -34,4 +36,4 @@ def validate(path):
 
 
 if __name__ == '__main__':
-    print(validate(Path(sys.argv[1])))
+    print(validate(Path(sys.argv[1]), *sys.argv[2:]))

@@ -17,6 +17,10 @@ def enabled():
 
 
 def tier(db, uid):
+    from . import billing
+    if billing.require_subscription():
+        from .membership import account_access
+        return account_access(db, db.get(User, uid)).get('tier')
     from .billing import plan_for_price, mode
     # Test billing cannot affect live access. Testing enforcement requires explicit test scope.
     scope = 'test' if mode() == 'test' and os.environ.get('PLAN_LIMITS_MODE') == 'test' else 'live'

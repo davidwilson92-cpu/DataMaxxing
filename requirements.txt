@@ -16,3 +16,4 @@ Pillow==13.0.0
 
 pycountry==26.2.16
 av==18.1.0
+app-store-server-library==3.1.2
