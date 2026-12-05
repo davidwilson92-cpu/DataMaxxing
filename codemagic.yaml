@@ -71,7 +71,7 @@ workflows:
         bundle_identifier: com.zovasocial.app
       vars:
         APP_STORE_APPLE_ID: "6824416979"
-        ZOVA_SERVER_URL: "https://zova-tiktok-sandbox.onrender.com"
+        ZOVA_SERVER_URL: "https://zova-social-paid-staging.onrender.com"
     scripts:
       - name: Verify sandbox backend and reviewed scope
         script: |
