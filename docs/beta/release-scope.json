@@ -105,7 +105,7 @@
     "nova/static/campaign-preview.css": "94ff7ef7d53aa92d6c06a28ae5b985dc5226bd7761c1d453a19087591f6dab51",
     "ios/Zova/NativeDraftPreview.swift": "e391575757f7609df40db4255a13a47889687c48bcc8420be9c08dc5d95fcf49",
     "nova/static/media-library.css": "a855bfaa028cc198fe5a839ddf1c44b407090fd5f09f09e6d93b89365bc76f38",
-    ".github/workflows/ios-beta.yml": "be86bc92eeabae064b134a6bcc34902138511419fcc340554422d9dfb856abfb",
+    ".github/workflows/ios-beta.yml": "d57b4817e1f044a4771b3738f62383ca0f99111eb9bd8da22efc46c0b7f21ffe",
     ".github/workflows/app-store-screenshots.yml": "3c1694d65cc3608fe1f339437621caeceae8dd0aa363c5392ec3b7990e37b2ab",
     "nova/static/instagram-music.js": "3f81a97369bd33639c29186155007dfa08371f94b081086c0665b622856d20e8",
     "nova/media_inspection.py": "997fdcb8401343a45b2063f6c0e7ecdc4aa1f453e7932dc5f0efaa6eaeab229f",
