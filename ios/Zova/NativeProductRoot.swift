@@ -117,7 +117,11 @@ struct NativeProductRoot: View {
         }.sheet(item: $accountScreen) { screen in
             switch screen {
             case .recovery: NativeRecoveryForm(api: session.api, initialEmail: email, openReset: { accountScreen = $0 })
-            default: ZovaAccountForm(screen: screen, session: session)
+            default: ZovaAccountForm(screen: screen, session: session) { address in
+                if !address.isEmpty { email = address }
+                accountScreen = nil
+                focused = .email
+            }
             }
         }.onChange(of: session.phase) { _, phase in
             if phase == .product {
@@ -134,13 +138,9 @@ struct NativeProductRoot: View {
     }
     private var welcome: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack { Image("ZovaMark").resizable().scaledToFit().frame(width: 40); Text("Zova").font(.largeTitle.bold()) }
-                Text("Because content\nis the fun part.").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-                Text("Turn your ideas into captions and a content plan with Zova, your AI social media manager.").font(.title3).foregroundStyle(.white.opacity(0.75))
-                Button("Create an account") { password = ""; accountScreen = .signup }
-                    .buttonStyle(ZovaPrimary()).disabled(session.working)
-                Text("Already have an account? Sign in").font(.headline)
+                Text("Sign in").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 TextField("Email address", text: $email)
                     .textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -155,9 +155,10 @@ struct NativeProductRoot: View {
                 if let message = session.message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
                 Button("Forgot password?") { password = ""; accountScreen = .recovery }
                     .frame(minHeight: 44).disabled(session.working)
-                ZovaAppleButton(session: session, acceptsTerms: false)
+                ZovaAppleButton(session: session, acceptsTerms: false) { accountScreen = .signup }
+                Button("Create an account") { password = ""; session.message = nil; accountScreen = .signup }
+                    .buttonStyle(.bordered).tint(ZovaDesign.violet).frame(minHeight: 44).disabled(session.working)
                 welcomeLinks
-                Text("When you ask for AI help, your idea and selected images or video frames are sent to OpenAI. Audio isn’t analysed.").font(.footnote).foregroundStyle(.white.opacity(0.75))
                 if let receipt = session.deletionReceipt {
                     Link(destination: receipt) {
                         Text("View deletion status").frame(minHeight: 44).contentShape(Rectangle())
@@ -166,7 +167,7 @@ struct NativeProductRoot: View {
                 }
                 Text(buildLabel).font(.caption).foregroundStyle(.secondary)
             }.padding(28).frame(maxWidth: 560)
-        }.background(ZovaDesign.dark).foregroundStyle(.white).preferredColorScheme(.dark)
+        }.scrollDismissesKeyboard(.interactively).background(ZovaDesign.dark).foregroundStyle(.white).tint(ZovaDesign.violet).preferredColorScheme(.dark)
     }
     private var canSignIn: Bool {
         !session.working && !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
@@ -233,7 +234,7 @@ private struct NativeRecoveryForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ZovaAuthSurface {
                 if sent {
                     Text("If this email belongs to a Zova account, check your inbox and spam folder for a reset link. It expires in 15 minutes.")
                     SecureField("Paste reset link from email", text: $resetLink)
@@ -264,7 +265,7 @@ private struct NativeRecoveryForm: View {
                                 sent = true
                             } catch { self.error = error.localizedDescription }
                         }
-                    }.disabled(working || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }.buttonStyle(ZovaPrimary()).disabled(working || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if let error { Text(error).accessibilityAddTraits(.updatesFrequently) }
                 }
             }.navigationTitle("Reset password")
