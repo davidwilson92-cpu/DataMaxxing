@@ -110,6 +110,9 @@ def test_database_rejects_control_history_rewrite():
                           'DELETE FROM zova_publishing_control_events WHERE actor=:actor'):
             with pytest.raises(DBAPIError):db.execute(text(statement),{'actor':'synthetic-operator'})
             db.rollback()
+        if db.bind.dialect.name=='postgresql':
+            with pytest.raises(DBAPIError):db.execute(text('TRUNCATE zova_publishing_control_events'))
+            db.rollback()
 
 
 def test_pause_after_first_claim_stops_next_older_schedule(monkeypatch):

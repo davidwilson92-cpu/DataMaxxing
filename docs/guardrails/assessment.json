@@ -760,7 +760,7 @@
         },
         {
           "path": "tests/test_publishing_controls.py",
-          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+          "sha256": "5147a1ef0f9259cb7ffed2da067f3ba25fd3316aaac28a55ff75a9c335d09c18"
         },
         {
           "path": "docs/guardrails/PUBLISHING_PAUSE.md",
@@ -768,7 +768,7 @@
         },
         {
           "path": "nova/migrations.py",
-          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
+          "sha256": "4caa5dd181cd6cfbb1039bdc16055a1bcd917e4df442a2cd071376e3f691cefd"
         }
       ],
       "reviewed_by": null,
@@ -1304,7 +1304,7 @@
         },
         {
           "path": "tests/test_publishing_controls.py",
-          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+          "sha256": "5147a1ef0f9259cb7ffed2da067f3ba25fd3316aaac28a55ff75a9c335d09c18"
         },
         {
           "path": "docs/guardrails/PUBLISHING_PAUSE.md",
@@ -1312,7 +1312,7 @@
         },
         {
           "path": "nova/migrations.py",
-          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
+          "sha256": "4caa5dd181cd6cfbb1039bdc16055a1bcd917e4df442a2cd071376e3f691cefd"
         }
       ],
       "reviewed_by": null,
@@ -1426,7 +1426,7 @@
         },
         {
           "path": "tests/test_publishing_controls.py",
-          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+          "sha256": "5147a1ef0f9259cb7ffed2da067f3ba25fd3316aaac28a55ff75a9c335d09c18"
         },
         {
           "path": "docs/guardrails/PUBLISHING_PAUSE.md",
@@ -1434,7 +1434,7 @@
         },
         {
           "path": "nova/migrations.py",
-          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
+          "sha256": "4caa5dd181cd6cfbb1039bdc16055a1bcd917e4df442a2cd071376e3f691cefd"
         }
       ],
       "reviewed_by": null,
@@ -1459,7 +1459,7 @@
         },
         {
           "path": "tests/test_publishing_controls.py",
-          "sha256": "54e503a8ac4be51cd9e79618525bf952e8be3dcbb6dc828d4510fdd7d284f09e"
+          "sha256": "5147a1ef0f9259cb7ffed2da067f3ba25fd3316aaac28a55ff75a9c335d09c18"
         },
         {
           "path": "docs/guardrails/PUBLISHING_PAUSE.md",
@@ -1467,7 +1467,7 @@
         },
         {
           "path": "nova/migrations.py",
-          "sha256": "59522d68ffcb728e5ab56987a9083d6cd3e42143a60f65591ffe670376c090ec"
+          "sha256": "4caa5dd181cd6cfbb1039bdc16055a1bcd917e4df442a2cd071376e3f691cefd"
         }
       ],
       "reviewed_by": null,

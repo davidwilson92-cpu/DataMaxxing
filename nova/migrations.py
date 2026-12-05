@@ -47,6 +47,7 @@ def run_publishing_controls_migration(engine, tables):
                 RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
                 RAISE EXCEPTION 'Publishing control audit is append-only'; END; $$"""))
             connection.execute(text('CREATE TRIGGER zova_control_audit_immutable BEFORE UPDATE OR DELETE ON zova_publishing_control_events FOR EACH ROW EXECUTE FUNCTION zova_control_audit_immutable()'))
+            connection.execute(text('CREATE TRIGGER zova_control_audit_no_truncate BEFORE TRUNCATE ON zova_publishing_control_events FOR EACH STATEMENT EXECUTE FUNCTION zova_control_audit_immutable()'))
         else:
             for action in ('UPDATE','DELETE'):
                 connection.execute(text(f"CREATE TRIGGER IF NOT EXISTS zova_control_audit_no_{action.lower()} BEFORE {action} ON zova_publishing_control_events BEGIN SELECT RAISE(ABORT, 'Publishing control audit is append-only'); END"))
