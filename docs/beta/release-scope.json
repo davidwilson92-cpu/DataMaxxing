@@ -49,7 +49,7 @@
     "nova/templates/admin_users.html": "c5467bf6aabd942418bd92faf25f7df65df5c811e68048c06d75bb8d1c7fc098",
     "ios/Zova/Core/NativeProtocol.swift": "6d35a730ca6a3734ae8e1230813a0a40e6e2518f2abe3b9059c1e92a374d53db",
     "ios/ZovaTests/NativeProtocolTests.swift": "dd97398e10712c8c913c04467186a3dc28ac0d2e0e1f1e1a690cb7f064056b6a",
-    "nova/membership.py": "6d7b3bac66ff7f3494869e9c9eda52b5e7237decdf01b81e8213c423f8a99a65",
+    "nova/membership.py": "036f7a523215a5d25352ea30bcca49591fe691e5358af0988758716bc175b6e4",
     "nova/campaign_timing.py": "9111bda255cc9acc990267b782687646b0bb8463444ab41a1f5dab2d5022c5f9",
     "nova/publication_status.py": "8ae7ad8dc301975dd469b68b419e43cf9aa9d9f66d575143ac99b20589078bf7",
     "nova/static/workspace-ui.js": "c201d59e8e37598e5b8583689d428d05686c1d2146dd49a808bb3d9cb4b64d7c",

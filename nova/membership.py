@@ -111,7 +111,9 @@ def apple_services():
         raise RuntimeError('Apple trust roots unavailable')
     bundle = 'com.zovasocial.app'
     verifier = SignedDataVerifier(roots, True, environment, bundle, 6824416979)
-    client = AppStoreServerAPIClient(Path(os.environ['APPLE_BILLING_KEY_PATH']).read_bytes(),
+    signing_key = os.environ.get('APPLE_BILLING_PRIVATE_KEY')
+    key_bytes = signing_key.encode('ascii') if signing_key else Path(os.environ['APPLE_BILLING_KEY_PATH']).read_bytes()
+    client = AppStoreServerAPIClient(key_bytes,
                                      os.environ['APPLE_BILLING_KEY_ID'],
                                      os.environ['APPLE_BILLING_ISSUER_ID'], bundle, environment)
     return verifier, client
