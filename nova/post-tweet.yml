@@ -31,7 +31,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install tweepy
+        run: pip install oauthlib==4.0.1 httpx==0.28.1
 
       - name: Post to X
         env:

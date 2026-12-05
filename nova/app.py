@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import jwt
-import tweepy
+from .x_oauth1 import XClient
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import Response, FileResponse, HTMLResponse, JSONResponse, RedirectResponse
@@ -158,7 +158,7 @@ def publish_legacy_creator(text: str, creator: Creator, db: Session) -> dict[str
             if r.status_code >= 400: raise RuntimeError(r.text)
             pid = str(r.json()["data"]["id"])
         else:
-            client = tweepy.Client(consumer_key=decrypt(creator.encrypted_x_api_key), consumer_secret=decrypt(creator.encrypted_x_api_secret), access_token=decrypt(creator.encrypted_x_access_token), access_token_secret=decrypt(creator.encrypted_x_access_token_secret))
+            client = XClient(consumer_key=decrypt(creator.encrypted_x_api_key), consumer_secret=decrypt(creator.encrypted_x_api_secret), access_token=decrypt(creator.encrypted_x_access_token), access_token_secret=decrypt(creator.encrypted_x_access_token_secret))
             resp = client.create_tweet(text=text); pid = str(resp.data["id"])
         row.status="published"; row.x_post_id=pid; db.commit()
         return {"post_id": pid, "url": f"https://x.com/{creator.x_username}/status/{pid}"}

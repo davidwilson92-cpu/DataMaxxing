@@ -18,7 +18,7 @@ Required environment variables (set as GitHub Actions secrets):
     X_ACCESS_TOKEN_SECRET
 
 Install deps:
-    pip install tweepy --break-system-packages
+    pip install oauthlib==4.0.1 httpx==0.28.1
 """
 
 import os
@@ -27,10 +27,9 @@ import argparse
 import logging
 
 try:
-    import tweepy
+    from .x_oauth1 import XClient
 except ImportError:
-    print("Missing dependency. Run: pip install tweepy --break-system-packages")
-    sys.exit(1)
+    from x_oauth1 import XClient
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("post_tweet")
@@ -80,7 +79,7 @@ def post(text: str, image_path: str | None, dry_run: bool):
             log.info("[DRY RUN] Would attach image: %s", image_path)
         return
 
-    client = tweepy.Client(
+    client = XClient(
         consumer_key=creds["consumer_key"],
         consumer_secret=creds["consumer_secret"],
         access_token=creds["access_token"],
@@ -92,16 +91,8 @@ def post(text: str, image_path: str | None, dry_run: bool):
         if not os.path.exists(image_path):
             log.error("Image file not found: %s", image_path)
             sys.exit(1)
-        auth = tweepy.OAuth1UserHandler(
-            creds["consumer_key"],
-            creds["consumer_secret"],
-            creds["access_token"],
-            creds["access_token_secret"],
-        )
-        api_v1 = tweepy.API(auth)
-        media = api_v1.media_upload(image_path)
-        media_ids = [media.media_id]
-        log.info("Uploaded image, media_id=%s", media.media_id)
+        media_ids = [client.upload_image(image_path)]
+        log.info("Uploaded image")
 
     response = client.create_tweet(text=text, media_ids=media_ids)
     tweet_id = response.data.get("id")

@@ -104,7 +104,7 @@
       "evidence": [
         {
           "path": "nova/app.py",
-          "sha256": "255145f13bafd728aabe081f82ea5b24e4f0ce5a82a1161d0bc5038fedb39eda"
+          "sha256": "b5c45f841631d0075d9fd8f49a0e0e4a551e128e4031fbc742c4af5f3574893a"
         }
       ],
       "reviewed_by": null,
@@ -412,7 +412,7 @@
       "evidence": [
         {
           "path": "nova/app.py",
-          "sha256": "255145f13bafd728aabe081f82ea5b24e4f0ce5a82a1161d0bc5038fedb39eda"
+          "sha256": "b5c45f841631d0075d9fd8f49a0e0e4a551e128e4031fbc742c4af5f3574893a"
         }
       ],
       "reviewed_by": null,
@@ -565,7 +565,7 @@
       "evidence": [
         {
           "path": "nova/app.py",
-          "sha256": "255145f13bafd728aabe081f82ea5b24e4f0ce5a82a1161d0bc5038fedb39eda"
+          "sha256": "b5c45f841631d0075d9fd8f49a0e0e4a551e128e4031fbc742c4af5f3574893a"
         }
       ],
       "reviewed_by": null,
@@ -1087,12 +1087,12 @@
       "status": "partial",
       "severity": "P1",
       "owner": "Engineering",
-      "finding": "Several dependencies are exact pinned; others are ranges and transitive dependencies are not locked. pip-audit exists in CI. Weekly Dependabot proposals for Python and Actions are configured in the candidate; activation on the default branch remains unverified and no auto-merge is enabled.",
+      "finding": "Several dependencies are exact pinned; others are ranges and transitive dependencies are not locked. pip-audit exists in CI. Weekly Dependabot proposals for Python and Actions are configured in the candidate; activation on the default branch remains unverified and no auto-merge is enabled. December CI detected OAuthlib 3.3.1 and Pillow 12.3.0 advisories. Candidate now pins OAuthlib 4.0.1 and Pillow 13.0.0, with fresh regression and vulnerability checks required; no vulnerability exemptions were added.",
       "next_action": "Produce a reproducible complete dependency lock and validate current vulnerability scans with an update/remediation process.",
       "evidence": [
         {
           "path": "requirements.txt",
-          "sha256": "cf1442c3839d1da646c55d1d1129df4f4cfb056c83b494956567a2db3ce87cbc"
+          "sha256": "f0bd9fff7240736443b8fdd73d2a65286ad9cfeab84731456031dac69289a732"
         },
         {
           "path": "docs/guardrails/CI_SECURITY.md",
@@ -1105,6 +1105,18 @@
         {
           "path": ".github/dependabot.yml",
           "sha256": "5160cdf21e5d08e9e3f4d9cd7231c6aa97484a57e9e1788e9a254482ff9123c1"
+        },
+        {
+          "path": "nova/x_oauth1.py",
+          "sha256": "4cc696da97d81b9dda0ac40fda1c58ae972e1a02b2e6a0031b7e91b2c16c2587"
+        },
+        {
+          "path": "tests/test_x_oauth1.py",
+          "sha256": "5548c39bb8c0f8723253faa4bc309da6e003507ff774e67ea382b8657a2a9a6a"
+        },
+        {
+          "path": "docs/guardrails/DEPENDENCY_REMEDIATION.md",
+          "sha256": "69cf8780e4c7808559e48635cac9ee94bac7d9b54733ef9c3181a143b7fe8b42"
         }
       ],
       "reviewed_by": null,
