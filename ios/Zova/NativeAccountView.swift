@@ -132,11 +132,6 @@ struct NativeAccountView: View {
             .task {
                 #if DEBUG && targetEnvironment(simulator)
                 canTestSubscriptions = true
-                #else
-                if let result = try? await AppTransaction.shared,
-                   case .verified(let transaction) = result {
-                    canTestSubscriptions = transaction.environment == .sandbox
-                }
                 #endif
             }
             .sheet(isPresented: $timezonePicker) { NativeTimezonePicker(selection: Binding(get: { voice["timezone"] ?? store.timezone }, set: { voice["timezone"] = $0 })) }

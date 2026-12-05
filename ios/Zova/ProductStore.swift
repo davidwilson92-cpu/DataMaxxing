@@ -71,6 +71,11 @@ final class ProductStore: ObservableObject {
     }
     func start(restoreBrand: Bool = true) async throws {
         account = try await request("/api/native/account")
+        #if ZOVA_PAID
+        guard account["billing"]["required"].bool && account["billing"]["native_purchases"].bool else {
+            throw ZovaFailure.server("Subscription verification is unavailable. Please try again shortly.")
+        }
+        #endif
         if account["billing"]["required"].bool && !account["billing"]["active"].bool { return }
         let user = account["profile"]["id"].int
         let lastBrand = NativeResumeState.brand(user: user)

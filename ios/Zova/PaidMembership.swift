@@ -40,10 +40,26 @@ struct MembershipRoot: View {
                 try? await purchases.reconcile(result)
             }
         }
+        .task(id: info["expires"].int) {
+            guard info["required"].bool && info["active"].bool else { return }
+            let delay = max(0, Double(info["expires"].int) - Date().timeIntervalSince1970)
+            do {
+                try await Task.sleep(for: .seconds(delay + 1))
+                try await store.reloadAccount()
+            } catch {
+                if !Task.isCancelled { store.expireLocalAccess() }
+            }
+        }
     }
 }
 
 extension ProductStore {
+    func expireLocalAccess() {
+        guard case .object(var snapshot) = account, case .object(var info) = snapshot["billing"] else { return }
+        info["active"] = .bool(false)
+        snapshot["billing"] = .object(info)
+        account = .object(snapshot)
+    }
     var applePurchases: AppleSubscriptions? {
         guard let token = UUID(uuidString: account["billing"]["account_token"].string) else { return nil }
         return AppleSubscriptions(accountToken: token) { signed in

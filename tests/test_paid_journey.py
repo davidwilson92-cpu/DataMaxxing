@@ -9,6 +9,20 @@ from nova import membership, trial_reminders
 from nova.db import BillingEvent, SessionLocal, User, utcnow
 
 
+def test_us_catalog_uses_distinct_prices_and_lists_annual_first(monkeypatch):
+    from nova import billing
+    client, uid, *_ = account()
+    for plan in billing.US_PRICES:
+        monkeypatch.setenv(f'STRIPE_{plan.upper()}_USD_PRICE_ID', f'price_us_{plan}')
+    with SessionLocal() as db:
+        user = db.get(User, uid)
+        user.country_code = 'US'
+        db.commit()
+        assert list(billing.summary(db, user)['plans'])[:2] == ['basic_annual', 'premium_annual']
+        assert billing.plan_for_price('price_us_premium_monthly') == 'premium_monthly'
+    assert '$129.00' in client.get('/subscribe').text
+
+
 def test_closed_access_keeps_billing_and_account_reachable(monkeypatch):
     client, uid, *_ = account()
     monkeypatch.setenv('REQUIRE_SUBSCRIPTION', 'true')

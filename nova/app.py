@@ -137,7 +137,12 @@ def require_legacy_creator(authorization: Annotated[str | None, Header()] = None
     if not creator:
         raise HTTPException(401, "Invalid or inactive creator API key")
     if billing.require_subscription():
-        raise HTTPException(402, "Sign in to a subscribed Zova account to use publishing tools.")
+        from .db import UserCreatorLink
+        from .membership import account_access
+        owner = db.scalar(select(User).join(UserCreatorLink, UserCreatorLink.user_id == User.id)
+                          .where(UserCreatorLink.creator_id == creator.id, User.active.is_(True)))
+        if not owner or not account_access(db, owner)['active']:
+            raise HTTPException(402, "An active Zova subscription or trial is required.")
     return creator
 
 
@@ -243,12 +248,15 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(HTTPException)
 async def authentication_error(request: Request, exc: HTTPException):
-    if exc.status_code == 402 and request.method == "GET" and "text/html" in request.headers.get("accept", ""):
-        return RedirectResponse("/subscribe", status_code=303)
     # Only browser pages redirect. APIs and OAuth callbacks retain their errors.
     private_pages = {"/studio", "/campaigns", "/account", "/account/deletion", "/brands", "/analytics", "/drafts", "/subscribe",
                      "/onboarding/socials", "/onboarding/writing-style", "/onboarding/complete"}
     connection_path = request.url.path
+    if exc.status_code == 402 and request.method == "GET" and connection_path in private_pages:
+        response = RedirectResponse("/subscribe", status_code=303)
+        response.set_cookie("zova_billing_return", safe_login_next(connection_path), max_age=3600,
+                            httponly=True, secure=base_url().startswith("https://"), samesite="lax", path="/billing")
+        return response
     oauth_starts = {value["start"]: f"/connect/{key}" for key, value in connection_options().items()}
     oauth_starts["/oauth/instagram/facebook/start"] = "/connect/instagram"
     if exc.status_code == 401 and request.method == "GET" and (connection_path.startswith("/connect/") or connection_path in oauth_starts):
@@ -427,7 +435,13 @@ def logout(request: Request):
 def subscribe(request:Request,db:Session=Depends(get_db)):
     user=current_user(request)
     info=billing.summary(db,user)
-    return templates.TemplateResponse(request,"membership.html",template_context(request,user,billing_info=info,usage=allowances.summary(db,user.id),catalog=allowances.PLANS,subscription_required=billing.require_subscription()))
+    catalog = allowances.PLANS
+    symbol = '£'
+    if user.country_code == 'US':
+        symbol = '$'
+        catalog = {tier: {**limits, **{period: billing.US_PRICES[f'{tier}_{period}'] for period in ('monthly','annual')}}
+                   for tier, limits in catalog.items()}
+    return templates.TemplateResponse(request,"membership.html",template_context(request,user,billing_info=info,usage=allowances.summary(db,user.id),catalog=catalog,currency_symbol=symbol,subscription_required=billing.require_subscription()))
 
 @app.get('/brands', response_class=HTMLResponse)
 def brand_settings(request:Request,db:Session=Depends(get_db)):
@@ -492,6 +506,11 @@ def billing_success(request:Request,session_id:str=Query(...),db:Session=Depends
     except ValueError:raise HTTPException(400,"Invalid checkout session")
     except RuntimeError:
         db.rollback();return RedirectResponse('/subscribe?pending=1',303)
+    destination = request.cookies.get("zova_billing_return")
+    if destination and billing.require_subscription() and billing.has_access(user):
+        response = RedirectResponse(safe_login_next(destination), 303)
+        response.delete_cookie("zova_billing_return", path="/billing")
+        return response
     return RedirectResponse('/subscribe?returned=1',303)
 
 @app.get("/billing/portal")
