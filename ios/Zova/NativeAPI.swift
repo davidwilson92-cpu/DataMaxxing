@@ -23,7 +23,7 @@ actor NativeAPI {
         settings.httpCookieStorage = nil
         settings.httpShouldSetCookies = false
         settings.urlCache = nil
-        settings.timeoutIntervalForRequest = 30
+        settings.timeoutIntervalForRequest = configuration.base.host == "zova-social-paid-staging.onrender.com" ? 90 : 30
         settings.timeoutIntervalForResource = 240
         session = URLSession(configuration: settings, delegate: RedirectGuard(configuration), delegateQueue: nil)
     }
@@ -42,11 +42,11 @@ actor NativeAPI {
         if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw ZovaFailure.invalidResponse }
-        if response.statusCode == 401 { throw ZovaFailure.signInRequired }
-        if response.statusCode == 409, path == "/api/v1/auth/apple" {
+        if [400, 401, 409].contains(response.statusCode), path == "/api/v1/auth/apple" {
             struct Issue: Decodable { let detail: String }
             if let issue = try? JSONDecoder().decode(Issue.self, from: data) { throw ZovaFailure.server(issue.detail) }
         }
+        if response.statusCode == 401 { throw ZovaFailure.signInRequired }
         if response.statusCode == 429 { throw ZovaFailure.server("Please wait a moment before trying again.") }
         guard (200...299).contains(response.statusCode), data.count <= 1_048_576 else { throw ZovaFailure.unavailable }
         return (data, response)

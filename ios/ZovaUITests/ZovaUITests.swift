@@ -52,7 +52,9 @@ final class ZovaUITests: XCTestCase {
         XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.secureTextFields["Confirm password"].exists)
         XCTAssertFalse(app.buttons["account-form-submit"].isEnabled)
-        app.buttons["Close"].tap()
+        let signIn = app.buttons["Already have an account? Sign in"]
+        if !signIn.isHittable { app.swipeUp() }
+        signIn.tap()
         XCTAssertTrue(app.buttons["continue-zova"].waitForExistence(timeout: 5))
     }
     override func setUp() { continueAfterFailure = false }
