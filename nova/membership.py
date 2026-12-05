@@ -34,6 +34,8 @@ def account_access(db, user):
         if row and row.status in {'active', 'trialing'} and row.period_end and row.period_end > now:
             tier = (PRODUCTS.get(row.price_id) if provider == 'apple'
                     else (billing.plan_for_price(row.price_id) or '').split('_')[0])
+            if provider == 'stripe' and tier in {'monthly', 'annual'}:
+                tier = 'basic'
             if tier in ('basic', 'premium'):
                 choices.append((tier == 'premium', row.period_end, provider, tier, row))
     if choices:
@@ -55,6 +57,7 @@ def apple_account(db, user, scope):
 
 
 def presentation(db, user):
+    refresh_legacy_stripe(db, user)
     info = account_access(db, user)
     scope = apple_mode()
     info.update(required=billing.require_subscription(), native_purchases=bool(scope))
@@ -65,6 +68,22 @@ def presentation(db, user):
             db.commit()
         info['account_token'] = row.customer_id
     return info
+
+
+def refresh_legacy_stripe(db, user):
+    """Migrate verified pre-catalog subscribers on their first billing visit."""
+    if not billing.require_subscription() or billing.mode() != 'live' or not user.stripe_customer_id:
+        return
+    row = db.get(BillingAccount, f'{user.id}:live')
+    if row and row.synced_at:
+        return
+    if not billing.configured():
+        raise HTTPException(503, 'Your existing subscription needs verification. Please retry.')
+    try:
+        billing.refresh(db, user)
+    except RuntimeError as error:
+        db.rollback()
+        raise HTTPException(503, 'Unable to verify your existing subscription. Please retry.') from error
 
 
 class SignedPurchase(BaseModel):

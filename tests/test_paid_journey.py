@@ -6,7 +6,7 @@ from fastapi import HTTPException
 
 from test_account_integrity import account
 from nova import membership, trial_reminders
-from nova.db import BillingEvent, SessionLocal, User, utcnow
+from nova.db import SessionLocal, User, utcnow
 
 
 def test_us_catalog_uses_distinct_prices_and_lists_annual_first(monkeypatch):
@@ -21,6 +21,30 @@ def test_us_catalog_uses_distinct_prices_and_lists_annual_first(monkeypatch):
         assert list(billing.summary(db, user)['plans'])[:2] == ['basic_annual', 'premium_annual']
         assert billing.plan_for_price('price_us_premium_monthly') == 'premium_monthly'
     assert '$129.00' in client.get('/subscribe').text
+
+
+def test_legacy_paid_user_resumes_without_new_checkout(monkeypatch):
+    from nova import billing
+    client, uid, *_ = account()
+    monkeypatch.setenv('REQUIRE_SUBSCRIPTION', 'true')
+    monkeypatch.setenv('STRIPE_MODE', 'live')
+    monkeypatch.setenv('STRIPE_MONTHLY_PRICE_ID', 'price_legacy')
+    monkeypatch.setenv('STRIPE_BASIC_MONTHLY_PRICE_ID', 'price_current')
+    monkeypatch.setattr(billing, 'configured', lambda: True)
+    with SessionLocal() as db:
+        user = db.get(User, uid)
+        user.stripe_customer_id = 'cus_legacy'
+        user.stripe_subscription_id = 'sub_legacy'
+        user.subscription_status = 'active'
+        db.commit()
+    def provider(method, path, data=None):
+        assert (method,path) == ('GET','/subscriptions')
+        return {'data':[{'id':'sub_legacy','customer':'cus_legacy','status':'active','livemode':True,
+                         'current_period_end':int(time.time())+86400,
+                         'items':{'data':[{'price':{'id':'price_legacy'}}]}}]}
+    monkeypatch.setattr(billing, '_request', provider)
+    info = client.get('/api/native/account').json()['billing']
+    assert info['active'] and info['provider'] == 'stripe' and info['tier'] == 'basic'
 
 
 def test_closed_access_keeps_billing_and_account_reachable(monkeypatch):

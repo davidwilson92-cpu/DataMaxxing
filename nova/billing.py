@@ -48,6 +48,10 @@ def plan_for_price(price_id):
         if value==price_id:return key
     for key,value in plans('usd').items():
         if value==price_id:return key
+    if price_id in (os.environ.get('STRIPE_MONTHLY_PRICE_ID'), os.environ.get('STRIPE_PRICE_ID')):
+        return 'monthly'
+    if price_id == os.environ.get('STRIPE_ANNUAL_PRICE_ID'):
+        return 'annual'
     for key in ('basic_monthly','basic_annual','premium_monthly','premium_annual'):
         previous={p.strip() for p in os.environ.get('STRIPE_'+key.upper()+'_LEGACY_PRICE_IDS','').split(',') if p.strip()}
         if price_id in previous:return key
@@ -239,8 +243,9 @@ def trial_eligible(db, user_id, stripe_row):
 
 
 def summary(db,user):
+    from .membership import account_access, refresh_legacy_stripe
+    refresh_legacy_stripe(db, user)
     row=db.get(BillingAccount,f'{user.id}:{mode()}')
-    from .membership import account_access
     access = account_access(db, user)
     if access.get('provider') == 'apple':
         return dict(mode=mode(), ready=False, checkout_enabled=False, plans={}, provider='apple',

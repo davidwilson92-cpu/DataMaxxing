@@ -99,9 +99,16 @@ class HandoffRequest(BaseModel):
 @router.get('/api/v1/native-config')
 def config():
     from . import billing, membership
+    apple_ready = False
+    if membership.apple_mode():
+        try:
+            membership.apple_services()
+            apple_ready = True
+        except (OSError, KeyError, ValueError, RuntimeError):
+            pass
     return {'enabled': enabled(), 'api_version': 1, 'client_id': 'zova-ios',
             'redirect_uri': os.environ.get('ZOVA_IOS_REDIRECT_URI', '') if enabled() else '',
-            'review_required': True, 'native_billing': bool(membership.apple_mode()),
+            'review_required': True, 'native_billing': apple_ready,
             'subscription_required': billing.require_subscription(),
             'sandbox_billing': membership.apple_mode() == 'apple-test'}
 
