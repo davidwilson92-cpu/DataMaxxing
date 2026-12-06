@@ -6,6 +6,41 @@ import XCTest
 
 final class SubscriptionReviewTests: XCTestCase {
     @MainActor
+    func testPurchaseDeliveryFailureThenRestoreForOriginalAccount() async throws {
+        let bundle = Bundle(for: Self.self)
+        let url = try XCTUnwrap(bundle.url(forResource: "ZovaPlans", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        defer { session.clearTransactions() }
+
+        let owner = UUID()
+        let products = try await Product.products(for: [AppleSubscriptions.productIDs[0]])
+        let product = try XCTUnwrap(products.first)
+        struct DeliveryOffline: Error {}
+        let offline = AppleSubscriptions(accountToken: owner) { _ in throw DeliveryOffline() }
+        do {
+            _ = try await offline.purchase(product)
+            XCTFail("Delivery must fail until Zova accepts the transaction")
+        } catch is DeliveryOffline {}
+
+        let other = AppleSubscriptions(accountToken: UUID()) { _ in XCTFail("Wrong account received purchase") }
+        do {
+            try await other.restore()
+            XCTFail("Restore must preserve ownership")
+        } catch AppleSubscriptions.PurchaseError.differentAccount {}
+
+        var received = false
+        let original = AppleSubscriptions(accountToken: owner) { signed in
+            XCTAssertFalse(signed.isEmpty)
+            received = true
+        }
+        try await original.restore()
+        XCTAssertTrue(received)
+    }
+
+    @MainActor
     func testCaptureFourPlans() async throws {
         let bundle = Bundle(for: SubscriptionReviewTests.self)
         let url = try XCTUnwrap(bundle.url(forResource: "ZovaPlans", withExtension: "storekit"))

@@ -25,6 +25,7 @@ enum ZovaAccountScreen: Identifiable, Hashable {
 struct ZovaAppleButton: View {
     @ObservedObject var session: NativeProductSession
     let acceptsTerms: Bool
+    let usePassword: () -> Void
     private struct PendingAppleSignup {
         let token: String
         let nonce: String
@@ -33,6 +34,7 @@ struct ZovaAppleButton: View {
     @State private var nonce: String?
     @State private var attempt = 0
     @State private var problem: String?
+    @State private var showingFailure = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -63,7 +65,7 @@ struct ZovaAppleButton: View {
                         Task { await finish(PendingAppleSignup(token: token, nonce: challenge), consent: acceptsTerms) }
                     } catch let error as ASAuthorizationError where error.code == .canceled {
                         problem = nil; attempt += 1
-                    } catch { problem = error.localizedDescription; attempt += 1 }
+                    } catch { problem = error.localizedDescription; showingFailure = true; attempt += 1 }
                 }.signInWithAppleButtonStyle(.white).frame(height: 48)
                     .disabled(nonce == nil || session.working)
             }
@@ -73,7 +75,11 @@ struct ZovaAppleButton: View {
                     Button("Retry Apple sign-in") { attempt += 1 }
                 }
             }
-        }.task(id: attempt) {
+        }.alert("Apple sign-in couldn’t finish", isPresented: $showingFailure) {
+            Button("Sign in with email") { usePassword() }
+            Button("Close", role: .cancel) {}
+        } message: { Text(problem ?? "Please try again.") }
+        .task(id: attempt) {
             guard pendingSignup == nil else { return }
             do { nonce = try await session.api.appleChallenge() }
             catch { problem = error.localizedDescription }
@@ -91,7 +97,7 @@ struct ZovaAppleButton: View {
             pendingSignup = signup
             return
         } catch {
-            pendingSignup = nil; problem = error.localizedDescription; attempt += 1
+            pendingSignup = nil; problem = error.localizedDescription; showingFailure = true; attempt += 1
             return
         }
         pendingSignup = nil
@@ -141,7 +147,7 @@ struct ZovaAccountForm: View {
                             Spacer()
                             Button("Privacy Policy") { policy = .privacy }
                         }.font(.footnote)
-                        ZovaAppleButton(session: session, acceptsTerms: terms).disabled(!terms || working)
+                        ZovaAppleButton(session: session, acceptsTerms: terms, usePassword: { returnToSignIn(email) }).disabled(!terms || working)
                         Text("Or use email").font(.headline)
                         TextField("Name", text: $name, prompt: Text("Name").foregroundColor(.white.opacity(0.72))).textContentType(.name)
                         TextField("Email address", text: $email, prompt: Text("Email address").foregroundColor(.white.opacity(0.72))).textContentType(.emailAddress)
