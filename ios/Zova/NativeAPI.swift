@@ -44,7 +44,12 @@ actor NativeAPI {
         guard let response = response as? HTTPURLResponse else { throw ZovaFailure.invalidResponse }
         if [400, 401, 409].contains(response.statusCode), path == "/api/v1/auth/apple" {
             struct Issue: Decodable { let detail: String }
-            if let issue = try? JSONDecoder().decode(Issue.self, from: data) { throw ZovaFailure.server(issue.detail) }
+            if let issue = try? JSONDecoder().decode(Issue.self, from: data) {
+                if response.value(forHTTPHeaderField: "X-Zova-Apple-Step") == "confirm-password" {
+                    throw AppleAccountLinkRequired(message: issue.detail)
+                }
+                throw ZovaFailure.server(issue.detail)
+            }
         }
         if response.statusCode == 401 { throw ZovaFailure.signInRequired }
         if response.statusCode == 429 { throw ZovaFailure.server("Please wait a moment before trying again.") }
@@ -71,9 +76,11 @@ actor NativeAPI {
         let data = try await request("/api/v1/auth/apple/challenge", body: [:])
         return try JSONDecoder().decode(Challenge.self, from: data).nonce
     }
-    func appleLogin(token: String, nonce: String, acceptsTerms: Bool) async throws {
+    func appleLogin(token: String, nonce: String, acceptsTerms: Bool, linkPassword: String? = nil) async throws {
         let epoch = sessionEpoch
-        let data = try await request("/api/v1/auth/apple", body: ["token": token, "nonce": nonce, "accept_terms": acceptsTerms ? "true" : "false"])
+        var fields = ["token": token, "nonce": nonce, "accept_terms": acceptsTerms ? "true" : "false"]
+        fields["link_password"] = linkPassword
+        let data = try await request("/api/v1/auth/apple", body: fields)
         try acceptSignIn(data, epoch: epoch)
     }
     func accountForm(path: String, fields: [String: String]) async throws {
@@ -339,4 +346,8 @@ actor NativeAPI {
 struct NativeWebSession {
     let url: URL
     let cookie: HTTPCookie
+}
+
+struct AppleAccountLinkRequired: Error {
+    let message: String
 }
