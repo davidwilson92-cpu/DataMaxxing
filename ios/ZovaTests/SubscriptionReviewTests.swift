@@ -41,6 +41,54 @@ final class SubscriptionReviewTests: XCTestCase {
     }
 
     @MainActor
+    func testEachPlanCanBePurchasedAndRestoredAfterRelaunch() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        defer { session.clearTransactions() }
+        for id in AppleSubscriptions.productIDs {
+            session.clearTransactions()
+            let account = UUID()
+            let products = try await Product.products(for: [id])
+            let product = try XCTUnwrap(products.first)
+            var purchased = false
+            let buyer = AppleSubscriptions(accountToken: account) { signed in
+                XCTAssertFalse(signed.isEmpty, id)
+                purchased = true
+            }
+            let outcome = try await buyer.purchase(product)
+            guard case .delivered = outcome else { return XCTFail("Purchase did not complete for " + id) }
+            XCTAssertTrue(purchased, id)
+            var restored = false
+            let reopened = AppleSubscriptions(accountToken: account) { signed in
+                XCTAssertFalse(signed.isEmpty, id)
+                restored = true
+            }
+            try await reopened.restore()
+            XCTAssertTrue(restored, id)
+        }
+    }
+
+    @MainActor
+    func testPendingPurchaseDoesNotDeliverAccess() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        session.askToBuyEnabled = true
+        defer { session.resetToDefaultState(); session.clearTransactions() }
+        let products = try await Product.products(for: [AppleSubscriptions.productIDs[0]])
+        let product = try XCTUnwrap(products.first)
+        let buyer = AppleSubscriptions(accountToken: UUID()) { _ in XCTFail("Pending purchase unlocked access") }
+        let result = try await buyer.purchase(product)
+        guard case .pending = result else { return XCTFail("Expected pending approval") }
+        let active = try await buyer.restoreCurrentAccount()
+        XCTAssertFalse(active)
+    }
+
+    @MainActor
     func testCaptureFourPlans() async throws {
         let bundle = Bundle(for: SubscriptionReviewTests.self)
         let url = try XCTUnwrap(bundle.url(forResource: "ZovaPlans", withExtension: "storekit"))
