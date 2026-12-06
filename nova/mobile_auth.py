@@ -202,6 +202,7 @@ class AppleLogin(BaseModel):
     token: SecretStr
     nonce: str = Field(min_length=43, max_length=43)
     accept_terms: bool = False
+    link_password: SecretStr | None = Field(default=None, max_length=256)
 
 
 @router.post('/api/v1/auth/apple/challenge')
@@ -253,7 +254,17 @@ def native_apple(body: AppleLogin, request: Request):
                 raise HTTPException(400, 'Apple must confirm your email address.')
             user = db.scalar(select(User).where(User.email == email))
             if user and not user.email_verified_at:
-                raise HTTPException(409, 'Sign in with your Zova password and verify your email before connecting Apple.')
+                if body.link_password is None:
+                    raise HTTPException(409, 'Sign in with your Zova password and verify your email before connecting Apple.',
+                                        headers={'X-Zova-Apple-Step': 'confirm-password'})
+                from .security import authenticate_password
+                identity_proof = authenticate_password(db, email, body.link_password.get_secret_value())
+                if identity_proof is None:
+                    raise HTTPException(401, 'The Zova password did not match. Try again.',
+                                        headers={'X-Zova-Apple-Step': 'confirm-password'})
+                # Apple proved ownership of this email. The password proves control
+                # of the existing Zova account. Commit both proofs with the link.
+                user.email_verified_at = utcnow()
             try:
                 if user is None:
                     if not body.accept_terms:

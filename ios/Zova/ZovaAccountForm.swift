@@ -31,6 +31,8 @@ struct ZovaAppleButton: View {
         let nonce: String
     }
     @State private var pendingSignup: PendingAppleSignup?
+    @State private var pendingLink: PendingAppleSignup?
+    @State private var linkPassword = ""
     @State private var nonce: String?
     @State private var attempt = 0
     @State private var problem: String?
@@ -38,7 +40,20 @@ struct ZovaAppleButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let pendingSignup {
+            if let pendingLink {
+                Text("Connect Apple to your Zova account").font(.headline)
+                Text("Enter your existing Zova password once to link this Apple sign-in.").font(.callout)
+                SecureField("Zova password", text: $linkPassword).textContentType(.password)
+                    .textFieldStyle(.roundedBorder)
+                Button("Link Apple and sign in") {
+                    let password = linkPassword
+                    linkPassword = ""
+                    Task { await finish(pendingLink, consent: false, password: password) }
+                }.buttonStyle(ZovaPrimary()).disabled(linkPassword.isEmpty || session.working)
+                Button("Cancel") {
+                    self.pendingLink = nil; linkPassword = ""; problem = nil; attempt += 1
+                }.disabled(session.working)
+            } else if let pendingSignup {
                 Text("Create your Zova account").font(.headline)
                 Text("To finish signing up with Apple, accept the Terms of Service and Privacy Policy.").font(.callout)
                 HStack {
@@ -71,7 +86,7 @@ struct ZovaAppleButton: View {
             }
             if let problem {
                 Text(problem).font(.callout).accessibilityAddTraits(.updatesFrequently)
-                if nonce == nil && pendingSignup == nil && !session.working {
+                if nonce == nil && pendingSignup == nil && pendingLink == nil && !session.working {
                     Button("Retry Apple sign-in") { attempt += 1 }
                 }
             }
@@ -80,27 +95,31 @@ struct ZovaAppleButton: View {
             Button("Close", role: .cancel) {}
         } message: { Text(problem ?? "Please try again.") }
         .task(id: attempt) {
-            guard pendingSignup == nil else { return }
+            guard pendingSignup == nil && pendingLink == nil else { return }
             do { nonce = try await session.api.appleChallenge() }
             catch { problem = error.localizedDescription }
         }
     }
 
-    @MainActor private func finish(_ signup: PendingAppleSignup, consent: Bool) async {
+    @MainActor private func finish(_ signup: PendingAppleSignup, consent: Bool, password: String? = nil) async {
         guard !session.working else { return }
         session.working = true; problem = nil
         defer { session.working = false }
         do {
-            try await session.api.appleLogin(token: signup.token, nonce: signup.nonce, acceptsTerms: consent)
+            try await session.api.appleLogin(token: signup.token, nonce: signup.nonce, acceptsTerms: consent, linkPassword: password)
+        } catch let link as AppleAccountLinkRequired {
+            pendingSignup = nil; pendingLink = signup
+            problem = password == nil ? nil : link.message
+            return
         } catch ZovaFailure.server(let detail) where !consent && detail.hasPrefix("Choose Create an account") {
             // The server rolls back its challenge claim until the new account has consent.
             pendingSignup = signup
             return
         } catch {
-            pendingSignup = nil; problem = error.localizedDescription; showingFailure = true; attempt += 1
+            pendingSignup = nil; pendingLink = nil; problem = error.localizedDescription; showingFailure = true; attempt += 1
             return
         }
-        pendingSignup = nil
+        pendingSignup = nil; pendingLink = nil
         await session.openAuthenticatedAccount()
     }
 }
