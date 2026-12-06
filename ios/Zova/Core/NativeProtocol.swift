@@ -25,7 +25,7 @@ struct ZovaConfiguration {
     init(base: URL) throws {
         guard base.scheme == "https", base.user == nil, base.password == nil,
               base.port == nil, base.query == nil, base.fragment == nil,
-              ["zova-social.com", "zova-tiktok-sandbox.onrender.com"].contains(base.host?.lowercased() ?? ""),
+              ["zova-social.com", "zova-social-paid-staging.onrender.com"].contains(base.host?.lowercased() ?? ""),
               base.path.isEmpty || base.path == "/" else { throw ZovaFailure.unsafeURL }
         self.base = base
     }

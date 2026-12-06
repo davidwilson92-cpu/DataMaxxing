@@ -8,6 +8,7 @@ struct NativeCampaignView: View {
     @State private var failedFiles: [(URL, Int)] = []
     @State private var failedPhotos: [(PhotosPickerItem, Int)] = []
     @EnvironmentObject var store: ProductStore
+    @State private var showPlans = false
     @Environment(\.dismiss) private var dismiss
     @StateObject private var writer = CampaignBriefWriter()
     @State private var briefZone = TimeZone.current.identifier
@@ -60,7 +61,19 @@ struct NativeCampaignView: View {
                 if locked {
                     Section("Premium") {
                         Text("Plan a series of posts with Premium.")
-                        Link("Request Premium access", destination: URL(string: "mailto:support@zova-social.com?subject=Premium%20campaign%20access")!)
+                        if store.account["billing"]["native_purchases"].bool && store.account["billing"]["provider"].string != "stripe" {
+                            Button("Upgrade to Premium") { showPlans = true }
+                                .sheet(isPresented: $showPlans, onDismiss: {
+                                    if store.account["billing"]["tier"].string == "premium" {
+                                        locked = false
+                                        loadAttempt += 1
+                                    }
+                                }) {
+                                    PaidPlanChooser(store: store)
+                                }
+                        } else {
+                            Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
+                        }
                     }
                 } else if ready {
                     campaignLibrary

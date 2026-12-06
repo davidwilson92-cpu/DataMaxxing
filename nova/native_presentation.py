@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from .db import SocialConnection, get_db, get_preferences
 from .security import current_user
+from . import billing, membership
 
 router = APIRouter(prefix='/api/native')
 
@@ -45,7 +46,8 @@ def account(request: Request, db=Depends(get_db)):
                                      'label': value.get('name', key)}
                                for key, value in connection_options().items()},
         'ai': {'allowed': permitted(user.id), 'required': required(), 'version': VERSION},
-        'billing': {'native_purchases': False, 'label': 'Testing access'},
+        'billing': membership.presentation(db, user) if billing.require_subscription() or membership.apple_mode()
+                   else {'native_purchases': False, 'label': 'Testing access'},
     }
 
 

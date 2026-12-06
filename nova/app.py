@@ -70,6 +70,14 @@ def subscription_guard(user: User) -> None:
 
 
 def template_context(request: Request, user: User | None = None, **kwargs: Any) -> dict[str, Any]:
+    if user and billing.require_subscription():
+        from .membership import account_access
+        with SessionLocal() as db:
+            access = account_access(db, user)
+        if access['status'] == 'trialing':
+            end = datetime.fromtimestamp(access['expires'], timezone.utc)
+            if end - datetime.now(timezone.utc) <= timedelta(hours=48):
+                kwargs['trial_notice'] = ('Your trial renews on ' if access['renewing'] else 'Your access ends on ') + end.strftime('%d %B %Y')
     if user and not hasattr(request.state,'brand_id'):
         with SessionLocal() as context_db:brands.bind_request(context_db,request)
     brand = brands.context(user, getattr(request.state, 'brand_id', 0)) if user else None
@@ -128,6 +136,13 @@ def require_legacy_creator(authorization: Annotated[str | None, Header()] = None
     creator = db.scalar(select(Creator).where(Creator.api_key_hash == hash_api_key(token), Creator.active.is_(True)))
     if not creator:
         raise HTTPException(401, "Invalid or inactive creator API key")
+    if billing.require_subscription():
+        from .db import UserCreatorLink
+        from .membership import account_access
+        owner = db.scalar(select(User).join(UserCreatorLink, UserCreatorLink.user_id == User.id)
+                          .where(UserCreatorLink.creator_id == creator.id, User.active.is_(True)))
+        if not owner or not account_access(db, owner)['active']:
+            raise HTTPException(402, "An active Zova subscription or trial is required.")
     return creator
 
 
@@ -202,6 +217,8 @@ from .ai_consent import router as ai_consent_router
 app.include_router(ai_consent_router)
 from .native_presentation import router as native_presentation_router
 app.include_router(native_presentation_router)
+from .membership import router as membership_router
+app.include_router(membership_router)
 from .schedule_routes import router as schedule_router
 app.include_router(schedule_router)
 from .strategy import router as strategy_router, strategy_context
@@ -235,6 +252,11 @@ async def authentication_error(request: Request, exc: HTTPException):
     private_pages = {"/studio", "/campaigns", "/account", "/account/deletion", "/brands", "/analytics", "/drafts", "/subscribe",
                      "/onboarding/socials", "/onboarding/writing-style", "/onboarding/complete"}
     connection_path = request.url.path
+    if exc.status_code == 402 and request.method == "GET" and connection_path in private_pages:
+        response = RedirectResponse("/subscribe", status_code=303)
+        response.set_cookie("zova_billing_return", safe_login_next(connection_path), max_age=3600,
+                            httponly=True, secure=base_url().startswith("https://"), samesite="lax", path="/billing")
+        return response
     oauth_starts = {value["start"]: f"/connect/{key}" for key, value in connection_options().items()}
     oauth_starts["/oauth/instagram/facebook/start"] = "/connect/instagram"
     if exc.status_code == 401 and request.method == "GET" and (connection_path.startswith("/connect/") or connection_path in oauth_starts):
@@ -413,7 +435,13 @@ def logout(request: Request):
 def subscribe(request:Request,db:Session=Depends(get_db)):
     user=current_user(request)
     info=billing.summary(db,user)
-    return templates.TemplateResponse(request,"membership.html",template_context(request,user,billing_info=info,usage=allowances.summary(db,user.id),catalog=allowances.PLANS,subscription_required=billing.require_subscription()))
+    catalog = allowances.PLANS
+    symbol = '£'
+    if user.country_code == 'US':
+        symbol = '$'
+        catalog = {tier: {**limits, **{period: billing.US_PRICES[f'{tier}_{period}'] for period in ('monthly','annual')}}
+                   for tier, limits in catalog.items()}
+    return templates.TemplateResponse(request,"membership.html",template_context(request,user,billing_info=info,usage=allowances.summary(db,user.id),catalog=catalog,currency_symbol=symbol,subscription_required=billing.require_subscription()))
 
 @app.get('/brands', response_class=HTMLResponse)
 def brand_settings(request:Request,db:Session=Depends(get_db)):
@@ -478,6 +506,11 @@ def billing_success(request:Request,session_id:str=Query(...),db:Session=Depends
     except ValueError:raise HTTPException(400,"Invalid checkout session")
     except RuntimeError:
         db.rollback();return RedirectResponse('/subscribe?pending=1',303)
+    destination = request.cookies.get("zova_billing_return")
+    if destination and billing.require_subscription() and billing.has_access(user):
+        response = RedirectResponse(safe_login_next(destination), 303)
+        response.delete_cookie("zova_billing_return", path="/billing")
+        return response
     return RedirectResponse('/subscribe?returned=1',303)
 
 @app.get("/billing/portal")

@@ -11,7 +11,17 @@ struct AppleSubscriptions {
     let deliver: (String) async throws -> Void
 
     enum PurchaseOutcome { case delivered, pending, cancelled }
-    enum PurchaseError: Error { case unsupportedProduct, unverified, unknownOutcome }
+    enum PurchaseError: LocalizedError {
+        case unsupportedProduct, differentAccount, unverified, unknownOutcome
+        var errorDescription: String? {
+            switch self {
+            case .unsupportedProduct: return "This plan is unavailable. Refresh plans and try again."
+            case .differentAccount: return "This purchase belongs to another Zova account. Sign in to the account used for the original purchase."
+            case .unverified: return "Apple could not verify this transaction. Use Restore purchases to check again."
+            case .unknownOutcome: return "Apple hasn't confirmed the purchase. Use Restore purchases to check for access."
+            }
+        }
+    }
 
     func products() async throws -> [Product] {
         let available = try await Product.products(for: Self.productIDs)
@@ -33,15 +43,32 @@ struct AppleSubscriptions {
     }
 
     func restore() async throws {
+        if try await restoreCurrentAccount() { return }
         try await AppStore.sync()
+        _ = try await restoreCurrentAccount()
+    }
+
+    func restoreCurrentAccount() async throws -> Bool {
+        var restored = false
+        var differentAccount = false
         for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result else { throw PurchaseError.unverified }
+            guard Self.productIDs.contains(transaction.productID) else { continue }
+            guard transaction.appAccountToken == accountToken else {
+                differentAccount = true
+                continue
+            }
             try await reconcile(result)
+            restored = true
         }
+        if differentAccount && !restored { throw PurchaseError.differentAccount }
+        return restored
     }
 
     func reconcile(_ result: VerificationResult<Transaction>) async throws {
         guard case .verified(let transaction) = result else { throw PurchaseError.unverified }
         guard Self.productIDs.contains(transaction.productID) else { return }
+        guard transaction.appAccountToken == accountToken else { throw PurchaseError.differentAccount }
         try await deliver(result.jwsRepresentation)
         await transaction.finish()
     }

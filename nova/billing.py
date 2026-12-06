@@ -17,6 +17,7 @@ from .db import BillingAccount, BillingEvent, User, utcnow
 
 STRIPE_API = 'https://api.stripe.com/v1'
 BLOCKING = {'active','trialing','past_due','unpaid','incomplete','paused'}
+US_PRICES = {'basic_annual':12900,'premium_annual':24900,'basic_monthly':1299,'premium_monthly':2499}
 
 
 def mode():
@@ -24,9 +25,12 @@ def mode():
     return value if value in {'test','live'} else 'off'
 
 
-def plans():
-    tiers={name:os.environ.get('STRIPE_'+name.upper()+'_PRICE_ID') for name in
-           ('basic_monthly','basic_annual','premium_monthly','premium_annual')}
+def plans(currency='gbp'):
+    suffix = '_USD_PRICE_ID' if currency == 'usd' else '_PRICE_ID'
+    tiers={name:os.environ.get('STRIPE_'+name.upper()+suffix) for name in
+           ('basic_annual','premium_annual','basic_monthly','premium_monthly')}
+    if currency == 'usd':
+        return {name:price for name,price in tiers.items() if price}
     if any(tiers.values()):return {name:price for name,price in tiers.items() if price}
     # Retain compatibility with already-configured Creator checkout attempts.
     return {name:price for name,price in {
@@ -42,6 +46,12 @@ def plan_for_price(price_id):
     if not price_id:return None
     for key,value in plans().items():
         if value==price_id:return key
+    for key,value in plans('usd').items():
+        if value==price_id:return key
+    if price_id in (os.environ.get('STRIPE_MONTHLY_PRICE_ID'), os.environ.get('STRIPE_PRICE_ID')):
+        return 'monthly'
+    if price_id == os.environ.get('STRIPE_ANNUAL_PRICE_ID'):
+        return 'annual'
     for key in ('basic_monthly','basic_annual','premium_monthly','premium_annual'):
         previous={p.strip() for p in os.environ.get('STRIPE_'+key.upper()+'_LEGACY_PRICE_IDS','').split(',') if p.strip()}
         if price_id in previous:return key
@@ -63,7 +73,12 @@ def require_subscription():
 
 
 def has_access(user):
-    return not require_subscription() or user.subscription_status in {'active','trialing'}
+    if not require_subscription():
+        return True
+    from .membership import account_access
+    from .db import SessionLocal
+    with SessionLocal() as db:
+        return account_access(db, user)['active']
 
 
 def _request(method,path,data=None,key=None):
@@ -125,7 +140,9 @@ def _sync(db,row):
         row.subscription_id=sub['id'];row.status=sub.get('status','unknown')
         row.price_id=items[0].get('price',{}).get('id') if items else None
         row.cancel_at_period_end=bool(sub.get('cancel_at_period_end') or sub.get('cancel_at'))
-        row.period_end=sub.get('cancel_at') or sub.get('current_period_end') or (items[0].get('current_period_end') if items else None)
+        row.period_end=(sub.get('trial_end') if row.status=='trialing' else None) or sub.get('current_period_end') or (items[0].get('current_period_end') if items else None)
+        if sub.get('cancel_at'):
+            row.period_end=min(row.period_end or sub['cancel_at'],sub['cancel_at'])
     else:
         row.status='none';row.subscription_id=None;row.price_id=None;row.cancel_at_period_end=False;row.period_end=None
     row.synced_at=utcnow()
@@ -136,10 +153,15 @@ def _sync(db,row):
 
 def create_checkout(db,user,base_url,plan='monthly'):
     if not checkout_enabled():raise RuntimeError('Checkout is disabled. Your current access is unchanged.')
-    if plan not in plans():raise ValueError('Choose an available plan.')
+    currency = 'usd' if user.country_code == 'US' else 'gbp'
+    available = plans('usd') if currency == 'usd' else plans()
+    if plan not in available:raise ValueError('Choose an available plan.')
     if os.environ.get('EMAIL_VERIFICATION_REQUIRED_FOR_CHECKOUT','false').lower()=='true' and not user.email_verified_at:
         raise ValueError('Verify your email in Account before starting checkout. Your saved work and current access are unchanged.')
     row=_locked(db,user.id)
+    from .membership import account_access
+    if account_access(db, user).get('provider') == 'apple':
+        raise ValueError('Manage your existing subscription in your Apple account.')
     if not row.customer_id:
         customer=_request('POST','/customers',{'metadata[user_id]':str(user.id)},f'zova-customer-{row.key}')
         row.customer_id=_id(customer.get('id'),'cus_')
@@ -149,7 +171,7 @@ def create_checkout(db,user,base_url,plan='monthly'):
     if row.checkout_session:
         session=fetch_checkout_session(row.checkout_session)
         if session.get('status')=='open':
-            if json.loads(row.checkout_payload)['line_items[0][price]']!=plans()[plan]:
+            if json.loads(row.checkout_payload)['line_items[0][price]']!=available[plan]:
                 raise ValueError('An existing checkout is open. Complete it or wait for it to expire before changing plans.')
             url=_url(session.get('url'),'checkout.stripe.com');db.commit();return url
         if session.get('status')!='expired' and not (session.get('status')=='complete' and row.subscription_id and row.status in {'canceled','incomplete_expired'}):
@@ -158,24 +180,25 @@ def create_checkout(db,user,base_url,plan='monthly'):
     if row.checkout_key and int(time.time())-(row.checkout_started or 0)>23*3600:
         raise RuntimeError('This checkout needs reconciliation. Contact support before trying again.')
     if not row.checkout_key:
-        price=_request('GET','/prices/'+_id(plans()[plan],'price_'))
+        price=_request('GET','/prices/'+_id(available[plan],'price_'))
         from .allowances import PLANS
         parts=plan.split('_')
         if len(parts)==2 and parts[0] in PLANS:
-            if price.get('currency')!='gbp' or price.get('unit_amount')!=PLANS[parts[0]][parts[1]]:
+            expected = US_PRICES[plan] if currency == 'usd' else PLANS[parts[0]][parts[1]]
+            if price.get('currency')!=currency or price.get('unit_amount')!=expected:
                 raise RuntimeError('This price does not match the published plan. Checkout is paused for review.')
         recurring=price.get('recurring') or {}
         if not price.get('active') or price.get('type')!='recurring' or price.get('livemode') is not (mode()=='live') or recurring.get('interval')!=('year' if plan.endswith('annual') else 'month') or recurring.get('interval_count')!=1:
             raise RuntimeError('This subscription plan is unavailable.')
-        payload={'mode':'subscription','managed_payments[enabled]':'false','adaptive_pricing[enabled]':'false','customer':row.customer_id,'line_items[0][price]':plans()[plan],'line_items[0][quantity]':'1',
+        payload={'mode':'subscription','managed_payments[enabled]':'false','adaptive_pricing[enabled]':'false','customer':row.customer_id,'line_items[0][price]':available[plan],'line_items[0][quantity]':'1',
             'success_url':base_url+'/billing/success?session_id={CHECKOUT_SESSION_ID}','cancel_url':base_url+'/subscribe?cancelled=1',
             'client_reference_id':str(user.id),'metadata[user_id]':str(user.id),'subscription_data[metadata][user_id]':str(user.id)}
-        if not row.subscription_id:
+        if trial_eligible(db, user.id, row):
             payload['subscription_data[trial_period_days]']='7'
             payload['payment_method_collection']='always'
             payload['subscription_data[trial_settings][end_behavior][missing_payment_method]']='cancel'
         row.checkout_key='zova-checkout-'+uuid.uuid4().hex;row.checkout_started=int(time.time());row.checkout_payload=json.dumps(payload)
-    elif json.loads(row.checkout_payload)['line_items[0][price]']!=plans()[plan]:
+    elif json.loads(row.checkout_payload)['line_items[0][price]']!=available[plan]:
         raise ValueError('Retry the original plan while its checkout is being confirmed.')
     db.commit()  # Persist the retry key and exact parameters before contacting Stripe.
     row=_locked(db,user.id)
@@ -213,12 +236,28 @@ def refresh(db,user):
     row=_locked(db,user.id);_sync(db,row);db.commit()
 
 
+def trial_eligible(db, user_id, stripe_row):
+    from .membership import apple_mode
+    apple = db.get(BillingAccount, f'{user_id}:{apple_mode()}') if apple_mode() else None
+    return not ((stripe_row and stripe_row.subscription_id) or (apple and apple.subscription_id))
+
+
 def summary(db,user):
+    from .membership import account_access, refresh_legacy_stripe
+    refresh_legacy_stripe(db, user)
     row=db.get(BillingAccount,f'{user.id}:{mode()}')
+    access = account_access(db, user)
+    if access.get('provider') == 'apple':
+        return dict(mode=mode(), ready=False, checkout_enabled=False, plans={}, provider='apple',
+                    status=access['status'], customer=False, trial_eligible=False,
+                    period_end=access['expires'], cancelling=not access['renewing'], synced_at=None,
+                    period_end_label=datetime.fromtimestamp(access['expires'], timezone.utc).strftime('%d %b %Y'),
+                    plan_label='Zova ' + access['tier'].title())
     end=datetime.fromtimestamp(row.period_end,timezone.utc).strftime('%d %b %Y, %H:%M UTC') if row and row.period_end else None
-    return {'mode':mode(),'ready':configured(),'checkout_enabled':checkout_enabled(),'plans':{key:plan_label(key) for key in plans()},
+    options = plans('usd' if user.country_code == 'US' else 'gbp')
+    return {'mode':mode(),'ready':configured(),'checkout_enabled':checkout_enabled() and bool(options),'plans':{key:plan_label(key) for key in options},
         'period_end_label':end,
-        'trial_eligible':not bool(row and row.subscription_id),
+        'trial_eligible':trial_eligible(db, user.id, row),
         'plan_label':plan_label(plan_for_price(row.price_id)) if row and plan_for_price(row.price_id) else 'Zova membership',
         'status':row.status if row else (user.subscription_status if mode()!='test' else 'none'),
         'customer':bool(row.customer_id if row else user.stripe_customer_id if mode()=='live' else None),

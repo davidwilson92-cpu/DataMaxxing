@@ -42,6 +42,7 @@
 </nav>
 </header>
 {% endblock %}
+{% if trial_notice %}<aside role="status">{{ trial_notice }}. <a href="/subscribe">Manage subscription</a></aside>{% endif %}
 {% block body %}{% endblock %}
 {% if user and request.url.path in ["/studio","/campaigns","/drafts","/analytics","/account"] %}{% include "mobile_workspace_tabs.html" %}{% endif %}
 {% block site_footer %}

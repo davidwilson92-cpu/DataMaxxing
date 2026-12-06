@@ -48,11 +48,15 @@ final class ZovaUITests: XCTestCase {
         app.launch()
         let register = app.buttons["Create an account"]
         XCTAssertTrue(register.waitForExistence(timeout: 12))
+        capture(app, "Zova sign in")
         register.tap()
         XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.secureTextFields["Confirm password"].exists)
         XCTAssertFalse(app.buttons["account-form-submit"].isEnabled)
-        app.buttons["Close"].tap()
+        capture(app, "Zova create account")
+        let signIn = app.buttons["Already have an account? Sign in"]
+        if !signIn.isHittable { app.swipeUp() }
+        signIn.tap()
         XCTAssertTrue(app.buttons["continue-zova"].waitForExistence(timeout: 5))
     }
     override func setUp() { continueAfterFailure = false }
@@ -638,7 +642,9 @@ final class ZovaUITests: XCTestCase {
         app.launchArguments = ["--test-fresh-install"]
         app.launch()
         XCTAssertTrue(app.buttons["continue-zova"].waitForExistence(timeout: 12))
-        XCTAssertTrue(app.staticTexts["Turn your ideas into captions and a content plan with Zova, your AI social media manager."].exists)
+        XCTAssertTrue(app.staticTexts["Sign in"].exists)
+        XCTAssertTrue(app.textFields["Email address"].exists)
+        XCTAssertTrue(app.buttons["Create an account"].exists)
         XCTAssertTrue(app.buttons["Privacy"].exists)
         XCTAssertTrue(app.buttons["Terms"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())

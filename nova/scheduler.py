@@ -42,6 +42,8 @@ def process_due(limit: int = 25) -> dict[str, int]:
     from .runtime import scheduler_mode
     if scheduler_mode() == 'disabled':
         return {'published':0, 'failed':0}
+    from . import trial_reminders
+    trial_reminders.poll()
     published = failed = 0
     with SessionLocal() as db:
         from .db import PendingConnection
@@ -98,6 +100,22 @@ def process_due(limit: int = 25) -> dict[str, int]:
             db.commit();db.refresh(row)
             try:
                 content = json.loads(row.content_json)
+                from . import billing
+                from .db import User
+                from .membership import account_access
+                if billing.require_subscription() and not account_access(db, db.get(User, row.user_id))['active']:
+                    row.status = 'failed'
+                    row.error = 'Subscription ended before publication. Resubscribe and reschedule your draft.'
+                    item = db.get(Publication, content['publication_id']) if content.get('publication_id') else None
+                    if item and item.user_id == row.user_id and item.status == 'scheduled':
+                        item.status = 'failed'
+                        item.result_json = json.dumps({'error': row.error})
+                        from .allowances import finish
+                        finish(db, f'publication:{item.id}', False)
+                    db.commit()
+                    if item: update_draft_status(db, row.draft_id)
+                    failed += 1
+                    continue
                 if content.get('publication_id'):
                     item=db.get(Publication,content['publication_id']);review=db.get(PublishReview,content['review_code'])
                     if not item or not review:raise RuntimeError('Missing reviewed publication')
