@@ -31,6 +31,10 @@ struct MembershipRoot: View {
         }
         .task(id: info["account_token"].string) {
             guard let purchases = store.applePurchases else { return }
+            if !info["active"].bool {
+                // A finished purchase can still grant access after reinstall or sign-in.
+                _ = try? await purchases.restoreCurrentAccount()
+            }
             for await result in Transaction.unfinished {
                 if Task.isCancelled { return }
                 try? await purchases.reconcile(result)
@@ -79,6 +83,7 @@ struct PaidPlanChooser: View {
     @State private var eligible: Set<String> = []
     @State private var busy = false
     @State private var message = ""
+    @State private var showingResult = false
 
     var body: some View {
         NavigationStack {
@@ -100,7 +105,7 @@ struct PaidPlanChooser: View {
                             run {
                                 guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
                                 switch try await purchases.purchase(product) {
-                                case .delivered: message = "Subscription confirmed."
+                                case .delivered: message = store.account["billing"]["active"].bool ? "Subscription confirmed." : "Apple returned a transaction. Zova has not confirmed active access. Use Restore purchases to check again."
                                 case .pending: message = "Apple is processing your purchase."
                                 case .cancelled: message = "Purchase cancelled."
                                 }
@@ -125,6 +130,9 @@ struct PaidPlanChooser: View {
                 if let signOut { Button("Sign out", action: signOut) }
             }.navigationTitle("Your subscription")
         }.task { do { try await load() } catch { message = error.localizedDescription } }
+        .alert("Subscription status", isPresented: $showingResult) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(message) }
     }
 
     private func load() async throws {
@@ -148,9 +156,16 @@ struct PaidPlanChooser: View {
     private func run(_ work: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
         busy = true
+        message = ""
         Task { @MainActor in
             defer { busy = false }
-            do { try await work() } catch { message = error.localizedDescription }
+            do { try await work() } catch {
+                let issue = error as NSError
+                if issue.domain == "SKInternalErrorDomain" {
+                    message = "Apple’s purchase service returned error \(issue.code). Zova could not confirm an active plan. You can retry Restore purchases later."
+                } else { message = error.localizedDescription }
+            }
+            showingResult = !message.isEmpty
         }
     }
 }

@@ -162,7 +162,7 @@ struct NativeProductRoot: View {
                 if let message = session.message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
                 Button("Forgot password?") { password = ""; accountScreen = .recovery }
                     .frame(minHeight: 44).disabled(session.working)
-                ZovaAppleButton(session: session, acceptsTerms: false)
+                ZovaAppleButton(session: session, acceptsTerms: false, usePassword: { focused = .email })
                 Button("Create an account") { password = ""; session.message = nil; accountScreen = .signup }
                     .buttonStyle(.bordered).tint(ZovaDesign.violet).frame(minHeight: 44).disabled(session.working)
                 welcomeLinks
