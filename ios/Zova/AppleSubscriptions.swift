@@ -28,11 +28,14 @@ struct AppleSubscriptions {
         return Self.productIDs.compactMap { id in available.first { $0.id == id && $0.type == .autoRenewable } }
     }
 
-    func purchase(_ product: Product) async throws -> PurchaseOutcome {
+    // The caller supplies the purchase action from the visible SwiftUI view so
+    // StoreKit receives that scene's presentation context.
+    @MainActor
+    func purchase(_ product: Product, using present: @MainActor (Product, Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult) async throws -> PurchaseOutcome {
         guard Self.productIDs.contains(product.id), product.type == .autoRenewable else {
             throw PurchaseError.unsupportedProduct
         }
-        switch try await product.purchase(options: [.appAccountToken(accountToken)]) {
+        switch try await present(product, [.appAccountToken(accountToken)]) {
         case .success(let result):
             try await reconcile(result)
             return .delivered

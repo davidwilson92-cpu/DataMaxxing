@@ -76,6 +76,7 @@ extension ProductStore {
 }
 
 struct PaidPlanChooser: View {
+    @Environment(\.purchase) private var purchase
     @ObservedObject var store: ProductStore
     var signOut: (() -> Void)?
     @State private var annual = true
@@ -104,10 +105,12 @@ struct PaidPlanChooser: View {
                         Button(trial ? "Start 7-day free trial" : "Subscribe") {
                             run {
                                 guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
-                                switch try await purchases.purchase(product) {
+                                switch try await purchases.purchase(product, using: { product, options in
+                                    try await purchase(product, options: options)
+                                }) {
                                 case .delivered: message = store.account["billing"]["active"].bool ? "Subscription confirmed." : "Apple returned a transaction. Zova has not confirmed active access. Use Restore purchases to check again."
                                 case .pending: message = "Apple is processing your purchase."
-                                case .cancelled: message = "Purchase cancelled."
+                                case .cancelled: message = "Apple’s purchase flow closed without completing. If no confirmation sheet appeared, try again."
                                 }
                             }
                         }.disabled(busy || store.applePurchases == nil)

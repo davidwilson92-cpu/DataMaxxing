@@ -18,10 +18,25 @@ final class SubscriptionReviewTests: XCTestCase {
         let owner = UUID()
         let products = try await Product.products(for: [AppleSubscriptions.productIDs[0]])
         let product = try XCTUnwrap(products.first)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let ready = expectation(description: "Visible SwiftUI purchase action")
+        var action: PurchaseAction?
+        window.rootViewController = UIHostingController(rootView: PurchaseActionHost { value in
+            guard action == nil else { return }
+            action = value
+            ready.fulfill()
+        })
+        window.makeKeyAndVisible()
+        await fulfillment(of: [ready], timeout: 5)
+        let purchase = try XCTUnwrap(action)
         struct DeliveryOffline: Error {}
         let offline = AppleSubscriptions(accountToken: owner) { _ in throw DeliveryOffline() }
         do {
-            _ = try await offline.purchase(product)
+            _ = try await offline.purchase(product, using: { product, options in
+                try await purchase(product, options: options)
+            })
             XCTFail("Delivery must fail until Zova accepts the transaction")
         } catch is DeliveryOffline {}
 
@@ -38,6 +53,36 @@ final class SubscriptionReviewTests: XCTestCase {
         }
         try await original.restore()
         XCTAssertTrue(received)
+    }
+
+    @MainActor
+    func testPresentationCancellationPendingAndFailureDoNotDeliverAccess() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        defer { session.clearTransactions() }
+        let products = try await Product.products(for: [AppleSubscriptions.productIDs[0]])
+        let product = try XCTUnwrap(products.first)
+        let purchases = AppleSubscriptions(accountToken: UUID()) { _ in
+            XCTFail("An incomplete purchase must not deliver access")
+        }
+        var presentations = 0
+        let cancelled = try await purchases.purchase(product, using: { selected, options in
+            presentations += 1
+            XCTAssertEqual(selected.id, product.id)
+            XCTAssertEqual(options.count, 1)
+            return .userCancelled
+        })
+        guard case .cancelled = cancelled else { return XCTFail("Expected cancelled") }
+        XCTAssertEqual(presentations, 1)
+        let pending = try await purchases.purchase(product, using: { _, _ in .pending })
+        guard case .pending = pending else { return XCTFail("Expected pending") }
+        struct PresentationFailure: Error {}
+        do {
+            _ = try await purchases.purchase(product, using: { _, _ in throw PresentationFailure() })
+            XCTFail("Presentation failures must remain errors, not cancellations")
+        } catch is PresentationFailure {}
     }
 
     @MainActor
@@ -75,5 +120,14 @@ final class SubscriptionReviewTests: XCTestCase {
             screenshot.lifetime = .keepAlways
             add(screenshot)
         }
+    }
+}
+
+private struct PurchaseActionHost: View {
+    @Environment(\.purchase) private var purchase
+    let ready: (PurchaseAction) -> Void
+
+    var body: some View {
+        Color.clear.onAppear { ready(purchase) }
     }
 }
