@@ -47,6 +47,7 @@ struct ZovaAppleButton: View {
         VStack(alignment: .leading, spacing: 10) {
             SignInWithAppleButton(.continue) { request in
                 authorizing = true
+                problem = nil
                 requestNonce = nonce
                 request.requestedScopes = [.email]
                 request.nonce = requestNonce
@@ -120,7 +121,10 @@ struct ZovaAppleButton: View {
                     nonce = fresh
                     try await Task.sleep(for: .seconds(240))
                 } catch is CancellationError { return }
-                catch { nonce = nil; problem = error.localizedDescription; return }
+                catch {
+                    guard !Task.isCancelled else { return }
+                    nonce = nil; problem = error.localizedDescription; return
+                }
             }
         }
         .onChange(of: scenePhase) { _, phase in
