@@ -6,6 +6,33 @@ import XCTest
 
 final class SubscriptionReviewTests: XCTestCase {
     @MainActor
+    func testCaptureBrandedMembershipChooser() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.storefront = "GBR"
+        session.locale = Locale(identifier: "en_GB")
+        defer { session.clearTransactions() }
+        let store = ProductStore(api: NativeAPI(configuration: .bundled))
+        store.account = .object(["billing": .object([
+            "required": .bool(true), "active": .bool(false), "native_purchases": .bool(true),
+            "account_token": .string(UUID().uuidString)])])
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: PaidPlanChooser(store: store, signOut: {}, deleteAccount: {}))
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .seconds(5))
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+        let image = renderer.image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let attachment = XCTAttachment(data: try XCTUnwrap(image.pngData()), uniformTypeIdentifier: "public.png")
+        attachment.name = "Zova branded subscription chooser.png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
     func testPurchaseDeliveryFailureThenRestoreForOriginalAccount() async throws {
         let bundle = Bundle(for: Self.self)
         let url = try XCTUnwrap(bundle.url(forResource: "ZovaPlans", withExtension: "storekit"))

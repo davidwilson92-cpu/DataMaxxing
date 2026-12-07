@@ -90,6 +90,11 @@ final class NativeProductFixtures: URLProtocol {
                                "refresh_token": .string(String(repeating: "r", count: 64)),
                                "expires_in": .integer(900)]))
         }
+        if path == "/api/v1/auth/apple/challenge" { return ok(.object(["nonce": .string(String(repeating: "n", count: 43))])) }
+        if path == "/api/native/account", ProcessInfo.processInfo.arguments.contains("--fixture-membership") {
+            return ok(.object(["presentation_version": .integer(1), "profile": .object(["id": .integer(1)]),
+                "billing": .object(["required": .bool(true), "active": .bool(false), "native_purchases": .bool(false)])]))
+        }
         if path == "/api/v1/native-config" { return ok(.object(["enabled": .bool(true), "redirect_uri": .string("https://zova-social.com/mobile/callback")])) }
         if path == "/api/v1/native-handoff" { return ok(.object(["ticket": .string(String(repeating: "t", count: 64))])) }
         if path == "/api/v1/native-web-session" { return (200, .object(["destination": .string("/studio")]), ["Set-Cookie":"nova_session=ios.synthetic-fixture; Path=/; Max-Age=900; Secure; HttpOnly; SameSite=Lax"]) }

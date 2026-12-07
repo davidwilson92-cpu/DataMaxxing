@@ -148,6 +148,12 @@ struct NativeProductRoot: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { Image("ZovaMark").resizable().scaledToFit().frame(width: 40); Text("Zova").font(.largeTitle.bold()) }
                 Text("Sign in").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                ZovaAppleButton(session: session, acceptsTerms: false, usePassword: { focused = .email })
+                HStack {
+                    Rectangle().frame(height: 1).foregroundStyle(.white.opacity(0.18))
+                    Text("or use email").font(.footnote).fixedSize()
+                    Rectangle().frame(height: 1).foregroundStyle(.white.opacity(0.18))
+                }.foregroundStyle(.secondary).accessibilityHidden(true)
                 TextField("Email address", text: $email, prompt: Text("Email address").foregroundColor(.white.opacity(0.72)))
                     .textContentType(.username).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -162,7 +168,6 @@ struct NativeProductRoot: View {
                 if let message = session.message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
                 Button("Forgot password?") { password = ""; accountScreen = .recovery }
                     .frame(minHeight: 44).disabled(session.working)
-                ZovaAppleButton(session: session, acceptsTerms: false, usePassword: { focused = .email })
                 Button("Create an account") { password = ""; session.message = nil; accountScreen = .signup }
                     .buttonStyle(.bordered).tint(ZovaDesign.violet).frame(minHeight: 44).disabled(session.working)
                 welcomeLinks

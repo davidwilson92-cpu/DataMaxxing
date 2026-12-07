@@ -49,16 +49,41 @@ final class ZovaUITests: XCTestCase {
         let register = app.buttons["Create an account"]
         XCTAssertTrue(register.waitForExistence(timeout: 12))
         capture(app, "Zova sign in")
+        reveal(register, in: app)
         register.tap()
         XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.secureTextFields["Confirm password"].exists)
         XCTAssertFalse(app.buttons["account-form-submit"].isEnabled)
-        capture(app, "Zova create account")
+        let consent = app.switches["signup-consent"]
+        reveal(consent, in: app)
+        XCTAssertTrue(consent.isHittable)
+        XCTAssertEqual(consent.value as? String, "0")
+        XCTAssertGreaterThan(consent.frame.minY, app.secureTextFields["Confirm password"].frame.minY)
+        capture(app, "Zova create account - explicit consent")
         let signIn = app.buttons["Already have an account? Sign in"]
-        if !signIn.isHittable { app.swipeUp() }
+        reveal(signIn, in: app, down: true)
         signIn.tap()
         XCTAssertTrue(app.buttons["continue-zova"].waitForExistence(timeout: 5))
     }
+    func testMembershipAccountActionsScrollWithoutOverlapping() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-fixture", "--fixture-membership",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Choose your plan"].waitForExistence(timeout: 12))
+        let deletion = app.buttons["membership-delete-account"]
+        XCTAssertFalse(deletion.isHittable, "Account deletion must not float over the plans")
+        reveal(deletion, in: app)
+        XCTAssertTrue(deletion.isHittable)
+        let signOut = app.buttons["Sign out"]
+        XCTAssertTrue(signOut.isHittable)
+        XCTAssertGreaterThanOrEqual(deletion.frame.minY, signOut.frame.maxY)
+        XCTAssertGreaterThanOrEqual(deletion.frame.height, 44)
+        capture(app, "Subscription account controls - largest text")
+        app.swipeDown(); app.swipeDown(); app.swipeDown()
+        XCTAssertFalse(deletion.isHittable)
+    }
+
     override func setUp() { continueAfterFailure = false }
     func testPasswordRecoveryReturnsToNativeSignIn() {
         let app = XCUIApplication()

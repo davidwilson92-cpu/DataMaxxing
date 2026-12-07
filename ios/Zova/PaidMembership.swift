@@ -10,11 +10,9 @@ struct MembershipRoot: View {
         let info = store.account["billing"]
         Group {
             if info["required"].bool && !info["active"].bool {
-                PaidPlanChooser(store: store) {
+                PaidPlanChooser(store: store, signOut: {
                     Task { await session.logout() }
-                }.safeAreaInset(edge: .bottom) {
-                    Button("Delete account") { deleting = true }
-                }.sheet(isPresented: $deleting) {
+                }, deleteAccount: { deleting = true }).sheet(isPresented: $deleting) {
                     NativeDeletionView(session: session).environmentObject(store)
                 }
             } else {
@@ -79,6 +77,7 @@ struct PaidPlanChooser: View {
     @Environment(\.purchase) private var purchase
     @ObservedObject var store: ProductStore
     var signOut: (() -> Void)?
+    var deleteAccount: (() -> Void)? = nil
     @State private var annual = true
     @State private var products: [Product] = []
     @State private var eligible: Set<String> = []
@@ -88,7 +87,16 @@ struct PaidPlanChooser: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ScrollView {
+              VStack(alignment: .leading, spacing: 24) {
+                HStack(spacing: 10) {
+                    Image("ZovaMark").resizable().scaledToFit().frame(width: 36, height: 36)
+                    Text("Zova").font(.title.bold())
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Choose your plan").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    Text("Your AI social manager.").foregroundStyle(.secondary)
+                }
                 Picker("Billing interval", selection: $annual) {
                     Text("Annual").tag(true)
                     Text("Monthly").tag(false)
@@ -96,12 +104,13 @@ struct PaidPlanChooser: View {
                 ForEach(products.filter { $0.id.hasSuffix(annual ? ".annual" : ".monthly") }, id: \.id) { product in
                     let unit = annual ? "year" : "month"
                     let trial = eligible.contains(product.id)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(product.displayName).font(.headline)
-                        Text(product.description)
-                        Text("\(product.displayPrice) per \(unit)").font(.title3.bold())
-                        Text(trial ? "After your 7-day trial, this plan renews at \(product.displayPrice) per \(unit) until cancelled."
-                                   : "Renews at \(product.displayPrice) per \(unit) until cancelled.")
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(product.id.contains(".premium.") ? "Premium" : "Basic").font(.title2.bold())
+                        Text(product.id.contains(".premium.") ? "More space for your growing brand." : "One brand. Up to 100 posts a month.").foregroundStyle(.secondary)
+                        Text("\(product.displayPrice) / \(unit)").font(.title.bold())
+                        Text(trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
+                                   : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
+                            .font(.footnote).foregroundStyle(.secondary)
                         Button(trial ? "Start 7-day free trial" : "Subscribe") {
                             run {
                                 guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
@@ -113,11 +122,15 @@ struct PaidPlanChooser: View {
                                 case .cancelled: message = "Apple’s purchase flow closed without completing. If no confirmation sheet appeared, try again."
                                 }
                             }
-                        }.disabled(busy || store.applePurchases == nil)
-                    }.padding(.vertical, 6)
+                        }.buttonStyle(ZovaPrimary()).disabled(busy || store.applePurchases == nil)
+                    }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
+                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(ZovaDesign.violet.opacity(0.25)))
                 }
+                if busy { ProgressView("Please wait…").tint(ZovaDesign.violet) }
+                if products.isEmpty && message.isEmpty { ProgressView("Loading plans…") }
                 if !message.isEmpty { Text(message).accessibilityAddTraits(.updatesFrequently) }
-                Button("Refresh plans") { run { try await load() } }.disabled(busy)
+                VStack(alignment: .leading, spacing: 4) {
                 Button("Restore purchases") {
                     run {
                         guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
@@ -127,11 +140,29 @@ struct PaidPlanChooser: View {
                     }
                 }.disabled(busy || store.applePurchases == nil)
                 Link("Manage Apple subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
-                Link("Terms of use", destination: URL(string: "https://zova-social.com/terms-of-service")!)
-                Link("Privacy policy", destination: URL(string: "https://zova-social.com/privacy-policy")!)
+                Button("Refresh plans") { run { try await load() } }.disabled(busy)
+                }.tint(ZovaDesign.violet)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                NativeAdaptiveRow {
+                    Link("Terms", destination: URL(string: "https://zova-social.com/terms-of-service")!)
+                    Link("Privacy", destination: URL(string: "https://zova-social.com/privacy-policy")!)
+                }.font(.footnote)
                 Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
-                if let signOut { Button("Sign out", action: signOut) }
-            }.navigationTitle("Your subscription")
+                if signOut != nil || deleteAccount != nil {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let signOut { Button("Sign out", action: signOut).disabled(busy) }
+                        if let deleteAccount {
+                            Button("Delete account", role: .destructive, action: deleteAccount)
+                                .disabled(busy).accessibilityIdentifier("membership-delete-account")
+                        }
+                    }
+                }
+              }.padding(24).frame(maxWidth: 560).frame(maxWidth: .infinity)
+                .buttonStyle(MembershipLinkStyle())
+            }.background(ZovaDesign.dark).foregroundStyle(.white).tint(ZovaDesign.violet)
+                .preferredColorScheme(.dark)
+                .navigationTitle("Your subscription").navigationBarTitleDisplayMode(.inline)
         }.task { do { try await load() } catch { message = error.localizedDescription } }
         .alert("Subscription status", isPresented: $showingResult) {
             Button("OK", role: .cancel) {}
@@ -170,5 +201,13 @@ struct PaidPlanChooser: View {
             }
             showingResult = !message.isEmpty
         }
+    }
+}
+
+private struct MembershipLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minHeight: 44)
+            .foregroundStyle(configuration.role == .destructive ? Color.red : ZovaDesign.violet)
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
