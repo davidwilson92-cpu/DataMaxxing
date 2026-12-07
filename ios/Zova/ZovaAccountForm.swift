@@ -114,6 +114,7 @@ struct ZovaAppleButton: View {
             while !Task.isCancelled {
                 guard pendingSignup == nil && pendingLink == nil && !authorizing else { return }
                 do {
+                    nonce = nil
                     let fresh = try await session.api.appleChallenge()
                     guard !Task.isCancelled, !authorizing else { return }
                     nonce = fresh

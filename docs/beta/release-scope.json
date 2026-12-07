@@ -276,7 +276,7 @@
     "ios/Zova/AppleSubscriptions.swift": "a9f59c31aa2b1e94ac1220be018c6705a2dca11ce4721acbfd42e05a59a1ad2f",
     "infra/aws/beta.template.json": "8610594d5b86fa0cf7236080acfa026a0eeedb023c706648f15f14621d0263e0",
     "nova/campaigns.py": "ef74930db711e9dabab0bcf09931ca586074c69917606badb73af936cd4ff398",
-    "ios/Zova/ZovaAccountForm.swift": "c4557b1becb4ac7a79ce2f3072f48ea87be39393b5c64297ab4f75ba6707bd02",
+    "ios/Zova/ZovaAccountForm.swift": "0fee17ab2e0553bf465b8ca4512b3f9eae55f663e099e1e189b24febe27ce97e",
     "nova/static/strategy.css": "a8157c8ccf0cbc0a640710ef8cc530e255eab562f788826781a554f0fac96fcd",
     "nova/deletion_operator.py": "43608af3a7f1201773436d46902fd9a79d208a98e9b99e3830fb94cd356e6f22",
     "ios/Zova/NativeProductFixtures.swift": "4d73f05885f594fb20cad3d025ad935d4cda5019d80a48925448c09e881a4f8a",
