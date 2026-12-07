@@ -106,7 +106,7 @@ struct PaidPlanChooser: View {
                     let trial = eligible.contains(product.id)
                     VStack(alignment: .leading, spacing: 14) {
                         Text(product.id.contains(".premium.") ? "Premium" : "Basic").font(.title2.bold())
-                        Text(product.id.contains(".premium.") ? "More space for your growing brand." : "One brand. Up to 100 posts a month.").foregroundStyle(.secondary)
+                        Text(product.id.contains(".premium.") ? "Two brands. Up to 250 posts a month." : "One brand. Up to 100 posts a month.").foregroundStyle(.secondary)
                         Text("\(product.displayPrice) / \(unit)").font(.title.bold())
                         Text(trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
                                    : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
@@ -129,7 +129,7 @@ struct PaidPlanChooser: View {
                 }
                 if busy { ProgressView("Please wait…").tint(ZovaDesign.violet) }
                 if products.isEmpty && message.isEmpty { ProgressView("Loading plans…") }
-                if !message.isEmpty { Text(message).accessibilityAddTraits(.updatesFrequently) }
+                if !message.isEmpty && !showingResult { Text(message).accessibilityAddTraits(.updatesFrequently) }
                 VStack(alignment: .leading, spacing: 4) {
                 Button("Restore purchases") {
                     run {
