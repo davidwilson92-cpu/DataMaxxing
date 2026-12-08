@@ -84,6 +84,10 @@ struct PaidPlanChooser: View {
     @State private var busy = false
     @State private var message = ""
     @State private var showingResult = false
+    @State private var purchaseStage: AppleSubscriptions.Stage = .products
+    @State private var supportDetails: String?
+    @State private var showingSupport = false
+    @State private var storefrontCountry: String?
 
     var body: some View {
         NavigationStack {
@@ -112,9 +116,9 @@ struct PaidPlanChooser: View {
                                    : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Button(trial ? "Start 7-day free trial" : "Subscribe") {
-                            run {
+                            run(product: product) {
                                 guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
-                                switch try await purchases.purchase(product, using: { product, options in
+                                switch try await purchases.purchase(product, onStage: { purchaseStage = $0 }, using: { product, options in
                                     try await purchase(product, options: options)
                                 }) {
                                 case .delivered: message = store.account["billing"]["active"].bool ? "Subscription confirmed." : "Apple returned a transaction. Zova has not confirmed active access. Use Restore purchases to check again."
@@ -134,7 +138,8 @@ struct PaidPlanChooser: View {
                 Button("Restore purchases") {
                     run {
                         guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
-                        try await purchases.restore()
+                        try await purchases.restore(onStage: { purchaseStage = $0 })
+                        purchaseStage = .accountRefresh
                         try await store.reloadAccount()
                         message = store.account["billing"]["active"].bool ? "Access restored." : "No active subscription found."
                     }
@@ -148,6 +153,9 @@ struct PaidPlanChooser: View {
                     Link("Privacy", destination: URL(string: "https://zova-social.com/privacy-policy")!)
                 }.font(.footnote)
                 Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
+                if supportDetails != nil {
+                    Button("Purchase support details") { showingSupport = true }
+                }
                 if signOut != nil || deleteAccount != nil {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -164,9 +172,25 @@ struct PaidPlanChooser: View {
                 .preferredColorScheme(.dark)
                 .navigationTitle("Your subscription").navigationBarTitleDisplayMode(.inline)
         }.task { do { try await load() } catch { message = error.localizedDescription } }
+        .task { storefrontCountry = await Storefront.current?.countryCode }
         .alert("Subscription status", isPresented: $showingResult) {
             Button("OK", role: .cancel) {}
         } message: { Text(message) }
+        .sheet(isPresented: $showingSupport) {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Text("These details stay on your phone unless you share them. They contain no account details or payment receipts.")
+                        Text(supportDetails ?? "No purchase attempt recorded.")
+                            .font(.footnote.monospaced()).textSelection(.enabled)
+                        if let supportDetails {
+                            ShareLink("Share support details", item: supportDetails)
+                        }
+                    }.padding()
+                }.navigationTitle("Purchase support")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSupport = false } } }
+            }.preferredColorScheme(.dark)
+        }
     }
 
     private func load() async throws {
@@ -187,18 +211,29 @@ struct PaidPlanChooser: View {
         message = products.count == AppleSubscriptions.productIDs.count ? "" : "Some plans are currently unavailable."
     }
 
-    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+    private func run(product: Product? = nil, _ work: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
         busy = true
         message = ""
+        supportDetails = nil
+        purchaseStage = .products
         Task { @MainActor in
             defer { busy = false }
+            var failure: Error?
             do { try await work() } catch {
-                let issue = error as NSError
-                if issue.domain == "SKInternalErrorDomain" {
-                    message = "Apple’s purchase service returned error \(issue.code). Zova could not confirm an active plan. You can retry Restore purchases later."
+                failure = error
+                if PurchaseSupportDetails.errorCodes(error).contains(where: { $0.hasPrefix("SKInternalErrorDomain:") }) {
+                    message = "Apple’s purchase service could not complete the request. Open Purchase support details below to help us investigate."
                 } else { message = error.localizedDescription }
             }
+            supportDetails = PurchaseSupportDetails.report(
+                stage: purchaseStage, error: failure, productID: product?.id,
+                currency: product?.priceFormatStyle.currencyCode ?? Set(products.map { $0.priceFormatStyle.currencyCode }).sorted().joined(separator: ","),
+                storefront: storefrontCountry,
+                canMakePayments: AppStore.canMakePayments,
+                version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
+                build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
+                os: ProcessInfo.processInfo.operatingSystemVersionString)
             showingResult = !message.isEmpty
         }
     }

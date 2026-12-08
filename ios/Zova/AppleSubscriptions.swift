@@ -11,6 +11,10 @@ struct AppleSubscriptions {
     let deliver: (String) async throws -> Void
 
     enum PurchaseOutcome { case delivered, pending, cancelled }
+    enum Stage: String {
+        case products, purchasePresentation, cancelled, pending
+        case currentEntitlements, storeSync, transactionVerification, delivery, finish, accountRefresh
+    }
     enum PurchaseError: LocalizedError {
         case unsupportedProduct, differentAccount, unverified, unknownOutcome
         var errorDescription: String? {
@@ -31,27 +35,33 @@ struct AppleSubscriptions {
     // The caller supplies the purchase action from the visible SwiftUI view so
     // StoreKit receives that scene's presentation context.
     @MainActor
-    func purchase(_ product: Product, using present: @MainActor (Product, Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult) async throws -> PurchaseOutcome {
+    func purchase(_ product: Product, onStage: (Stage) -> Void = { _ in }, using present: @MainActor (Product, Set<Product.PurchaseOption>) async throws -> Product.PurchaseResult) async throws -> PurchaseOutcome {
         guard Self.productIDs.contains(product.id), product.type == .autoRenewable else {
             throw PurchaseError.unsupportedProduct
         }
+        onStage(.purchasePresentation)
         switch try await present(product, [.appAccountToken(accountToken)]) {
         case .success(let result):
-            try await reconcile(result)
+            try await reconcile(result, onStage: onStage)
             return .delivered
-        case .pending: return .pending
-        case .userCancelled: return .cancelled
+        case .pending: onStage(.pending); return .pending
+        case .userCancelled: onStage(.cancelled); return .cancelled
         @unknown default: throw PurchaseError.unknownOutcome
         }
     }
 
-    func restore() async throws {
-        if try await restoreCurrentAccount() { return }
-        try await AppStore.sync()
-        _ = try await restoreCurrentAccount()
+    @MainActor
+    func restore(onStage: (Stage) -> Void = { _ in },
+                 sync: () async throws -> Void = { try await AppStore.sync() }) async throws {
+        if try await restoreCurrentAccount(onStage: onStage) { return }
+        onStage(.storeSync)
+        try await sync()
+        _ = try await restoreCurrentAccount(onStage: onStage)
     }
 
-    func restoreCurrentAccount() async throws -> Bool {
+    @MainActor
+    func restoreCurrentAccount(onStage: (Stage) -> Void = { _ in }) async throws -> Bool {
+        onStage(.currentEntitlements)
         var restored = false
         var differentAccount = false
         for await result in Transaction.currentEntitlements {
@@ -61,18 +71,22 @@ struct AppleSubscriptions {
                 differentAccount = true
                 continue
             }
-            try await reconcile(result)
+            try await reconcile(result, onStage: onStage)
             restored = true
         }
         if differentAccount && !restored { throw PurchaseError.differentAccount }
         return restored
     }
 
-    func reconcile(_ result: VerificationResult<Transaction>) async throws {
+    @MainActor
+    func reconcile(_ result: VerificationResult<Transaction>, onStage: (Stage) -> Void = { _ in }) async throws {
+        onStage(.transactionVerification)
         guard case .verified(let transaction) = result else { throw PurchaseError.unverified }
         guard Self.productIDs.contains(transaction.productID) else { return }
         guard transaction.appAccountToken == accountToken else { throw PurchaseError.differentAccount }
+        onStage(.delivery)
         try await deliver(result.jwsRepresentation)
+        onStage(.finish)
         await transaction.finish()
     }
 }

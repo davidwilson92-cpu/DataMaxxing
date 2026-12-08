@@ -60,12 +60,14 @@ final class SubscriptionReviewTests: XCTestCase {
         let purchase = try XCTUnwrap(action)
         struct DeliveryOffline: Error {}
         let offline = AppleSubscriptions(accountToken: owner) { _ in throw DeliveryOffline() }
+        var failedStage: AppleSubscriptions.Stage?
         do {
-            _ = try await offline.purchase(product, using: { product, options in
+            _ = try await offline.purchase(product, onStage: { failedStage = $0 }, using: { product, options in
                 try await purchase(product, options: options)
             })
             XCTFail("Delivery must fail until Zova accepts the transaction")
         } catch is DeliveryOffline {}
+        XCTAssertEqual(failedStage, .delivery)
 
         let other = AppleSubscriptions(accountToken: UUID()) { _ in XCTFail("Wrong account received purchase") }
         do {
@@ -95,7 +97,8 @@ final class SubscriptionReviewTests: XCTestCase {
             XCTFail("An incomplete purchase must not deliver access")
         }
         var presentations = 0
-        let cancelled = try await purchases.purchase(product, using: { selected, options in
+        var stage: AppleSubscriptions.Stage?
+        let cancelled = try await purchases.purchase(product, onStage: { stage = $0 }, using: { selected, options in
             presentations += 1
             XCTAssertEqual(selected.id, product.id)
             XCTAssertEqual(options.count, 1)
@@ -103,13 +106,36 @@ final class SubscriptionReviewTests: XCTestCase {
         })
         guard case .cancelled = cancelled else { return XCTFail("Expected cancelled") }
         XCTAssertEqual(presentations, 1)
+        XCTAssertEqual(stage, .cancelled)
         let pending = try await purchases.purchase(product, using: { _, _ in .pending })
         guard case .pending = pending else { return XCTFail("Expected pending") }
         struct PresentationFailure: Error {}
         do {
-            _ = try await purchases.purchase(product, using: { _, _ in throw PresentationFailure() })
+            _ = try await purchases.purchase(product, onStage: { stage = $0 }, using: { _, _ in throw PresentationFailure() })
             XCTFail("Presentation failures must remain errors, not cancellations")
         } catch is PresentationFailure {}
+        XCTAssertEqual(stage, .purchasePresentation)
+    }
+
+    @MainActor
+    func testRestoreSyncFailureKeepsUnderlyingErrorAndStage() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        defer { session.clearTransactions() }
+        let purchases = AppleSubscriptions(accountToken: UUID()) { _ in
+            XCTFail("A failed sync must not deliver access")
+        }
+        var stages: [AppleSubscriptions.Stage] = []
+        let original = NSError(domain: "SKInternalErrorDomain", code: 21)
+        do {
+            try await purchases.restore(onStage: { stages.append($0) }, sync: { throw original })
+            XCTFail("Sync failure must propagate")
+        } catch {
+            XCTAssertTrue((error as NSError) === original)
+        }
+        XCTAssertEqual(stages, [.currentEntitlements, .storeSync])
     }
 
     @MainActor
