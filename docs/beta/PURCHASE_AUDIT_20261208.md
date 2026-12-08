@@ -44,7 +44,8 @@ is no hard-coded USD price in the native chooser.
 During this audit, the live availability dialogs for Premium Annual, Premium
 Monthly and Basic Annual explicitly showed United Kingdom and United States
 checked (Basic Monthly was checked in the preceding audit). No availability or
-price changes were made. The public staging native-config endpoint returned
+price changes were made. Later in the audit the service-level ordering was corrected
+as described below. The public staging native-config endpoint returned
 enabled/native_billing/subscription_required/sandbox_billing all true. Detailed
 Render logs were not inspected: the connector has no selected workspace and the
 earlier workspace-confirmation request remains pending.
@@ -108,16 +109,26 @@ References: [PurchaseAction](https://developer.apple.com/documentation/storekit/
 
 Public 1.0.1 is Pending Developer Release with the older free build 28 and free
 metadata. Do not release that version as paid. Public release remains manual.
-Subscription levels currently put each period at a different level and Basic above
-Premium; correct the service-level grouping before public paid review. This is not
-established as the reason an initial purchase fails. Preserve all 79 findings in
+The audit found each subscription period at a different level and Basic above
+Premium. Corrected and verified after reload at about 22:33 UTC: both Premium
+periods are level 1; both Basic periods are level 2. This is not established as
+the reason an initial purchase fails. Sandbox notifications point to the staging
+endpoint; the production notification URL remains unset and must be configured
+with the production billing deployment before paid launch. Preserve all 79 findings in
 the commercial deferred register; this audit is not commercial certification.
 
 ## Validation
 
 Initial candidate 1a1d55b passed application CI48174803668 (843 SQLite / 844
 PostgreSQL tests, browser/recovery/image checks and retained beta guardrails).
-Native CI48174803623 is pending. A concurrency refinement requires final exact
-candidate validation. Record screenshots, internal distribution and any
-physical-device result in the handoff.
+Native CI48174803623 passed five StoreKit and four compact tests but failed the
+new UI checks: one selector was wrong and the branded route failed in a test
+scheme that did not declare a local catalogue. Dedicated Debug-only ZovaStoreKit
+scheme in candidate 81151fa resolved presentation. CI48176817800 captured Apple's
+actual confirmation sheet for BOTH routes (product, free trial, GBP price, no-charge
+notice and Subscribe button). Both tests still failed because they expected Cancel
+instead of the observed Close/dismiss control. Correct those assertions; do not
+report the failed run as passing. Full application CI48176817799 passed again.
+The archive scheme remains Zova with no local catalogue. Final exact-candidate
+validation and physical-device acceptance remain pending.
 No Apple support report has been sent. The prepared escalation is a draft only.

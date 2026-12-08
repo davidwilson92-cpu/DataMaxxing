@@ -43,10 +43,6 @@ jobs:
       - name: Preserve simulator review evidence
         if: always()
         run: |
-          DEVICE_ID=$(DEVELOPER_DIR=/Applications/Xcode_26.2.app/Contents/Developer xcrun simctl list devices booted -j | python3 -c 'import json,sys; phones=[x for runtime,devices in json.load(sys.stdin)["devices"].items() if runtime.endswith(".iOS-26-2") for x in devices]; print(phones[0]["udid"] if phones else "")')
-          if [ -n "$DEVICE_ID" ]; then
-            DEVELOPER_DIR=/Applications/Xcode_26.2.app/Contents/Developer xcrun simctl spawn "$DEVICE_ID" log show --last 20m --style compact --predicate 'process == "storekitd" OR process == "StoreKitUIService" OR subsystem CONTAINS[c] "storekit"' > storekit-simulator.log 2>&1 || true
-          fi
           if [ -d subscription-results.xcresult ]; then
             xcrun xcresulttool export attachments --path subscription-results.xcresult --output-path subscription-review-screenshots
           fi
@@ -62,7 +58,6 @@ jobs:
             ios-results.xcresult
             ios-test-attachments
             subscription-review-screenshots
-            storekit-simulator.log
   compact-campaign:
     runs-on: macos-26
     timeout-minutes: 20

@@ -105,7 +105,7 @@
     "nova/static/campaign-preview.css": "94ff7ef7d53aa92d6c06a28ae5b985dc5226bd7761c1d453a19087591f6dab51",
     "ios/Zova/NativeDraftPreview.swift": "e391575757f7609df40db4255a13a47889687c48bcc8420be9c08dc5d95fcf49",
     "nova/static/media-library.css": "a855bfaa028cc198fe5a839ddf1c44b407090fd5f09f09e6d93b89365bc76f38",
-    ".github/workflows/ios-beta.yml": "095c1c4208b4caa5927641e48516a5be2b82d88e29429a63631e02564fa35bd2",
+    ".github/workflows/ios-beta.yml": "1081da755155a2ef20fadbe1328de218c5c02b2e506dcb68c568437c09a6d536",
     ".github/workflows/app-store-screenshots.yml": "3c1694d65cc3608fe1f339437621caeceae8dd0aa363c5392ec3b7990e37b2ab",
     "nova/static/instagram-music.js": "3f81a97369bd33639c29186155007dfa08371f94b081086c0665b622856d20e8",
     "nova/media_inspection.py": "997fdcb8401343a45b2063f6c0e7ecdc4aa1f453e7932dc5f0efaa6eaeab229f",
@@ -388,7 +388,7 @@
     "ios/Zova/PurchaseSupportDetails.swift": "ef5e5c3a6380658173e4eed98b51809b67ba6c4030244b7581965238c181071c",
     "ios/ZovaTests/PurchaseSupportDetailsTests.swift": "2c0f80cbe6cacb3025a19a3427d480b55454edec78923b01c0db6fa736709f89",
     "ios/Zova/PurchaseChecks.swift": "7501e9bbb072f5cdaff8203c60cc62fb379aeef44e0db1cd762d0e3ca91e0cac",
-    "ios/ZovaUITests/PurchasePresentationUITests.swift": "2140005cf6e0c037924884ac635d398896a4ea4e9c3ba7a5c7fd3eecd0450d26"
+    "ios/ZovaUITests/PurchasePresentationUITests.swift": "752f27927884c8404257f2ee3d8bbb2613da2f609b026cf9a0d502ef5acc3413"
   },
   "release_class": "limited-beta",
   "reviewed_update": "2026-10-27 native QA gap fixes; first candidate passed application and native CI, visual review found tab-label wrapping and sheet text-size test weakness. Follow-up applies Large Content Viewer to compact tabs, verifies UIKit text-size in sheets, and preserves a strictly validated deletion receipt after sign-out. Backend/auth/billing unchanged. Fresh follow-up CI pending; external release held, charges disabled, all 79 commercial findings retained.",

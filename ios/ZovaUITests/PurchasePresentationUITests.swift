@@ -51,17 +51,17 @@ final class PurchasePresentationUITests: XCTestCase {
         cancelAppleConfirmation(name: "Apple ProductView - Apple confirmation")
         let status = app.staticTexts["purchase-check-status"]
         XCTAssertTrue(status.waitForExistence(timeout: 10))
-        XCTAssertTrue(status.label.contains("cancellation"))
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "cancellation"), object: status)], timeout: 10), .completed)
         XCTAssertTrue(session.allTransactions().isEmpty)
     }
 
     private func cancelAppleConfirmation(name: String) {
-        // StoreKit's test confirmation is a system-owned sheet. Its Cancel
-        // control is distinct from Zova's status alert, which only has OK.
+        // Observed on iOS 26.2: the system sheet has a Close button (identifier
+        // dismiss), a Subscribe footer and a notice that no charge is made.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let appCancel = app.buttons["Cancel"]
-        let systemCancel = springboard.buttons["Cancel"]
-        let shown = appCancel.waitForExistence(timeout: 15) || systemCancel.waitForExistence(timeout: 5)
+        let close = springboard.buttons["dismiss"]
+        let shown = close.waitForExistence(timeout: 15)
         let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         capture.name = name; capture.lifetime = .keepAlways; add(capture)
         if !shown, app.alerts["Subscription status"].exists {
@@ -77,7 +77,9 @@ final class PurchasePresentationUITests: XCTestCase {
             }
         }
         XCTAssertTrue(shown, app.debugDescription + "\n" + springboard.debugDescription)
+        XCTAssertEqual(springboard.buttons["footer"].label, "Subscribe")
+        XCTAssertTrue(springboard.staticTexts["For testing purposes only. You will not be charged for confirming this purchase."].exists)
         XCTAssertFalse(app.alerts["Subscription status"].exists)
-        if appCancel.exists { appCancel.tap() } else { systemCancel.tap() }
+        close.tap()
     }
 }
