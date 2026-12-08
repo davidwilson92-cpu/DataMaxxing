@@ -325,7 +325,7 @@
     "nova/db.py": "3d3bdce2c6a56a2d8fe69b2ddb762d33bfcfda02d9012cfe54e7da6043947b6f",
     "tests/test_oct8_journey.py": "9ed7023a953ba7fc079aa588c6858f179ea770141fa74e28fdcca6154ae2cb08",
     "nova/templates/strategy_panel.html": "363312130c175fd55a6eefd2d48137856bfd8c546b5bbe4788aa1c44d4186416",
-    "ios/ZovaUITests/ZovaUITests.swift": "896686cc51e52c25d3bd50804cf2a34a801556db265ce9fca379b3469f566b51",
+    "ios/ZovaUITests/ZovaUITests.swift": "27a073d66f23f5e3aa965d18a7e32bc1e8aeeb6e25ee9992feae5636fa221bd1",
     "tests/studio_mobile_layout.cjs": "c600105dfee5fee12b0c97c3455326d394fac117a296d4651facdcfc6612fc02",
     "ios/Zova/NativeRecoveryComparison.swift": "ea68195fae542b08170b748417a93f4fe7eb97065dcfeef1ef3ebc7eedb9c9b5",
     "ios/Zova/Assets.xcassets/Platform-instagram.imageset/Contents.json": "f5ffa385fecbefa17330d9a2117f5fe0bd26c9c8af6b281dc7aaadd73863aab6",

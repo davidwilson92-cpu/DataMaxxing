@@ -84,7 +84,17 @@ final class ZovaUITests: XCTestCase {
         XCTAssertFalse(deletion.isHittable)
     }
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+    override func tearDown() {
+        // XCTest can abort a failing method before its Swift defer executes.
+        // A landscape failure must not change the orientation of later tests.
+        XCUIDevice.shared.orientation = .portrait
+        super.tearDown()
+    }
     func testPasswordRecoveryReturnsToNativeSignIn() {
         let app = XCUIApplication()
         app.launchArguments = ["--test-fresh-install"]
@@ -443,7 +453,9 @@ final class ZovaUITests: XCTestCase {
     private func reveal(_ element: XCUIElement, in app: XCUIApplication, down: Bool = false) {
         for _ in 0..<12 {
             if element.isHittable { return }
-            if down { app.swipeDown() } else { app.swipeUp() }
+            let frame = element.frame
+            let above = !frame.isEmpty && frame.midY < app.frame.midY
+            if down || above { app.swipeDown() } else { app.swipeUp() }
         }
         XCTAssertTrue(element.isHittable, app.debugDescription)
     }

@@ -40,3 +40,21 @@ then establish runtime storefront/currency/permission and cancellation state.
 Public release remains manual. No production backend rollout, migration, real
 charge or public release is included. All 79 deferred findings retain their status;
 this change improves diagnosis, not proof of purchase recovery or commercial readiness.
+
+## Initial validation and UI test isolation
+
+Revision ec37a0b: application CI48110584024 passed (843 SQLite,844 PostgreSQL,
+browser/recovery and exact-scope guardrails). Native CI48110584090 passed five
+StoreKit tests,52 unit tests including four diagnostic tests, and four compact UI
+tests, but failed five of33 full UI checks. Release compilation was consequently
+skipped; this revision was not distributed.
+
+The first failure was the landscape composer reveal helper repeatedly swiping up
+while the target was above the scroll viewport. Its captured accessibility frame
+put the composer at y76 within a scroll viewport starting at y105. The next
+membership,registration and saved-media tests then ran in landscape, as shown by
+their window frames and launch logs; the failed test's Swift defer did not restore
+orientation. Fix the test helper to scroll toward an above-screen target and reset
+orientation in XCTest setup/teardown. Keep every visibility assertion and all33
+tests. These harness changes need a fresh exact-revision full validation; they are
+not a waiver or evidence that the physical-device purchase problem is fixed.
