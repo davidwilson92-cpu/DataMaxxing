@@ -44,7 +44,7 @@ final class PurchasePresentationUITests: XCTestCase {
         for _ in 0..<8 where !checks.isHittable { app.swipeUp() }
         checks.tap()
         XCTAssertTrue(app.navigationBars["Purchase checks"].waitForExistence(timeout: 8))
-        let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "Subscribe", "Try It Free")).firstMatch
+        let buy = app.buttons["Product View Offer Button"]
         XCTAssertTrue(buy.waitForExistence(timeout: 15), app.debugDescription)
         for _ in 0..<5 where !buy.isHittable { app.swipeUp() }
         buy.tap()
@@ -64,6 +64,18 @@ final class PurchasePresentationUITests: XCTestCase {
         let shown = appCancel.waitForExistence(timeout: 15) || systemCancel.waitForExistence(timeout: 5)
         let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         capture.name = name; capture.lifetime = .keepAlways; add(capture)
+        if !shown, app.alerts["Subscription status"].exists {
+            app.alerts["Subscription status"].buttons["OK"].tap()
+            let details = app.buttons["Purchase support details"]
+            for _ in 0..<8 where !details.isHittable { app.swipeUp() }
+            if details.isHittable {
+                details.tap()
+                XCTAssertTrue(app.navigationBars["Purchase support"].waitForExistence(timeout: 5))
+                let diagnostic = XCTAttachment(string: app.debugDescription)
+                diagnostic.name = "Local StoreKit failure details"; diagnostic.lifetime = .keepAlways; add(diagnostic)
+                print(app.debugDescription)
+            }
+        }
         XCTAssertTrue(shown, app.debugDescription + "\n" + springboard.debugDescription)
         XCTAssertFalse(app.alerts["Subscription status"].exists)
         if appCancel.exists { appCancel.tap() } else { systemCancel.tap() }

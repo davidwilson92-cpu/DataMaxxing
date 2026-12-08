@@ -86,6 +86,16 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.zovasocial.app.uitests
 schemes:
+  ZovaStoreKit:
+    build:
+      targets:
+        Zova: all
+    run:
+      config: Debug
+      storeKitConfiguration: ZovaTests/ZovaPlans.storekit
+    test:
+      config: Debug
+      targets: [ZovaTests, ZovaUITests]
   Zova:
     build:
       targets:
