@@ -92,8 +92,10 @@ final class NativeProductFixtures: URLProtocol {
         }
         if path == "/api/v1/auth/apple/challenge" { return ok(.object(["nonce": .string(String(repeating: "n", count: 43))])) }
         if path == "/api/native/account", ProcessInfo.processInfo.arguments.contains("--fixture-membership") {
+            let storeKit = ProcessInfo.processInfo.arguments.contains("--fixture-storekit-checks")
             return ok(.object(["presentation_version": .integer(1), "profile": .object(["id": .integer(1)]),
-                "billing": .object(["required": .bool(true), "active": .bool(false), "native_purchases": .bool(false)])]))
+                "billing": .object(["required": .bool(true), "active": .bool(false), "native_purchases": .bool(storeKit),
+                    "account_token": .string("F0B1B7A2-0AA3-49F6-8DF2-41B9137A1138")])]))
         }
         if path == "/api/v1/native-config" { return ok(.object(["enabled": .bool(true), "redirect_uri": .string("https://zova-social.com/mobile/callback")])) }
         if path == "/api/v1/native-handoff" { return ok(.object(["ticket": .string(String(repeating: "t", count: 64))])) }

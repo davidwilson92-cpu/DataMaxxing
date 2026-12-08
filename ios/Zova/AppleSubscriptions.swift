@@ -14,6 +14,7 @@ struct AppleSubscriptions {
     enum Stage: String {
         case products, purchasePresentation, cancelled, pending
         case currentEntitlements, storeSync, transactionVerification, delivery, finish, accountRefresh
+        case appInstallation, appInstallationRefresh, nativeProductView
     }
     enum PurchaseError: LocalizedError {
         case unsupportedProduct, differentAccount, unverified, unknownOutcome
@@ -40,7 +41,14 @@ struct AppleSubscriptions {
             throw PurchaseError.unsupportedProduct
         }
         onStage(.purchasePresentation)
-        switch try await present(product, [.appAccountToken(accountToken)]) {
+        return try await complete(try await present(product, [.appAccountToken(accountToken)]), onStage: onStage)
+    }
+
+    // Both the branded button and Apple's ProductView use the same verified,
+    // account-bound delivery path. Neither presentation path grants access itself.
+    @MainActor
+    func complete(_ result: Product.PurchaseResult, onStage: (Stage) -> Void = { _ in }) async throws -> PurchaseOutcome {
+        switch result {
         case .success(let result):
             try await reconcile(result, onStage: onStage)
             return .delivered

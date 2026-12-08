@@ -1,0 +1,106 @@
+# TestFlight purchase audit — 8 December 2026
+
+## Finding and evidence boundary
+
+Build 35 still cancels before any Apple confirmation sheet. Restore fails at
+`AppStore.sync()` with `StoreKitError.systemError -> SKInternalErrorDomain:21`.
+No successful physical-device purchase or restore has been demonstrated. The
+error alone does not establish an account, region, OS or Apple service defect.
+
+The owner's 22:07 screenshot confirms that changing all four subscriptions to
+App Store-only/no multiseat did not resolve this failure. That correction matches
+the account-bound entitlement design, but must not be reported as the root cause.
+Screen Time allows purchases, Media & Purchases is signed in, changing networks
+made no difference, and no second device is available. Do not repeat those checks.
+
+The build-35 diagnostic screenshot reports iOS 27.2.1 (24B156), USA storefront,
+USD catalogue, purchases allowed, and the storeSync stage. This supersedes the
+earlier manually supplied OS version. The reported USD value is not a charge;
+restore has no selected product. UK account location alone does not explain it.
+
+## Binary and configuration review
+
+Downloaded the actual Codemagic build-35 IPA, source a338837e573873545813f89c153a067bf3ed77c4,
+from successful build 6b184674519fdb66d5c5e03c. SHA-256:
+`4ee55bf1aaa3801e5a9d549e4ce8c610e520b8cd9d9e8842105aa0a7841ea57f`.
+
+* Bundle com.zovasocial.app, app 1.0.1 (35), team 7B4W8RN6GX, SDK iphoneos26.5.
+* Embedded profile ZovaSocialTestFlight, expiry 9 October 2027, app identifier
+  7B4W8RN6GX.com.zovasocial.app, distribution signing, get-task-allow false.
+* Mach-O signed entitlements agree with profile/app identity. Apple sign-in and
+  associated domains are present. IAP does not require a separate signed entitlement.
+* Backend is the isolated paid-staging Render service. No .storekit catalogue or
+  test bundle exists inside the IPA. TestFlight export is internal-only.
+* This is Codemagic's pre-upload artifact, not the Apple-resigned installed image.
+  Its identity/signing review found no packaging fault; that is not an on-device
+  receipt or Apple authentication check.
+
+All four source product IDs match App Store Connect. Agreements/bank/tax were
+active in the preceding audit. Products are Prepare for Submission; Apple TN3186
+does not require prior App Review for sandbox testing. Products load on the phone.
+The supported catalogue and intro offers are locally exercised in GBR/GBP. There
+is no hard-coded USD price in the native chooser.
+
+## Purchase, restore and server review
+
+The branded SwiftUI screen obtains its `PurchaseAction` from its environment,
+Apple's recommended automatic presentation context. It passes one server-issued
+appAccountToken and makes one purchase call. No automatic fallback/retry is used.
+The inactive-scene privacy cover overlays, rather than removes, the purchase view.
+
+Restore reads current entitlements before explicit AppStore.sync. The observed
+error is before transaction delivery or server account refresh. Zova cannot turn
+a successful server verification into that StoreKit sync error.
+
+Both foreground completion and transaction updates verify the signed transaction,
+known product and matching account token. The server verifies bundle/app/environment,
+checks the authenticated owner and token, fetches Apple's current signed status,
+and serializes updates on the account row. Delivery precedes finish. Expired or
+revoked access is not granted. No tokenless route or client-only entitlement is
+introduced by this candidate. Server API success with a real sandbox transaction
+remains unproven until Apple produces one.
+
+## Discriminating checks added
+
+The existing tests disabled confirmation dialogs. They covered delivery failure,
+restore ownership and incomplete outcomes, but did not prove presentation. The
+candidate adds two local UI tests with dialogs enabled: branded PurchaseAction and
+Apple ProductView. Each must observe and cancel Apple's confirmation and leave no
+transaction. These remain local StoreKit evidence, not live sandbox acceptance.
+
+The isolated staging app gains an explicit Purchase checks sheet:
+
+1. Read AppTransaction.shared and record verification, environment and identity
+   matches. Do not record the signed payload, unique app transaction ID or account.
+2. Only if unavailable/unverified, offer an explicit AppTransaction.refresh button.
+   Apple may request authentication; never run refresh automatically.
+3. Offer Apple's own ProductView for the same four products and same account token.
+   It uses the existing verified delivery path; it does not bypass Zova membership.
+4. Keep installation and purchase results together locally for voluntary sharing.
+
+Verified Sandbox identity plus ProductView success would implicate the custom
+presentation path. Failure in both views would weaken that hypothesis. Failure
+of the independent installation check would point to a broader installation/App
+Store authentication issue. None of those results alone proves a specific Apple
+internal error meaning. Do not automatically retry or switch purchase routes.
+
+References: [PurchaseAction](https://developer.apple.com/documentation/storekit/purchaseaction),
+[AppTransaction.shared](https://developer.apple.com/documentation/storekit/apptransaction/shared),
+[AppTransaction.refresh](https://developer.apple.com/documentation/storekit/apptransaction/refresh()),
+[ProductView](https://developer.apple.com/documentation/storekit/productview),
+[TN3186](https://developer.apple.com/documentation/technotes/tn3186-troubleshooting-in-app-purchases-availability-in-the-sandbox).
+
+## Separate launch blockers
+
+Public 1.0.1 is Pending Developer Release with the older free build 28 and free
+metadata. Do not release that version as paid. Public release remains manual.
+Subscription levels currently put each period at a different level and Basic above
+Premium; correct the service-level grouping before public paid review. This is not
+established as the reason an initial purchase fails. Preserve all 79 findings in
+the commercial deferred register; this audit is not commercial certification.
+
+## Validation
+
+Candidate validation is pending at initial authoring. Record exact CI run/commit,
+screenshots, internal distribution and any physical-device result in the handoff.
+No Apple support report has been sent. The prepared escalation is a draft only.

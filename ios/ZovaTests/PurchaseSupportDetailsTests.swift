@@ -3,6 +3,21 @@ import XCTest
 @testable import Zova
 
 final class PurchaseSupportDetailsTests: XCTestCase {
+    func testInstallationFailureCannotLeakReceiptOrAccount() {
+        let error = NSError(domain: "SKInternalErrorDomain", code: 21, userInfo: [
+            NSLocalizedDescriptionKey: "private@example.com signed-receipt", "token": UUID().uuidString])
+        let check = PurchaseInstallationCheck.failure(error, status: "unavailable")
+        XCTAssertTrue(check.canRefresh)
+        XCTAssertEqual(check.summary, "Apple installation: unavailable\nErrors: SKInternalErrorDomain:21")
+    }
+
+    func testPurchaseChecksAreRestrictedToIsolatedStaging() throws {
+        for address in ["https://zova-social.com", "http://zova-social-paid-staging.onrender.com", "https://zova-social-paid-staging.onrender.com.example.com"] {
+            XCTAssertFalse(PurchaseInstallationCheck.enabled(server: try XCTUnwrap(URL(string: address))))
+        }
+        XCTAssertTrue(PurchaseInstallationCheck.enabled(server: try XCTUnwrap(URL(string: "https://zova-social-paid-staging.onrender.com"))))
+    }
+
     func testWrappedStoreKitErrorPreservesOnlyCodes() {
         let server = NSError(domain: "ASDServerErrorDomain", code: 3504, userInfo: [
             NSLocalizedDescriptionKey: "private@example.com secret-token",

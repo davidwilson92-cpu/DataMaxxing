@@ -88,6 +88,14 @@ struct PaidPlanChooser: View {
     @State private var supportDetails: String?
     @State private var showingSupport = false
     @State private var storefrontCountry: String?
+    @State private var showingChecks = false
+
+    private var checksEnabled: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--fixture-storekit-checks") { return true }
+        #endif
+        return PurchaseInstallationCheck.enabled(server: store.api.configuration.base)
+    }
 
     var body: some View {
         NavigationStack {
@@ -123,7 +131,7 @@ struct PaidPlanChooser: View {
                                 }) {
                                 case .delivered: message = store.account["billing"]["active"].bool ? "Subscription confirmed." : "Apple returned a transaction. Zova has not confirmed active access. Use Restore purchases to check again."
                                 case .pending: message = "Apple is processing your purchase."
-                                case .cancelled: message = "Apple’s purchase flow closed without completing. If no confirmation sheet appeared, try again."
+                                case .cancelled: message = "Apple’s purchase flow closed without confirming a purchase. If no confirmation appeared, open Purchase support details below."
                                 }
                             }
                         }.buttonStyle(ZovaPrimary()).disabled(busy || store.applePurchases == nil)
@@ -156,6 +164,9 @@ struct PaidPlanChooser: View {
                 if supportDetails != nil {
                     Button("Purchase support details") { showingSupport = true }
                 }
+                if checksEnabled, store.applePurchases != nil {
+                    Button("Purchase checks") { showingChecks = true }.disabled(busy || products.isEmpty)
+                }
                 if signOut != nil || deleteAccount != nil {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -173,6 +184,11 @@ struct PaidPlanChooser: View {
                 .navigationTitle("Your subscription").navigationBarTitleDisplayMode(.inline)
         }.task { do { try await load() } catch { message = error.localizedDescription } }
         .task { storefrontCountry = await Storefront.current?.countryCode }
+        .sheet(isPresented: $showingChecks) {
+            if let purchases = store.applePurchases {
+                PurchaseChecksView(purchases: purchases, products: products, previousReport: supportDetails)
+            }
+        }
         .alert("Subscription status", isPresented: $showingResult) {
             Button("OK", role: .cancel) {}
         } message: { Text(message) }
