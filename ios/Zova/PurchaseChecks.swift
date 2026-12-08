@@ -39,8 +39,11 @@ struct PurchaseChecksView: View {
     @State private var selected = AppleSubscriptions.productIDs[0]
     @State private var installation: PurchaseInstallationCheck?
     @State private var history: [String] = []
-    @State private var busy = false
+    @State private var checkingInstallation = false
+    @State private var purchasing = false
     @State private var status = ""
+
+    private var busy: Bool { checkingInstallation || purchasing }
 
     private var report: String {
         ([previousReport].compactMap { $0 } + history).joined(separator: "\n\n")
@@ -71,12 +74,13 @@ struct PurchaseChecksView: View {
                         ProductView(product, prefersPromotionalIcon: false)
                             .productViewStyle(.large)
                             .inAppPurchaseOptions { _ in
-                                await MainActor.run { busy = true; status = "Waiting for Apple…" }
+                                await MainActor.run { purchasing = true; status = "Waiting for Apple…" }
                                 return [.appAccountToken(purchases.accountToken)]
                             }
                             .onInAppPurchaseCompletion { product, result in
                                 await complete(product, result: result)
                             }
+                            .disabled(checkingInstallation)
                     }
                     if !status.isEmpty { Text(status).accessibilityIdentifier("purchase-check-status") }
                     Text("Details stay on your phone unless you share them. No account details or payment receipts are included.").font(.footnote)
@@ -94,15 +98,15 @@ struct PurchaseChecksView: View {
 
     @MainActor private func checkInstallation(refresh: Bool) async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        checkingInstallation = true
+        defer { checkingInstallation = false }
         let check = await PurchaseInstallationCheck.read(refresh: refresh)
         installation = check
         append(await details(stage: refresh ? .appInstallationRefresh : .appInstallation) + "\n" + check.summary)
     }
 
     @MainActor private func complete(_ product: Product, result: Result<Product.PurchaseResult, Error>) async {
-        defer { busy = false }
+        defer { purchasing = false }
         var stage: AppleSubscriptions.Stage = .nativeProductView
         var failure: Error?
         do {

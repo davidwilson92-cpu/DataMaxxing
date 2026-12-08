@@ -41,6 +41,14 @@ does not require prior App Review for sandbox testing. Products load on the phon
 The supported catalogue and intro offers are locally exercised in GBR/GBP. There
 is no hard-coded USD price in the native chooser.
 
+During this audit, the live availability dialogs for Premium Annual, Premium
+Monthly and Basic Annual explicitly showed United Kingdom and United States
+checked (Basic Monthly was checked in the preceding audit). No availability or
+price changes were made. The public staging native-config endpoint returned
+enabled/native_billing/subscription_required/sandbox_billing all true. Detailed
+Render logs were not inspected: the connector has no selected workspace and the
+earlier workspace-confirmation request remains pending.
+
 ## Purchase, restore and server review
 
 The branded SwiftUI screen obtains its `PurchaseAction` from its environment,
@@ -59,6 +67,12 @@ and serializes updates on the account row. Delivery precedes finish. Expired or
 revoked access is not granted. No tokenless route or client-only entitlement is
 introduced by this candidate. Server API success with a real sandbox transaction
 remains unproven until Apple produces one.
+
+Apple sign-in is a separate AuthenticationServices flow, not StoreKit. The current
+native UI explains the password request when linking an existing unverified Zova
+account; a new Apple account has a separate explicit terms-consent step. Server
+tests cover signed audience/issuer/nonce validation, consent and account linking.
+The supplied StoreKit error screenshots do not reproduce an Apple sign-in failure.
 
 ## Discriminating checks added
 
@@ -101,6 +115,9 @@ the commercial deferred register; this audit is not commercial certification.
 
 ## Validation
 
-Candidate validation is pending at initial authoring. Record exact CI run/commit,
-screenshots, internal distribution and any physical-device result in the handoff.
+Initial candidate 1a1d55b passed application CI48174803668 (843 SQLite / 844
+PostgreSQL tests, browser/recovery/image checks and retained beta guardrails).
+Native CI48174803623 is pending. A concurrency refinement requires final exact
+candidate validation. Record screenshots, internal distribution and any
+physical-device result in the handoff.
 No Apple support report has been sent. The prepared escalation is a draft only.
