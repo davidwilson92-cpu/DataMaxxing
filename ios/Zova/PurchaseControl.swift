@@ -102,7 +102,9 @@ struct IsolatedApplePurchaseView: View {
                                 busy = false
                                 completedAttempt = true
                             }
-                            .disabled(busy)
+                            // Keep Apple's view enabled during its own purchase;
+                            // only independent diagnostics disable it.
+                            .disabled(busy && !interruptedAttempt)
                     }
                     if !status.isEmpty { Text(status).accessibilityIdentifier("isolated-purchase-status") }
                     if completedAttempt {
