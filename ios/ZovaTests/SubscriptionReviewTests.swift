@@ -77,8 +77,8 @@ final class SubscriptionReviewTests: XCTestCase {
 
         // Cancellation after server acceptance must leave the transaction
         // unfinished so a later signed-in recovery can safely reconcile it.
-        var pendingResult: VerificationResult<Transaction>?
-        for await result in Transaction.unfinished { pendingResult = result; break }
+        var pendingResult: VerificationResult<StoreKit.Transaction>?
+        for await result in StoreKit.Transaction.unfinished { pendingResult = result; break }
         let stillPending = try XCTUnwrap(pendingResult)
         let deliveryStarted = expectation(description: "Delivery started")
         var resumeDelivery: CheckedContinuation<Void, Never>?
@@ -95,7 +95,7 @@ final class SubscriptionReviewTests: XCTestCase {
         do { try await interrupted.value; XCTFail("Cancelled reconciliation must not finish") }
         catch is CancellationError { }
         var remainsUnfinished = false
-        for await _ in Transaction.unfinished { remainsUnfinished = true; break }
+        for await _ in StoreKit.Transaction.unfinished { remainsUnfinished = true; break }
         XCTAssertTrue(remainsUnfinished)
 
         var received = false

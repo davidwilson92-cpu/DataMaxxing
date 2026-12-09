@@ -27,7 +27,7 @@
     "nova/static/strategy.js": "74b5605aecbdb3cce7e389c1b388ea04faa2e20503365cd38f1ac7d2448a8d12",
     "ios/Zova/Core/NativeDraftRecovery.swift": "96953ba8d2772b880530307406ddf50d2a7d2356ae325694a636afe33949066f",
     ".dockerignore": "51c4771bdeb44187f3a945240540f3bbb48e5ecc2f3807c143c4b768e74da6bb",
-    "ios/ZovaTests/SubscriptionReviewTests.swift": "31f356514523c002ecb3923a89c67a421e93242c1479f709265ab74a7a5c3a80",
+    "ios/ZovaTests/SubscriptionReviewTests.swift": "cd5a6670637712d9c9cc412f6736ee3c9a94c6727146d8eb2d64e5177bda7c03",
     "nova/static/x-brand.svg": "693e68863eceb8dc9f72e2acd386ab9c20a10858dab2c076212f7084cb7a32fe",
     "tests/test_social_beta_permissions.py": "1535492220cb00ed57597622abad8414c58f8312fa559b96527f351bf6d800bc",
     "nova/templates/next_move_icon.html": "205f90b8b1cba1fa91cd199f33448694593ee6e151d6c967711a1dac7d10d255",
