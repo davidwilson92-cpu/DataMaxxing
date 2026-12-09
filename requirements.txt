@@ -15,5 +15,5 @@ PyJWT[crypto]>=2.10,<3
 Pillow==13.0.0
 
 pycountry==26.2.16
-av==18.1.0
+av==18.1.1
 app-store-server-library==3.1.2

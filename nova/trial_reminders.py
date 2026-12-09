@@ -39,8 +39,10 @@ def poll():
 def send_if_due(key):
     with SessionLocal() as db:
         row = db.get(BillingAccount, key)
+        if not row or row.mode not in {'live', 'apple-prod'}:
+            return
         user = db.get(User, row.user_id)
-        if not user.email_verified_at or not user.active:
+        if not user or not user.email_verified_at or not user.active or membership.is_apple_review_user(db, user):
             return
         event_id = f'trial-reminder:{row.key}:{row.period_end}'
         if db.get(BillingEvent, event_id):

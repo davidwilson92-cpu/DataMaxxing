@@ -40,8 +40,10 @@ struct PurchaseSupportDetails {
 
     static func report(stage: AppleSubscriptions.Stage, error: Error?, productID: String?,
                        currency: String?, storefront: String?, canMakePayments: Bool,
-                       version: String, build: String, os: String) -> String {
-        let codes = error.map(errorCodes)?.joined(separator: " -> ") ?? "none returned"
+                       version: String, build: String, os: String,
+                       presentation: String? = nil, recordedCodes: [String]? = nil) -> String {
+        let values = recordedCodes ?? error.map(errorCodes) ?? []
+        let codes = values.isEmpty ? "none returned" : values.joined(separator: " -> ")
         return """
         Zova purchase support
         App: \(version) (\(build))
@@ -53,6 +55,6 @@ struct PurchaseSupportDetails {
         Product: \(productID ?? "none selected")
         Currency: \(currency ?? "not applicable")
         Errors: \(codes)
-        """
+        """ + (presentation.map { "\nPresentation: \($0)" } ?? "")
     }
 }

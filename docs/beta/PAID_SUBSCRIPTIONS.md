@@ -1,6 +1,6 @@
 # Paid subscription release
 
-The internal TestFlight workflow uses the dedicated Zova paid staging hostname. Its backend must serve the new native configuration and account routes before a build is uploaded. Use an isolated database for sandbox purchases. The existing public version has a manual release setting.
+The internal TestFlight workflow uses the dedicated Zova paid staging hostname. Its backend must serve the new native configuration and account routes before a build is uploaded. Use an isolated database for sandbox purchases. The existing public version has a manual release setting. Production also needs the explicitly isolated App Review sandbox accounts and verified notification routing described in [PURCHASE_REPAIRS_20261209.md](PURCHASE_REPAIRS_20261209.md); a Production-only verifier cannot handle Apple's review purchases.
 
 ## Server and storefront configuration
 

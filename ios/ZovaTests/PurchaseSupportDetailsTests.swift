@@ -8,7 +8,8 @@ final class PurchaseSupportDetailsTests: XCTestCase {
             NSLocalizedDescriptionKey: "private@example.com signed-receipt", "token": UUID().uuidString])
         let check = PurchaseInstallationCheck.failure(error, status: "unavailable")
         XCTAssertTrue(check.canRefresh)
-        XCTAssertEqual(check.summary, "Apple installation: unavailable\nErrors: SKInternalErrorDomain:21")
+        XCTAssertEqual(check.summary, "Apple installation: unavailable")
+        XCTAssertEqual(check.codes, ["SKInternalErrorDomain:21"])
     }
 
     func testPurchaseChecksAreRestrictedToIsolatedStaging() throws {

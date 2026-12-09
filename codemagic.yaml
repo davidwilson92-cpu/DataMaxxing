@@ -83,7 +83,7 @@ workflows:
           set -eu
           python3 scripts/check_beta_release.py
           curl --fail --silent --show-error --max-time 30 "$ZOVA_SERVER_URL/api/v1/native-config" |
-            python3 -c 'import json,sys; c=json.load(sys.stdin); assert all(c.get(k) is True for k in ("enabled","native_billing","sandbox_billing","subscription_required"))'
+            python3 scripts/check_paid_release.py sandbox
       - name: Generate project and sign internal build
         script: |
           set -eu
@@ -122,7 +122,7 @@ workflows:
           set -eu
           python3 scripts/check_beta_release.py
           curl --fail --silent --show-error --max-time 30 "$ZOVA_SERVER_URL/api/v1/native-config" |
-            python3 -c 'import json,sys; c=json.load(sys.stdin); assert all(c.get(k) is True for k in ("enabled","native_billing","subscription_required")) and c.get("sandbox_billing") is False'
+            python3 scripts/check_paid_release.py production
       - name: Generate project and sign App Store build
         script: |
           set -eu
