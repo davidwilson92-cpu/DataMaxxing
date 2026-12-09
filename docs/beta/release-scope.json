@@ -399,7 +399,7 @@
     "tests/test_apple_review_billing.py": "9f1aed5f5603535e018afa39e67186780210617f6433974d19359a0e702e9572",
     "tests/test_paid_release_gate.py": "aed77db2086b7c50cfb0ad06cbb816a1af19ab5be7b882657eae7d037f7e5aac",
     "ios/Zova/PurchaseConnectionCheck.swift": "d920eda03fa71a2a282b85075042a0776a4fa75558da347f229281b63a93d107",
-    "ios/Zova/PurchaseControl.swift": "5d677dc9abd354cdfea14977137027132889d4baaee130a5890b18696763cdc3",
+    "ios/Zova/PurchaseControl.swift": "105f34ea6f00199660a39515778a503720921a57c7542ac444223237196d3edd",
     "ios/ZovaTests/PurchaseControlTests.swift": "5219f2a1532f84f4ad32bf36f5ed576ee8ccb0f1947a8def43f0e0f484a8325f"
   },
   "release_class": "limited-beta",

@@ -61,6 +61,7 @@ struct IsolatedApplePurchaseView: View {
     @State private var connection = ""
     @State private var confirmation = "Not recorded"
     @State private var completedAttempt = false
+    @State private var completedProductID: String?
     @State private var history = PurchaseCheckHistory()
 
     var body: some View {
@@ -87,11 +88,12 @@ struct IsolatedApplePurchaseView: View {
                                 busy = true
                                 interruptedAttempt = true
                                 completedAttempt = false
+                                completedProductID = nil
                                 confirmation = "Not recorded"
                                 started = Date()
                                 startedUptime = ProcessInfo.processInfo.systemUptime
                                 status = "Waiting for Apple… If its confirmation appears, cancel it."
-                                record("Apple-only purchase started", product: product.id)
+                                record("Apple-only purchase started; currency: \(product.priceFormatStyle.currencyCode)", product: product.id)
                             }
                             .onInAppPurchaseCompletion { product, result in
                                 let outcome = IsolatedPurchaseOutcome.inspect(result)
@@ -100,6 +102,7 @@ struct IsolatedApplePurchaseView: View {
                                 record(outcome.message, product: product.id, codes: outcome.codes)
                                 interruptedAttempt = false
                                 busy = false
+                                completedProductID = product.id
                                 completedAttempt = true
                             }
                             // Keep Apple's view enabled during its own purchase;
@@ -154,7 +157,7 @@ struct IsolatedApplePurchaseView: View {
 
     @MainActor private func observed(_ answer: String) {
         confirmation = answer
-        record("Tester observed Apple confirmation: \(answer)", product: selected)
+        record("Tester observed Apple confirmation: \(answer)", product: completedProductID)
     }
 
     @MainActor private func installationCheck(refresh: Bool) {
