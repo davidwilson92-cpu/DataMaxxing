@@ -3,6 +3,15 @@ import StoreKit
 @testable import Zova
 
 final class PurchaseControlTests: XCTestCase {
+    func testControlHistoryRetainsPriorLaunchEvidence() throws {
+        var history = PurchaseCheckHistory()
+        history.append("Original failed purchase", key: "purchase")
+        var restored = try JSONDecoder().decode(PurchaseCheckHistory.self, from: JSONEncoder().encode(history))
+        restored.append("Separate HTTPS result", key: "connection")
+        XCTAssertTrue(restored.report.contains("Original failed purchase"))
+        XCTAssertTrue(restored.report.contains("Separate HTTPS result"))
+    }
+
     func testControlRequiresExplicitBuildSettingAndExactStagingHost() throws {
         let staging = try XCTUnwrap(URL(string: "https://zova-social-paid-staging.onrender.com"))
         XCTAssertTrue(PurchaseControlGate.enabled(server: staging, buildSetting: "YES"))

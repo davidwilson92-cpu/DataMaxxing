@@ -52,6 +52,7 @@ struct IsolatedApplePurchaseView: View {
     @AppStorage("zova.isolatedPurchase.stop") private var stopTesting = false
     @AppStorage("zova.isolatedPurchase.inFlight") private var interruptedAttempt = false
     @AppStorage("zova.isolatedPurchase.report") private var savedReport = ""
+    @AppStorage("zova.isolatedPurchase.history") private var savedHistory = ""
     @State private var selected = AppleSubscriptions.productIDs[0]
     @State private var busy = false
     @State private var started: Date?
@@ -62,7 +63,6 @@ struct IsolatedApplePurchaseView: View {
     @State private var confirmation = "Not recorded"
     @State private var completedAttempt = false
     @State private var completedProductID: String?
-    @State private var history = PurchaseCheckHistory()
 
     var body: some View {
         NavigationStack {
@@ -182,7 +182,11 @@ struct IsolatedApplePurchaseView: View {
         Result: \(message)
         Errors: \(codes.isEmpty ? "none returned" : codes.joined(separator: " -> "))
         """
+        var history = savedHistory.data(using: .utf8).flatMap { try? JSONDecoder().decode(PurchaseCheckHistory.self, from: $0) } ?? PurchaseCheckHistory()
         history.append(entry, key: entry)
+        if let data = try? JSONEncoder().encode(history), let text = String(data: data, encoding: .utf8) {
+            savedHistory = text
+        }
         savedReport = """
         Zova isolated Apple test
         App: \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"))

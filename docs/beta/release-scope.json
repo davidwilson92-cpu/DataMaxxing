@@ -389,7 +389,7 @@
     "ios/ZovaTests/PurchaseSupportDetailsTests.swift": "0f14c70aeeac2b6f2afd4dc0459452e426a4a8e35410dc27f4f7f789622c73b0",
     "ios/Zova/PurchaseChecks.swift": "bd9109719d65b871504382e161939548749ddc1e26b3dbe5e15f8d143b4336fd",
     "ios/ZovaUITests/PurchasePresentationUITests.swift": "7e9fc1aec9e22f16bbf2739887aebe495073d0be16d3b681503bb2b73e929c7d",
-    "ios/Zova/PurchaseCheckHistory.swift": "5d8657aaf550a42253f5ed81c14fe75e1f1c7102dbcdc7e30e4886a26de74c7f",
+    "ios/Zova/PurchaseCheckHistory.swift": "4d2a9c6e01eaf8170557bf7d5cfe0cafa11e23abc8f19aabe5d1b00796eb201a",
     "ios/Zova/PurchaseRecovery.swift": "e841bb2330c045344180fb30cb006d2cfbdefa8301c20bc55ba8fd06d32d07ef",
     "ios/ZovaTests/PurchaseCheckHistoryTests.swift": "4a681e7358320829a276aabe2f4ceb0413fb7482ae0d7ccab107315a9cbe6193",
     "ios/ZovaTests/PurchaseRecoveryTests.swift": "2dcda7937b87e9c7f55cbdc06125f758f9003843f308d99f38e2ee6ec8c15a06",
@@ -399,8 +399,8 @@
     "tests/test_apple_review_billing.py": "9f1aed5f5603535e018afa39e67186780210617f6433974d19359a0e702e9572",
     "tests/test_paid_release_gate.py": "aed77db2086b7c50cfb0ad06cbb816a1af19ab5be7b882657eae7d037f7e5aac",
     "ios/Zova/PurchaseConnectionCheck.swift": "d920eda03fa71a2a282b85075042a0776a4fa75558da347f229281b63a93d107",
-    "ios/Zova/PurchaseControl.swift": "105f34ea6f00199660a39515778a503720921a57c7542ac444223237196d3edd",
-    "ios/ZovaTests/PurchaseControlTests.swift": "5219f2a1532f84f4ad32bf36f5ed576ee8ccb0f1947a8def43f0e0f484a8325f"
+    "ios/Zova/PurchaseControl.swift": "b7d31b72b09fb04b54b63895485c416bb2cb1d675d9a70058edb7f67eeadb645",
+    "ios/ZovaTests/PurchaseControlTests.swift": "769ff94146dd62962898f80d3b82817d2e0fea8869a1fc38ef1de017f45d4c41"
   },
   "release_class": "limited-beta",
   "reviewed_update": "2026-10-27 native QA gap fixes; first candidate passed application and native CI, visual review found tab-label wrapping and sheet text-size test weakness. Follow-up applies Large Content Viewer to compact tabs, verifies UIKit text-size in sheets, and preserves a strictly validated deletion receipt after sign-out. Backend/auth/billing unchanged. Fresh follow-up CI pending; external release held, charges disabled, all 79 commercial findings retained.",
