@@ -151,7 +151,14 @@ def _sync(db,row):
         user.stripe_customer_id=row.customer_id;user.stripe_subscription_id=row.subscription_id;user.subscription_status=row.status
 
 
+def _check_review_billing(db, user):
+    from .membership import is_apple_review_user
+    if is_apple_review_user(db, user):
+        raise RuntimeError('This review account uses Apple sandbox purchases. Web billing is unavailable.')
+
+
 def create_checkout(db,user,base_url,plan='monthly'):
+    _check_review_billing(db, user)
     if not checkout_enabled():raise RuntimeError('Checkout is disabled. Your current access is unchanged.')
     currency = 'usd' if user.country_code == 'US' else 'gbp'
     available = plans('usd') if currency == 'usd' else plans()
@@ -208,6 +215,7 @@ def create_checkout(db,user,base_url,plan='monthly'):
 
 
 def create_portal(db,user,base_url):
+    _check_review_billing(db, user)
     if not configured():raise RuntimeError('Billing is not available yet.')
     row=_locked(db,user.id)
     if not row.customer_id:raise ValueError('No billing account is linked yet.')
@@ -222,6 +230,7 @@ def fetch_checkout_session(session_id):
 
 
 def verify_return(db,user,session_id):
+    _check_review_billing(db, user)
     data=fetch_checkout_session(session_id)
     row=_locked(db,user.id)
     if str(data.get('client_reference_id'))!=str(user.id) or data.get('customer')!=row.customer_id or bool(data.get('livemode'))!=(mode()=='live'):
@@ -232,27 +241,31 @@ def verify_return(db,user,session_id):
 
 
 def refresh(db,user):
+    _check_review_billing(db, user)
     if not configured():raise RuntimeError('Billing is not available yet.')
     row=_locked(db,user.id);_sync(db,row);db.commit()
 
 
 def trial_eligible(db, user_id, stripe_row):
-    from .membership import apple_mode
+    from .membership import apple_mode, is_apple_review_user
+    if is_apple_review_user(db, db.get(User, user_id)):
+        return False
     apple = db.get(BillingAccount, f'{user_id}:{apple_mode()}') if apple_mode() else None
     return not ((stripe_row and stripe_row.subscription_id) or (apple and apple.subscription_id))
 
 
 def summary(db,user):
-    from .membership import account_access, refresh_legacy_stripe
+    from .membership import account_access, refresh_legacy_stripe, is_apple_review_user
     refresh_legacy_stripe(db, user)
     row=db.get(BillingAccount,f'{user.id}:{mode()}')
     access = account_access(db, user)
-    if access.get('provider') == 'apple':
+    if access.get('provider') == 'apple' or is_apple_review_user(db, user):
+        expires = access.get('expires')
         return dict(mode=mode(), ready=False, checkout_enabled=False, plans={}, provider='apple',
                     status=access['status'], customer=False, trial_eligible=False,
-                    period_end=access['expires'], cancelling=not access['renewing'], synced_at=None,
-                    period_end_label=datetime.fromtimestamp(access['expires'], timezone.utc).strftime('%d %b %Y'),
-                    plan_label='Zova ' + access['tier'].title())
+                    period_end=expires, cancelling=not access.get('renewing', True), synced_at=None,
+                    period_end_label=datetime.fromtimestamp(expires, timezone.utc).strftime('%d %b %Y') if expires else None,
+                    plan_label='Zova ' + access['tier'].title() if access.get('tier') else 'Zova membership')
     end=datetime.fromtimestamp(row.period_end,timezone.utc).strftime('%d %b %Y, %H:%M UTC') if row and row.period_end else None
     options = plans('usd' if user.country_code == 'US' else 'gbp')
     return {'mode':mode(),'ready':configured(),'checkout_enabled':checkout_enabled() and bool(options),'plans':{key:plan_label(key) for key in options},

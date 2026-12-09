@@ -103,7 +103,8 @@ def config():
             'redirect_uri': os.environ.get('ZOVA_IOS_REDIRECT_URI', '') if enabled() else '',
             'review_required': True, 'native_billing': membership.apple_purchases_ready(),
             'subscription_required': billing.require_subscription(),
-            'sandbox_billing': membership.apple_mode() == 'apple-test'}
+            'sandbox_billing': membership.apple_mode() == 'apple-test',
+            'review_sandbox_billing': membership.apple_review_ready()}
 
 
 @router.get('/api/v1/native-profile')

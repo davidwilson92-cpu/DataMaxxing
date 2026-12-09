@@ -88,12 +88,14 @@ struct AppleSubscriptions {
 
     @MainActor
     func reconcile(_ result: VerificationResult<Transaction>, onStage: (Stage) -> Void = { _ in }) async throws {
+        try Task.checkCancellation()
         onStage(.transactionVerification)
         guard case .verified(let transaction) = result else { throw PurchaseError.unverified }
         guard Self.productIDs.contains(transaction.productID) else { return }
         guard transaction.appAccountToken == accountToken else { throw PurchaseError.differentAccount }
         onStage(.delivery)
         try await deliver(result.jwsRepresentation)
+        try Task.checkCancellation()
         onStage(.finish)
         await transaction.finish()
     }

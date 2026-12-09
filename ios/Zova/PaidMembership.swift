@@ -29,18 +29,20 @@ struct MembershipRoot: View {
         }
         .task(id: info["account_token"].string) {
             guard let purchases = store.applePurchases else { return }
-            if !info["active"].bool {
-                // A finished purchase can still grant access after reinstall or sign-in.
-                _ = try? await purchases.restoreCurrentAccount()
-            }
-            for await result in Transaction.unfinished {
-                if Task.isCancelled { return }
-                try? await purchases.reconcile(result)
-            }
-            for await result in Transaction.updates {
-                if Task.isCancelled { return }
-                try? await purchases.reconcile(result)
-            }
+            await PurchaseRecovery.run(listen: {
+                for await result in Transaction.updates {
+                    if Task.isCancelled { return }
+                    try? await purchases.reconcile(result)
+                }
+            }, catchUp: {
+                if !info["active"].bool {
+                    _ = try? await purchases.restoreCurrentAccount()
+                }
+                for await result in Transaction.unfinished {
+                    if Task.isCancelled { return }
+                    try? await purchases.reconcile(result)
+                }
+            })
         }
         .task(id: info["expires"].int) {
             guard info["required"].bool && info["active"].bool else { return }
@@ -75,19 +77,20 @@ extension ProductStore {
 
 struct PaidPlanChooser: View {
     @Environment(\.purchase) private var purchase
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var store: ProductStore
     var signOut: (() -> Void)?
     var deleteAccount: (() -> Void)? = nil
     @State private var annual = true
-    @State private var products: [Product] = []
-    @State private var eligible: Set<String> = []
+    @StateObject private var catalogue = PurchaseCatalogue()
+    private var products: [Product] { catalogue.products }
+    private var eligible: Set<String> { catalogue.eligible }
     @State private var busy = false
     @State private var message = ""
     @State private var showingResult = false
     @State private var purchaseStage: AppleSubscriptions.Stage = .products
     @State private var supportDetails: String?
     @State private var showingSupport = false
-    @State private var storefrontCountry: String?
     @State private var showingChecks = false
 
     private var checksEnabled: Bool {
@@ -114,6 +117,7 @@ struct PaidPlanChooser: View {
                     Text("Monthly").tag(false)
                 }.pickerStyle(.segmented)
                 ForEach(products.filter { $0.id.hasSuffix(annual ? ".annual" : ".monthly") }, id: \.id) { product in
+                    let offerRevision = catalogue.offerRevision
                     let unit = annual ? "year" : "month"
                     let trial = eligible.contains(product.id)
                     VStack(alignment: .leading, spacing: 14) {
@@ -124,7 +128,7 @@ struct PaidPlanChooser: View {
                                    : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Button(trial ? "Start 7-day free trial" : "Subscribe") {
-                            run(product: product) {
+                            run(product: product, revision: offerRevision) {
                                 guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
                                 switch try await purchases.purchase(product, onStage: { purchaseStage = $0 }, using: { product, options in
                                     try await purchase(product, options: options)
@@ -134,13 +138,14 @@ struct PaidPlanChooser: View {
                                 case .cancelled: message = "Apple’s purchase flow closed without confirming a purchase. If no confirmation appeared, open Purchase support details below."
                                 }
                             }
-                        }.buttonStyle(ZovaPrimary()).disabled(busy || store.applePurchases == nil)
+                        }.buttonStyle(ZovaPrimary()).disabled(busy || !catalogue.canPurchase || store.applePurchases == nil)
                     }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(ZovaDesign.violet.opacity(0.25)))
                 }
                 if busy { ProgressView("Please wait…").tint(ZovaDesign.violet) }
-                if products.isEmpty && message.isEmpty { ProgressView("Loading plans…") }
+                if catalogue.loading { ProgressView("Refreshing Apple plans…") }
+                if !catalogue.message.isEmpty { Text(catalogue.message) }
                 if !message.isEmpty && !showingResult { Text(message).accessibilityAddTraits(.updatesFrequently) }
                 VStack(alignment: .leading, spacing: 4) {
                 Button("Restore purchases") {
@@ -153,7 +158,7 @@ struct PaidPlanChooser: View {
                     }
                 }.disabled(busy || store.applePurchases == nil)
                 Link("Manage Apple subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
-                Button("Refresh plans") { run { try await load() } }.disabled(busy)
+                Button("Refresh plans") { catalogue.invalidate() }.disabled(busy || catalogue.operating)
                 }.tint(ZovaDesign.violet)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 NativeAdaptiveRow {
@@ -182,11 +187,25 @@ struct PaidPlanChooser: View {
             }.background(ZovaDesign.dark).foregroundStyle(.white).tint(ZovaDesign.violet)
                 .preferredColorScheme(.dark)
                 .navigationTitle("Your subscription").navigationBarTitleDisplayMode(.inline)
-        }.task { do { try await load() } catch { message = error.localizedDescription } }
-        .task { storefrontCountry = await Storefront.current?.countryCode }
+        }.task {
+            guard let purchases = store.applePurchases else {
+                message = "Purchases are temporarily unavailable. Please try again."
+                return
+            }
+            catalogue.configure { try await purchases.products() }
+            catalogue.storefrontChanged(country: await Storefront.current?.countryCode)
+            defer { catalogue.stop() }
+            for await storefront in Storefront.updates {
+                if Task.isCancelled { return }
+                catalogue.storefrontChanged(country: storefront.countryCode)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { catalogue.invalidate() }
+        }
         .sheet(isPresented: $showingChecks) {
             if let purchases = store.applePurchases {
-                PurchaseChecksView(purchases: purchases, products: products, previousReport: supportDetails)
+                PurchaseChecksView(purchases: purchases, catalogue: catalogue, previousReport: supportDetails)
             }
         }
         .alert("Subscription status", isPresented: $showingResult) {
@@ -209,32 +228,14 @@ struct PaidPlanChooser: View {
         }
     }
 
-    private func load() async throws {
-        guard let purchases = store.applePurchases else {
-            message = "Purchases are temporarily unavailable. Please try again."
-            return
-        }
-        products = try await purchases.products()
-        eligible.removeAll()
-        for product in products {
-            if let subscription = product.subscription, let offer = subscription.introductoryOffer,
-               offer.paymentMode == .freeTrial, offer.periodCount == 1,
-               (offer.period.unit == .week && offer.period.value == 1 || offer.period.unit == .day && offer.period.value == 7),
-               await subscription.isEligibleForIntroOffer {
-                eligible.insert(product.id)
-            }
-        }
-        message = products.count == AppleSubscriptions.productIDs.count ? "" : "Some plans are currently unavailable."
-    }
-
-    private func run(product: Product? = nil, _ work: @escaping @MainActor () async throws -> Void) {
-        guard !busy else { return }
+    private func run(product: Product? = nil, revision: Int? = nil, _ work: @escaping @MainActor () async throws -> Void) {
+        guard !busy, catalogue.begin(requireCatalogue: product != nil, revision: revision) else { return }
         busy = true
         message = ""
         supportDetails = nil
         purchaseStage = .products
         Task { @MainActor in
-            defer { busy = false }
+            defer { busy = false; catalogue.end() }
             var failure: Error?
             do { try await work() } catch {
                 failure = error
@@ -245,11 +246,12 @@ struct PaidPlanChooser: View {
             supportDetails = PurchaseSupportDetails.report(
                 stage: purchaseStage, error: failure, productID: product?.id,
                 currency: product?.priceFormatStyle.currencyCode ?? Set(products.map { $0.priceFormatStyle.currencyCode }).sorted().joined(separator: ","),
-                storefront: storefrontCountry,
+                storefront: catalogue.country,
                 canMakePayments: AppStore.canMakePayments,
                 version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
                 build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
-                os: ProcessInfo.processInfo.operatingSystemVersionString)
+                os: ProcessInfo.processInfo.operatingSystemVersionString,
+                presentation: product == nil ? "Restore purchases" : "Zova purchase button")
             showingResult = !message.isEmpty
         }
     }

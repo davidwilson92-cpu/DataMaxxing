@@ -1,3 +1,12 @@
+# Purchase and App Review repair candidate — 9 December 2026
+
+`codex/ios-purchase-repairs-20261209` addresses storefront refresh, transaction
+recovery, diagnostic clarity and isolated App Review sandbox compatibility. See
+PURCHASE_REPAIRS_20261209.md for scope, configuration and required acceptance.
+The owner's installation/purchase error remains unproven; no live-purchase fix or
+commercial-readiness claim is made. Public release remains manual, production
+rollout/device acceptance remain separate, and all 79 findings are retained.
+
 # Publishing confidence, media reuse and evidence — 10 November 2026
 
 Review-only candidate on `codex/confidence-media-learning-20261110`. Private saved-media
