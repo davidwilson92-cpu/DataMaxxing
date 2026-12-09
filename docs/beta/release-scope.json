@@ -1,6 +1,6 @@
 {
   "authorised_on": "2026-10-10",
-  "candidate_review": "Purchase repair candidate: isolated App Review sandbox accounts and verified notification routing; storefront catalogue refresh, concurrent recovery and preserved diagnostics; paid release readiness gate; PyAV 18.1.1. Public release manual, no live StoreKit root-cause claim, all 79 findings retained.",
+  "candidate_review": "Build37 still fails restore21/installation14 and native Apple ProductView before confirmation. Manual standard-export comparison only: identical ios tree, Xcode26.6 and staging backend; no runtime changes, automatic trigger, external testing or public submission. All79 findings retained.",
   "commercial_ready": false,
   "external_beta_authorised_on": "2026-10-20",
   "files": {
@@ -237,7 +237,7 @@
     "tests/schedule_agenda.test.cjs": "51804302a9b35980f91a4a3ff7f61a31039c735e141208c7ea68e7ab2b6dac4f",
     "nova/storage.py": "5bd756603d32c55308872bdb993e68d0841e128cfeb3512d27f3efa9224e21eb",
     "nova/templates/analytics.html": "6be7d85205ce0617e35bfe5c439de18a1cebc6cc37f9c405327bf667c99f1262",
-    "codemagic.yaml": "5e8edffd37eec0aa171b1c674f0f144bb65d50728f7a2689a61df8088616d270",
+    "codemagic.yaml": "e2309f75563b9d79368dbb4a8d0f02b18c8f2bdb667976133db74306061688a5",
     "tests/analytics_commercial.test.cjs": "816ce50c86dc6c8dfbc5196be0d6b9733e4b566fa79c0daea1f278e4d8460dcb",
     "tests/test_verification_readiness.py": "392d95d698ab073228b45914503c5769fa4fabeba8e74e2947c15c3c6a1e0901",
     "ios/Zova/PrivacyInfo.xcprivacy": "a8cde659705a757b291233dd544d88978d358c5c5407fedd20f59daf2badc2cc",
