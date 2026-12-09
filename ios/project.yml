@@ -16,6 +16,7 @@ settings:
     DEVELOPMENT_TEAM: "$(ZOVA_TEAM_ID)"
     ZOVA_ASSOCIATED_HOST: "zova-social.com"
     ZOVA_SERVER_URL: "https://zova-social.com"
+    ZOVA_PURCHASE_CONTROL: "NO"
     ZOVA_BUNDLE_ID: "com.zovasocial.app"
     ZOVA_TEAM_ID: "7B4W8RN6GX"
 targets:
@@ -34,6 +35,7 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ZovaServerURL: "$(ZOVA_SERVER_URL)"
+        ZovaPurchaseControl: "$(ZOVA_PURCHASE_CONTROL)"
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true

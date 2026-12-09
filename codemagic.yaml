@@ -102,6 +102,47 @@ workflows:
         submit_to_app_store: false
         submit_to_testflight: false
 
+  # Manual diagnostic build; upload only, no public or external submission.
+  paid-testflight-purchase-control:
+    name: Zova isolated purchase control - internal TestFlight
+    max_build_duration: 50
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: zova-testflight
+    environment:
+      xcode: "26.6"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.zovasocial.app
+      vars:
+        APP_STORE_APPLE_ID: "6824416979"
+        ZOVA_SERVER_URL: "https://zova-social-paid-staging.onrender.com"
+    scripts:
+      - name: Verify sandbox backend and reviewed scope
+        script: |
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-beta-purchase-control-20261209"
+          python3 scripts/check_beta_release.py
+          curl --fail --silent --show-error --max-time 30 "$ZOVA_SERVER_URL/api/v1/native-config" |
+            python3 scripts/check_paid_release.py sandbox
+      - name: Generate project and sign internal build
+        script: |
+          set -eu
+          brew install xcodegen
+          (cd ios && xcodegen generate)
+          xcode-project use-profiles --project ios/Zova.xcodeproj --custom-export-options='{"testFlightInternalTestingOnly":false}'
+          latest=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID")
+          case "$latest" in ''|*[!0-9]*) exit 1;; esac
+          xcode-project build-ipa --project ios/Zova.xcodeproj --scheme Zova --archive-xcargs "CURRENT_PROJECT_VERSION=$((latest + 1)) ZOVA_PURCHASE_CONTROL=YES ZOVA_SERVER_URL=$ZOVA_SERVER_URL ZOVA_ASSOCIATED_HOST=${ZOVA_SERVER_URL#https://} SWIFT_ACTIVE_COMPILATION_CONDITIONS=ZOVA_PAID"
+          python3 scripts/check_ios_archive.py build/ios/ipa/Zova.ipa "$ZOVA_SERVER_URL"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_app_store: false
+        submit_to_testflight: false
+
   paid-app-review:
     name: Zova paid subscriptions - manual App Store review
     max_build_duration: 50
