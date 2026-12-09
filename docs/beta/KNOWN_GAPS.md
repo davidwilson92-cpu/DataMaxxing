@@ -1,5 +1,10 @@
 # Purchase and App Review repair candidate — 9 December 2026
 
+Follow-up: PURCHASE_CONTROL_20261209.md adds a genuinely isolated pre-sign-in
+ProductView, independent installation/HTTPS diagnostics and account-test guidance.
+Physical TestFlight failure remains unresolved pending the owner's new control
+result; no Apple account switch or certificate-trust fix is claimed.
+
 `codex/ios-purchase-repairs-20261209` addresses storefront refresh, transaction
 recovery, diagnostic clarity and isolated App Review sandbox compatibility. See
 PURCHASE_REPAIRS_20261209.md for scope, configuration and required acceptance.

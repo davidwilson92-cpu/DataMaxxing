@@ -40,6 +40,7 @@ jobs:
         run: |
           cd ios
           xcodebuild build -project Zova.xcodeproj -scheme Zova -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ../ios-build CODE_SIGNING_ALLOWED=NO
+          xcodebuild build -project Zova.xcodeproj -scheme Zova -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ../ios-control-build CODE_SIGNING_ALLOWED=NO ZOVA_PURCHASE_CONTROL=YES ZOVA_SERVER_URL=https://zova-social-paid-staging.onrender.com SWIFT_ACTIVE_COMPILATION_CONDITIONS=ZOVA_PAID
       - name: Preserve simulator review evidence
         if: always()
         run: |

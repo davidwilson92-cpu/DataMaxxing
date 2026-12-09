@@ -56,6 +56,37 @@ final class PurchasePresentationUITests: XCTestCase {
         XCTAssertTrue(session.allTransactions().isEmpty)
     }
 
+    func testIsolatedProductViewShowsConfirmationWithoutZovaSession() {
+        app.terminate()
+        app.launchArguments = ["--isolated-purchase-control"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Apple-only purchase test"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Sign in with Apple"].exists)
+        let buy = app.buttons["Product View Offer Button"]
+        XCTAssertTrue(buy.waitForExistence(timeout: 20), app.debugDescription)
+        for _ in 0..<4 where !buy.isHittable { app.swipeUp() }
+        buy.tap()
+        cancelAppleConfirmation(name: "Isolated ID-only ProductView - Apple confirmation")
+        let status = app.staticTexts["isolated-purchase-status"]
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "cancellation"), object: status)], timeout: 10), .completed)
+        let observed = app.buttons["Yes, it appeared"]
+        for _ in 0..<4 where !observed.isHittable { app.swipeUp() }
+        observed.tap()
+        XCTAssertTrue(session.allTransactions().isEmpty)
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Isolated cancellation and tester observation"; capture.lifetime = .keepAlways; add(capture)
+    }
+
+    func testInterruptedControlBlocksAnotherPurchaseOnLaunch() {
+        app.terminate()
+        app.launchArguments = ["--isolated-purchase-control", "-zova.isolatedPurchase.inFlight", "YES"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["isolated-purchase-locked"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Product View Offer Button"].exists)
+        XCTAssertTrue(app.buttons["Open Zova normally"].exists)
+    }
+
     private func cancelAppleConfirmation(name: String) {
         // Observed on iOS 26.2: the system sheet has a Close button (identifier
         // dismiss), a Subscribe footer and a notice that no charge is made.

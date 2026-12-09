@@ -6,6 +6,28 @@ import XCTest
 
 final class SubscriptionReviewTests: XCTestCase {
     @MainActor
+    func testIsolatedSuccessCannotGrantAccessOrFinishUnboundTransaction() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
+        defer { session.clearTransactions() }
+        let products = try await Product.products(for: [AppleSubscriptions.productIDs[0]])
+        let product = try XCTUnwrap(products.first)
+        let result = try await product.purchase()
+        let outcome = IsolatedPurchaseOutcome.inspect(.success(result))
+        XCTAssertTrue(outcome.stopTesting)
+        XCTAssertTrue(outcome.message.contains("Account token: absent"))
+        var unfinished: VerificationResult<StoreKit.Transaction>?
+        for await pending in StoreKit.Transaction.unfinished { unfinished = pending; break }
+        let retained = try XCTUnwrap(unfinished)
+        let bound = AppleSubscriptions(accountToken: UUID()) { _ in XCTFail("Unbound probe must never grant access") }
+        do {
+            try await bound.reconcile(retained)
+            XCTFail("Normal purchase recovery must reject an unbound diagnostic transaction")
+        } catch AppleSubscriptions.PurchaseError.differentAccount { }
+    }
+
+    @MainActor
     func testCaptureBrandedMembershipChooser() async throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: url)

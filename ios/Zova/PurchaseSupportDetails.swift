@@ -27,7 +27,8 @@ struct PurchaseSupportDetails {
             let allowedDomains: Set<String> = ["SKErrorDomain", "SKInternalErrorDomain",
                 "ASDErrorDomain", "ASDServerErrorDomain", "AMSErrorDomain",
                 "AMSServerErrorDomain", "NSURLErrorDomain", "NSCocoaErrorDomain",
-                "StoreKit.StoreKitError"]
+                "StoreKit.StoreKitError", "NSOSStatusErrorDomain", "kCFErrorDomainCFNetwork",
+                "kCFErrorDomainOSStatus"]
             let domain = allowedDomains.contains(issue.domain) ? issue.domain : "OtherError"
             codes.append("\(domain):\(issue.code)")
             if let underlying = issue.userInfo[NSUnderlyingErrorKey] as? Error {

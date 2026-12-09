@@ -67,7 +67,9 @@ struct PurchaseChecksView: View {
                             Button("Refresh Apple installation") { Task { await checkInstallation(refresh: true) } }
                                 .disabled(busy)
                         }
-                    } else { ProgressView("Checking Apple installation…") }
+                    } else {
+                        Button("Check Apple installation") { Task { await checkInstallation(refresh: false) } }.disabled(busy)
+                    }
                     Divider()
                     Text("Apple purchase view").font(.title2.bold())
                     Text("Choose one plan. Apple must show its confirmation before a purchase completes.").font(.callout)
@@ -109,7 +111,6 @@ struct PurchaseChecksView: View {
         }.preferredColorScheme(.dark)
             .task {
                 if !products.contains(where: { $0.id == selected }), let first = products.first { selected = first.id }
-                await checkInstallation(refresh: false)
             }
             .onChange(of: products.map(\.id)) { _, ids in
                 if !ids.contains(selected), let first = ids.first { selected = first }

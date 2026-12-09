@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 
-def validate(path, expected_server='https://zova-social.com'):
+def validate(path, expected_server='https://zova-social.com', expected_control=None):
     if expected_server not in {'https://zova-social.com','https://zova-social-paid-staging.onrender.com'}:
         raise ValueError('Unexpected Zova server')
     with ZipFile(path) as archive:
@@ -23,6 +23,13 @@ def validate(path, expected_server='https://zova-social.com'):
         for key, value in expected.items():
             if info.get(key) != value:
                 raise ValueError(f'Unexpected {key} in beta archive')
+        control = info.get('ZovaPurchaseControl', 'NO')
+        if control not in {'YES', 'NO'}:
+            raise ValueError('Invalid purchase control build setting')
+        if control == 'YES' and expected_server != 'https://zova-social-paid-staging.onrender.com':
+            raise ValueError('Purchase control must not ship against production')
+        if expected_control is not None and (expected_control not in {'YES', 'NO'} or control != expected_control):
+            raise ValueError('Unexpected purchase control setting in archive')
         if info.get('NSAppTransportSecurity', {}).get('NSAllowsArbitraryLoads'):
             raise ValueError('Arbitrary network loads are forbidden')
         for key in ('NSCameraUsageDescription', 'NSMicrophoneUsageDescription', 'NSPhotoLibraryUsageDescription'):

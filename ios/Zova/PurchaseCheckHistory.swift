@@ -1,8 +1,8 @@
 import Foundation
 /// Keep the initial probe even if a tester repeats a failing action. Consecutive
 /// identical results retain their first report and an explicit attempt count.
-struct PurchaseCheckHistory {
-    struct Entry {
+struct PurchaseCheckHistory: Codable {
+    struct Entry: Codable {
         let key: String
         let report: String
         let first: Date
