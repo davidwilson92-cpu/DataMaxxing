@@ -107,8 +107,10 @@ def account_access(db, user):
     if choices:
         _, end, provider, tier, row = max(choices, key=lambda choice: choice[:2])
         return dict(active=True, provider=provider, tier=tier, status=row.status,
-                    expires=end, renewing=not row.cancel_at_period_end)
-    return dict(active=False, status='none')
+                    expires=end, renewing=not row.cancel_at_period_end, product_id=row.price_id,
+                    next_product_id=row.next_price_id, renewal_at=row.renewal_at,
+                    billing_state=row.apple_state if provider == 'apple' else row.status)
+    return dict(active=False, status=apple.apple_state if apple and apple.apple_state else 'none')
 
 
 def apple_account(db, user, scope):
@@ -144,7 +146,85 @@ def presentation(db, user):
             row = apple_account(db, user, scope)
             db.commit()
         info['account_token'] = row.customer_id
+        info['purchase_pending'] = bool(row.purchase_pending)
     return info
+
+
+def refresh_apple(db, user):
+    scope = apple_scope(db, user)
+    if not scope:
+        return
+    row = apple_account(db, user, scope)
+    if row.subscription_id:
+        verifier, client = services_for_scope(scope)
+        sync_apple(db, row, row.subscription_id, verifier, client)
+    db.commit()
+
+
+@router.post('/api/native/subscription/refresh')
+def refresh_subscription(request: Request, db=Depends(get_db)):
+    user = current_user(request)
+    refresh_apple(db, user)
+    return presentation(db, user)
+
+
+class PurchaseIntent(BaseModel):
+    product_id: str
+
+
+@router.post('/api/native/subscription/prepare')
+def prepare_purchase(body: PurchaseIntent, request: Request, db=Depends(get_db)):
+    user = current_user(request)
+    if body.product_id not in PRODUCTS:
+        raise HTTPException(400, 'Choose an available Apple plan.')
+    scope = apple_scope(db, user)
+    if not scope or not apple_purchases_ready(scope):
+        raise HTTPException(503, 'Apple purchases are unavailable.')
+    # Same user lock as web checkout: reserve one billing journey before presenting Apple.
+    row = apple_account(db, user, scope)
+    if not is_apple_review_user(db, user):
+        stripe = db.get(BillingAccount, f'{user.id}:{billing.mode()}')
+        if user.stripe_customer_id and not stripe:
+            stripe = billing._locked(db, user.id)
+        if stripe and stripe.customer_id:
+            try:
+                billing._sync(db, stripe)
+                if stripe.status in billing.BLOCKING:
+                    raise HTTPException(409, 'Your subscription is managed on the web. Manage it in Billing before starting an Apple subscription.')
+                if stripe.checkout_session and billing.fetch_checkout_session(stripe.checkout_session).get('status') != 'expired':
+                    raise HTTPException(409, 'A web checkout is open or processing. Finish or close that billing journey before subscribing with Apple.')
+            except RuntimeError as error:
+                raise HTTPException(503, 'Unable to verify web billing. Please retry before purchasing.') from error
+    if row.subscription_id:
+        verifier, client = services_for_scope(scope)
+        sync_apple(db, row, row.subscription_id, verifier, client)
+    if row.status in {'active', 'trialing'} and row.period_end and row.period_end > time.time():
+        db.commit()
+        raise HTTPException(409, 'You already have an Apple subscription. Use Manage Apple subscription to change your plan.')
+    if row.apple_state == 'billing_retry' or row.purchase_pending:
+        db.commit()
+        raise HTTPException(409, 'An Apple payment is pending. Restore purchases or manage your Apple subscription before trying again.')
+    row.purchase_pending = True
+    row.revision += 1
+    db.commit()
+    return {'ready': True, 'intent_revision': row.revision}
+
+
+class CancelIntent(BaseModel):
+    intent_revision: int = Field(ge=1)
+
+
+@router.post('/api/native/subscription/cancel-intent')
+def cancel_purchase_intent(body: CancelIntent, request: Request, db=Depends(get_db)):
+    user = current_user(request)
+    scope = apple_scope(db, user)
+    if scope:
+        row = apple_account(db, user, scope)
+        if row.revision != body.intent_revision:
+            raise HTTPException(409, 'This purchase request has changed. Restore purchases to check its status.')
+        row.purchase_pending = False
+        db.commit()
+    return {'cancelled': True}
 
 
 def refresh_legacy_stripe(db, user):
@@ -210,6 +290,7 @@ def reconcile_in_scope(db, signed, scope, verifier, client, expected_user=None):
         raise HTTPException(409, 'This sandbox purchase is not enabled for this account.')
     row = apple_account(db, user, scope)
     sync_apple(db, row, original.originalTransactionId, verifier, client)
+    row.purchase_pending = False
     db.commit()
 
 
@@ -230,14 +311,18 @@ def sync_apple(db, row, original_id, verifier, client):
             in_grace = item.status == 4 and grace_end > int(time.time() * 1000)
             active = (item.status == 1 or in_grace) and not tx.revocationDate and not tx.isUpgraded
             end = grace_end if in_grace else tx.expiresDate or 0
-            candidates.append((active, end, tx, renewal, in_grace))
+            candidates.append((active, end, tx, renewal, in_grace, item.status))
     if not candidates:
         raise HTTPException(409, 'No matching Apple subscription was found.')
-    active, end, tx, renewal, in_grace = max(candidates, key=lambda c: c[:2])
+    active, end, tx, renewal, in_grace, state = max(candidates, key=lambda c: c[:2])
     row.price_id, row.period_end = tx.productId, end // 1000
     row.subscription_id = tx.originalTransactionId
     row.status = ('trialing' if tx.offerDiscountType == 'FREE_TRIAL' and not in_grace else 'active') if active else 'expired'
     row.cancel_at_period_end = renewal.autoRenewStatus == 0
+    next_product = getattr(renewal, 'autoRenewProductId', None)
+    row.next_price_id = next_product if not row.cancel_at_period_end and next_product in PRODUCTS and next_product != tx.productId else None
+    row.renewal_at = (getattr(renewal, 'renewalDate', None) or tx.expiresDate or 0) // 1000 or None
+    row.apple_state = {1: 'active', 2: 'expired', 3: 'billing_retry', 4: 'grace_period', 5: 'revoked'}.get(state, 'unknown')
     row.synced_at = utcnow()
     return renewal
 

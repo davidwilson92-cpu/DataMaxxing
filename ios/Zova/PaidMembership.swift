@@ -2,6 +2,7 @@ import StoreKit
 import SwiftUI
 
 struct MembershipRoot: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var session: NativeProductSession
     @ObservedObject var store: ProductStore
     @State private var deleting = false
@@ -54,6 +55,13 @@ struct MembershipRoot: View {
                 if !Task.isCancelled { store.expireLocalAccess() }
             }
         }
+        .task(id: scenePhase) {
+            guard scenePhase == .active, store.applePurchases != nil else { return }
+            do {
+                _ = try await store.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
+                try await store.reloadAccount()
+            } catch { /* Retain verified access only until its existing expiry. */ }
+        }
     }
 }
 
@@ -89,15 +97,17 @@ struct PaidPlanChooser: View {
     @State private var message = ""
     @State private var showingResult = false
     @State private var purchaseStage: AppleSubscriptions.Stage = .products
-    @State private var supportDetails: String?
-    @State private var showingSupport = false
-    @State private var showingChecks = false
+    @State private var showingManagement = false
 
-    private var checksEnabled: Bool {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--fixture-storekit-checks") { return true }
-        #endif
-        return PurchaseInstallationCheck.enabled(server: store.api.configuration.base)
+    private var billing: JSONValue { store.account["billing"] }
+    private var appleSubscriber: Bool { billing["active"].bool && billing["provider"].string == "apple" }
+    private func planName(_ id: String) -> String {
+        let tier = id.contains(".premium.") ? "Premium" : "Basic"
+        return tier + (id.hasSuffix(".annual") ? " · Annual" : " · Monthly")
+    }
+    @MainActor private func refreshSubscription() async throws {
+        _ = try await store.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
+        try await store.reloadAccount()
     }
 
     var body: some View {
@@ -112,6 +122,26 @@ struct PaidPlanChooser: View {
                     Text("Choose your plan").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Text("Your AI social manager.").foregroundStyle(.secondary)
                 }
+                if billing["active"].bool {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Current plan: " + billing["tier"].string.capitalized).font(.headline)
+                        if billing["provider"].string == "stripe" {
+                            Text("Your subscription is managed on the web. Manage it in Zova Billing; do not start another subscription here.")
+                        } else {
+                            Text(billing["renewing"].bool ? "Renews on " + membershipDate(billing["renewal_at"].int > 0 ? billing["renewal_at"].int : billing["expires"].int) : "Renewal is off. Access ends on " + membershipDate(billing["expires"].int))
+                            if !billing["next_product_id"].string.isEmpty {
+                                Text("Scheduled: " + planName(billing["next_product_id"].string) + " from " + membershipDate(billing["renewal_at"].int))
+                            }
+                            Button("Change plan with Apple") { showingManagement = true }.disabled(busy)
+                        }
+                    }.font(.callout)
+                }
+                if billing["purchase_pending"].bool {
+                    Text("An Apple purchase is pending. Do not start another payment. Use Restore purchases to check for access.")
+                }
+                if billing["billing_state"].string == "grace_period" || billing["status"].string == "billing_retry" {
+                    Text("Apple needs a payment update. Manage your Apple subscription to resolve it.")
+                }
                 Picker("Billing interval", selection: $annual) {
                     Text("Annual").tag(true)
                     Text("Monthly").tag(false)
@@ -119,29 +149,44 @@ struct PaidPlanChooser: View {
                 ForEach(products.filter { $0.id.hasSuffix(annual ? ".annual" : ".monthly") }, id: \.id) { product in
                     let offerRevision = catalogue.offerRevision
                     let unit = annual ? "year" : "month"
-                    let trial = eligible.contains(product.id)
+                    let trial = eligible.contains(product.id) && !billing["active"].bool
+                    let current = billing["active"].bool && billing["product_id"].string == product.id
                     VStack(alignment: .leading, spacing: 14) {
                         Text(product.id.contains(".premium.") ? "Premium" : "Basic").font(.title2.bold())
-                        Text(product.id.contains(".premium.") ? "Two brands. Up to 250 posts a month." : "One brand. Up to 100 posts a month.").foregroundStyle(.secondary)
+                        Text(product.id.contains(".premium.") ? "Single posts and Campaigns. Two brands. Up to 250 posts a month." : "Single posts only. One brand. Up to 100 posts a month. Campaigns require Premium.").foregroundStyle(.secondary)
                         Text("\(product.displayPrice) / \(unit)").font(.title.bold())
                         Text(trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
                                    : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
                             .font(.footnote).foregroundStyle(.secondary)
-                        Button(trial ? "Start 7-day free trial" : "Subscribe") {
+                        Button(current ? "Current plan" : appleSubscriber ? "Change plan with Apple" : trial ? "Start 7-day free trial" : "Subscribe") {
+                            if appleSubscriber { showingManagement = true; return }
                             run(product: product, revision: offerRevision) {
                                 guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
+                                // Recover any existing purchase before reserving another checkout.
+                                if try await purchases.restoreCurrentAccount() {
+                                    message = "Your Apple subscription has been restored. Manage it with Apple to change plans."
+                                    return
+                                }
+                                let prepared = try await store.request("/api/native/subscription/prepare", method: "POST", body: .object(["product_id": .string(product.id)]))
                                 switch try await purchases.purchase(product, onStage: { purchaseStage = $0 }, using: { product, options in
                                     try await purchase(product, options: options)
                                 }) {
                                 case .delivered: message = store.account["billing"]["active"].bool ? "Subscription confirmed." : "Apple returned a transaction. Zova has not confirmed active access. Use Restore purchases to check again."
-                                case .pending: message = "Apple is processing your purchase."
-                                case .cancelled: message = "Apple’s purchase flow closed without confirming a purchase. If no confirmation appeared, open Purchase support details below."
+                                case .pending: try await store.reloadAccount(); message = "Apple is processing your purchase. Do not start another payment."
+                                case .cancelled:
+                                    _ = try await store.request("/api/native/subscription/cancel-intent", method: "POST", body: .object(["intent_revision": prepared["intent_revision"]]))
+                                    try await store.reloadAccount()
+                                    message = "Purchase cancelled. Your current access is unchanged."
                                 }
                             }
-                        }.buttonStyle(ZovaPrimary()).disabled(busy || !catalogue.canPurchase || store.applePurchases == nil)
+                        }.buttonStyle(ZovaPrimary()).disabled(current || busy || billing["purchase_pending"].bool || billing["provider"].string == "stripe" || !catalogue.canPurchase || store.applePurchases == nil)
                     }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(ZovaDesign.violet.opacity(0.25)))
+                }
+                if appleSubscriber {
+                    Text("Apple confirms the price and billing date. Upgrades take effect immediately; downgrades and monthly/annual switches take effect at renewal. Campaigns stay available until a downgrade takes effect; saved content and history are retained, but campaign publishing then requires Premium.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 if busy { ProgressView("Please wait…").tint(ZovaDesign.violet) }
                 if catalogue.loading { ProgressView("Refreshing Apple plans…") }
@@ -153,11 +198,11 @@ struct PaidPlanChooser: View {
                         guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
                         try await purchases.restore(onStage: { purchaseStage = $0 })
                         purchaseStage = .accountRefresh
-                        try await store.reloadAccount()
+                        try await refreshSubscription()
                         message = store.account["billing"]["active"].bool ? "Access restored." : "No active subscription found."
                     }
                 }.disabled(busy || store.applePurchases == nil)
-                Link("Manage Apple subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                Button("Manage Apple subscription") { showingManagement = true }.disabled(busy)
                 Button("Refresh plans") { catalogue.invalidate() }.disabled(busy || catalogue.operating)
                 }.tint(ZovaDesign.violet)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,12 +211,6 @@ struct PaidPlanChooser: View {
                     Link("Privacy", destination: URL(string: "https://zova-social.com/privacy-policy")!)
                 }.font(.footnote)
                 Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
-                if supportDetails != nil {
-                    Button("Purchase support details") { showingSupport = true }
-                }
-                if checksEnabled, store.applePurchases != nil {
-                    Button("Purchase checks") { showingChecks = true }.disabled(busy || products.isEmpty)
-                }
                 if signOut != nil || deleteAccount != nil {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -201,57 +240,30 @@ struct PaidPlanChooser: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { catalogue.invalidate() }
+            if phase == .active { catalogue.invalidate(); if !busy { run { try await refreshSubscription() } } }
         }
-        .sheet(isPresented: $showingChecks) {
-            if let purchases = store.applePurchases {
-                PurchaseChecksView(purchases: purchases, catalogue: catalogue, previousReport: supportDetails)
-            }
+        .manageSubscriptionsSheet(isPresented: $showingManagement)
+        .onChange(of: showingManagement) { _, shown in
+            if !shown { run { try await refreshSubscription() } }
         }
         .alert("Subscription status", isPresented: $showingResult) {
             Button("OK", role: .cancel) {}
         } message: { Text(message) }
-        .sheet(isPresented: $showingSupport) {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text("These details stay on your phone unless you share them. They contain no account details or payment receipts.")
-                        Text(supportDetails ?? "No purchase attempt recorded.")
-                            .font(.footnote.monospaced()).textSelection(.enabled)
-                        if let supportDetails {
-                            ShareLink("Share support details", item: supportDetails)
-                        }
-                    }.padding()
-                }.navigationTitle("Purchase support")
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSupport = false } } }
-            }.preferredColorScheme(.dark)
-        }
+    }
+
+    private func membershipDate(_ timestamp: Int) -> String {
+        Date(timeIntervalSince1970: Double(timestamp)).formatted(date: .abbreviated, time: .omitted)
     }
 
     private func run(product: Product? = nil, revision: Int? = nil, _ work: @escaping @MainActor () async throws -> Void) {
         guard !busy, catalogue.begin(requireCatalogue: product != nil, revision: revision) else { return }
         busy = true
         message = ""
-        supportDetails = nil
         purchaseStage = .products
         Task { @MainActor in
             defer { busy = false; catalogue.end() }
-            var failure: Error?
-            do { try await work() } catch {
-                failure = error
-                if PurchaseSupportDetails.errorCodes(error).contains(where: { $0.hasPrefix("SKInternalErrorDomain:") }) {
-                    message = "Apple’s purchase service could not complete the request. Open Purchase support details below to help us investigate."
-                } else { message = error.localizedDescription }
-            }
-            supportDetails = PurchaseSupportDetails.report(
-                stage: purchaseStage, error: failure, productID: product?.id,
-                currency: product?.priceFormatStyle.currencyCode ?? Set(products.map { $0.priceFormatStyle.currencyCode }).sorted().joined(separator: ","),
-                storefront: catalogue.country,
-                canMakePayments: AppStore.canMakePayments,
-                version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
-                build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown",
-                os: ProcessInfo.processInfo.operatingSystemVersionString,
-                presentation: product == nil ? "Restore purchases" : "Zova purchase button")
+            do { try await work() }
+            catch { message = error.localizedDescription }
             showingResult = !message.isEmpty
         }
     }

@@ -19,7 +19,7 @@ final class PurchasePresentationUITests: XCTestCase {
         session.storefront = "GBR"
         session.locale = Locale(identifier: "en_GB")
         app = XCUIApplication()
-        app.launchArguments = ["--native-fixture", "--fixture-membership", "--fixture-storekit-checks"]
+        app.launchArguments = ["--native-fixture", "--fixture-membership", "--fixture-storekit"]
         app.launch()
     }
 
@@ -38,53 +38,15 @@ final class PurchasePresentationUITests: XCTestCase {
         XCTAssertTrue(session.allTransactions().isEmpty)
     }
 
-    func testAppleProductViewShowsConfirmationBeforeCancellation() {
-        let checks = app.buttons["Purchase checks"]
-        XCTAssertTrue(checks.waitForExistence(timeout: 15))
-        for _ in 0..<8 where !checks.isHittable { app.swipeUp() }
-        checks.tap()
-        XCTAssertTrue(app.navigationBars["Purchase checks"].waitForExistence(timeout: 8))
-        let buy = app.buttons["Product View Offer Button"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 15), app.debugDescription)
-        for _ in 0..<5 where !buy.isHittable { app.swipeUp() }
-        buy.tap()
-        cancelAppleConfirmation(name: "Apple ProductView - Apple confirmation")
-        let status = app.staticTexts["purchase-check-status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 10))
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "cancellation"), object: status)], timeout: 10), .completed)
-        XCTAssertTrue(session.allTransactions().isEmpty)
-    }
-
-    func testIsolatedProductViewShowsConfirmationWithoutZovaSession() {
-        app.terminate()
-        app.launchArguments = ["--isolated-purchase-control"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Apple-only purchase test"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Sign in with Apple"].exists)
-        let buy = app.buttons["Product View Offer Button"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 20), app.debugDescription)
-        for _ in 0..<4 where !buy.isHittable { app.swipeUp() }
-        buy.tap()
-        cancelAppleConfirmation(name: "Isolated ID-only ProductView - Apple confirmation")
-        let status = app.staticTexts["isolated-purchase-status"]
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@", "cancellation"), object: status)], timeout: 10), .completed)
-        let observed = app.buttons["Yes, it appeared"]
-        for _ in 0..<4 where !observed.isHittable { app.swipeUp() }
-        observed.tap()
-        XCTAssertTrue(session.allTransactions().isEmpty)
+    func testLaunchPaywallExplainsPlansWithoutDiagnostics() {
+        XCTAssertTrue(app.staticTexts["Choose your plan"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Single posts only. One brand. Up to 100 posts a month. Campaigns require Premium."].exists)
+        XCTAssertTrue(app.staticTexts["Single posts and Campaigns. Two brands. Up to 250 posts a month."].exists)
+        XCTAssertFalse(app.buttons["Purchase checks"].exists)
+        XCTAssertFalse(app.buttons["Purchase support details"].exists)
+        XCTAssertFalse(app.staticTexts["Apple-only purchase test"].exists)
         let capture = XCTAttachment(screenshot: app.screenshot())
-        capture.name = "Isolated cancellation and tester observation"; capture.lifetime = .keepAlways; add(capture)
-    }
-
-    func testInterruptedControlBlocksAnotherPurchaseOnLaunch() {
-        app.terminate()
-        app.launchArguments = ["--isolated-purchase-control", "-zova.isolatedPurchase.inFlight", "YES"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["isolated-purchase-locked"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Product View Offer Button"].exists)
-        XCTAssertTrue(app.buttons["Open Zova normally"].exists)
+        capture.name = "Clean launch paywall"; capture.lifetime = .keepAlways; add(capture)
     }
 
     private func cancelAppleConfirmation(name: String) {
@@ -95,18 +57,6 @@ final class PurchasePresentationUITests: XCTestCase {
         let shown = close.waitForExistence(timeout: 15)
         let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         capture.name = name; capture.lifetime = .keepAlways; add(capture)
-        if !shown, app.alerts["Subscription status"].exists {
-            app.alerts["Subscription status"].buttons["OK"].tap()
-            let details = app.buttons["Purchase support details"]
-            for _ in 0..<8 where !details.isHittable { app.swipeUp() }
-            if details.isHittable {
-                details.tap()
-                XCTAssertTrue(app.navigationBars["Purchase support"].waitForExistence(timeout: 5))
-                let diagnostic = XCTAttachment(string: app.debugDescription)
-                diagnostic.name = "Local StoreKit failure details"; diagnostic.lifetime = .keepAlways; add(diagnostic)
-                print(app.debugDescription)
-            }
-        }
         XCTAssertTrue(shown, app.debugDescription + "\n" + springboard.debugDescription)
         XCTAssertEqual(springboard.buttons["footer"].label, "Subscribe")
         XCTAssertTrue(springboard.staticTexts["For testing purposes only. You will not be charged for confirming this purchase."].exists)

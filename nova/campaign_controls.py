@@ -10,7 +10,7 @@ from pydantic import Field
 from sqlalchemy import select, update
 
 from . import ai, ai_consent, allowances, media_inspection, performance
-from .campaigns import Brief, Revision, RevisionNote, premium, has_campaign_access, parse_posts, repeats_caption, replace, spec
+from .campaigns import Brief, Revision, RevisionNote, premium, reader, has_campaign_access, parse_posts, repeats_caption, replace, spec
 from .campaign_review import current_plan, dates
 from .db import (Brand, Campaign, ContentSeries, Draft, MediaAsset, Publication, PublishReview,
                  ScheduledPost, SeriesOccurrence, User, get_db, get_preferences, utcnow)
@@ -103,7 +103,9 @@ class Control(Revision):
 
 
 @router.post('/api/campaigns/{cid}/control')
-def control(cid: int, body: Control, uid=Depends(premium), db=Depends(get_db)):
+def control(cid: int, body: Control, uid=Depends(reader), db=Depends(get_db)):
+    if body.action != "pause" and not has_campaign_access(db, uid):
+        raise HTTPException(402, "Campaign actions require Premium. Your saved content is retained.")
     row = owned(db, Campaign, uid, cid)
     claim(db, row, body.revision)
     view = current_plan(db, row)

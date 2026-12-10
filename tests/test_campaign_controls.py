@@ -220,6 +220,8 @@ def test_controls_reject_stale_snapshot_and_cross_workspace(plan,monkeypatch):
         brand=Brand(user_id=uid,name='Other');db.add(brand);db.commit();bid=brand.id
     assert client.post(base+'/control',headers={'X-Zova-Brand':str(bid)},json=body).status_code==404
     monkeypatch.setattr(allowances,'tier',lambda db,u:None)
+    assert client.post(base+'/control',json=body).status_code==409  # Stale pause still fails.
+    body['action']='resume'
     assert client.post(base+'/control',json=body).status_code==402
 
 

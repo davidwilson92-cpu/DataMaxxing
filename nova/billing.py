@@ -110,6 +110,7 @@ def _url(value,host):
 
 
 def _locked(db,user_id):
+    db.execute(update(User).where(User.id==user_id).values(updated_at=User.updated_at))
     key=f'{user_id}:{mode()}'
     if not db.get(BillingAccount,key):
         user=db.get(User,user_id)
@@ -166,8 +167,12 @@ def create_checkout(db,user,base_url,plan='monthly'):
     if os.environ.get('EMAIL_VERIFICATION_REQUIRED_FOR_CHECKOUT','false').lower()=='true' and not user.email_verified_at:
         raise ValueError('Verify your email in Account before starting checkout. Your saved work and current access are unchanged.')
     row=_locked(db,user.id)
-    from .membership import account_access
-    if account_access(db, user).get('provider') == 'apple':
+    from .membership import apple_scope, refresh_apple
+    refresh_apple(db, user)
+    row=_locked(db,user.id)
+    apple=db.get(BillingAccount,f'{user.id}:{apple_scope(db,user)}')
+    if apple and (apple.purchase_pending or apple.apple_state == 'billing_retry' or
+                  (apple.status in {'active','trialing'} and apple.period_end and apple.period_end > time.time())):
         raise ValueError('Manage your existing subscription in your Apple account.')
     if not row.customer_id:
         customer=_request('POST','/customers',{'metadata[user_id]':str(user.id)},f'zova-customer-{row.key}')

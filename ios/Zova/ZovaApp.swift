@@ -7,23 +7,13 @@ struct ZovaApp: App {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--test-launch-screen") {
                 LaunchScreenTestHost()
-            } else if ProcessInfo.processInfo.arguments.contains("--isolated-purchase-control") {
-                PurchaseControlRoot()
             } else {
-                launchRoot
+                NativeProductRoot()
             }
             #else
-            launchRoot
+            NativeProductRoot()
             #endif
         }
     }
 
-    @ViewBuilder private var launchRoot: some View {
-        if PurchaseControlGate.enabled(server: ZovaConfiguration.bundled.base,
-            buildSetting: Bundle.main.object(forInfoDictionaryKey: "ZovaPurchaseControl") as? String) {
-            PurchaseControlRoot()
-        } else {
-            NativeProductRoot()
-        }
-    }
 }

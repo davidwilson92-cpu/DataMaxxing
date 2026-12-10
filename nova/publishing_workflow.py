@@ -222,6 +222,12 @@ def dispatch(db,publication,payload,publisher=publish_platform):
             Publication.status=='publishing',Publication.result_json==attempt_result,
         ).values(status=status,result_json=json.dumps(result),updated_at=utcnow()).execution_options(synchronize_session=False)).rowcount==1
     # Fail before the provider call if the exact reviewed connection/media no longer exists.
+    from .series import draft_access_error
+    blocked = draft_access_error(db, publication.user_id, publication.draft_id)
+    if blocked:
+        if not save_attempt('failed', {'error': blocked}): db.rollback(); return
+        allowances.finish(db, f'publication:{publication.id}', False)
+        db.commit(); db.refresh(publication); return
     try:
         conn=selected_connection(db,publication.user_id,publication.platform,target['connection_id'])
         if conn.account_id!=target['account_id']:raise RuntimeError('Account changed')

@@ -1,3 +1,7 @@
+## 10 December 2026 — clean paid-launch candidate (validation in progress)
+
+Owner requested Basic single posts / Premium Campaigns, duplicate-billing prevention and removal of the build39 diagnostics. See docs/beta/PAID_LAUNCH_20261210.md. Build39 normal Sandbox purchase, relaunch and Restore succeeded on paid staging; this does not certify the new candidate or production. Current work adds signed renewal preferences, existing-provider and pending-checkout guards, campaign/series dispatch checks, retained downgrade history and a clean TestFlight workflow. Four additive billing columns preserve old data. Public release stays MANUAL; production enforcement and live charges remain disabled. Required full application/PostgreSQL/native/archive checks and final device acceptance remain explicit gates. All 79 register entries retained.
+
 # Native QA fixes — build 13 Testing internally and externally
 
 ## LinkedIn setup continuation — 28 October 2026

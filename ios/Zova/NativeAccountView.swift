@@ -207,7 +207,7 @@ struct NativeGuideView: View {
     @Environment(\.dismiss) var dismiss
     var introduction = false
     @State private var page = 0
-    private let steps = [("square.and.pencil", "Start with an idea", "Choose your platforms, add photos or video, and tell Zova what you want to post."), ("sparkles", "Make it yours", "Edit the proposed caption directly. Next move offers ideas shaped by your strategy, voice and available results."), ("calendar", "You choose what goes live", "Review the account, content and settings. Publish now or pick a time. Saved work lives in Schedule.")]
+    private let steps = [("square.and.pencil", "Start with an idea", "Basic includes single-post creation and scheduling. Premium also includes Campaign creation and automation. Choose your platforms, add photos or video, and tell Zova what you want to post."), ("sparkles", "Make it yours", "Edit the proposed caption directly. Next move offers ideas shaped by your strategy, voice and available results."), ("calendar", "You choose what goes live", "Review the account, content and settings. Publish now or pick a time. Saved work lives in Schedule.")]
     var body: some View {
         ScrollView { VStack(alignment: .leading, spacing: 24) {
             NativeSheetHeader(title: introduction ? "Welcome to Studio" : "Guide")

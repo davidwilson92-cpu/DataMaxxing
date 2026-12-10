@@ -59,8 +59,8 @@ struct NativeCampaignView: View {
             } else {
             Form {
                 if locked {
-                    Section("Premium") {
-                        Text("Plan a series of posts with Premium.")
+                    Section("Campaigns · Premium") {
+                        Text("Basic includes single posts. Upgrade to Premium to create and automate Campaigns. Saved campaign content and history are retained when you downgrade.")
                         if store.account["billing"]["native_purchases"].bool && store.account["billing"]["provider"].string != "stripe" {
                             Button("Upgrade to Premium") { showPlans = true }
                                 .sheet(isPresented: $showPlans, onDismiss: {
@@ -73,6 +73,20 @@ struct NativeCampaignView: View {
                                 }
                         } else {
                             Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
+                        }
+                    }
+                    if !campaigns.isEmpty {
+                        Section("Saved campaigns") {
+                            ForEach(campaigns, id: \.["id"].int) { row in
+                                NavigationLink(campaignName(row)) {
+                                    List {
+                                        Text("Read only. Campaign actions and publishing require Premium.")
+                                        ForEach(Array(row["posts"].array.enumerated()), id: \.offset) { _, post in
+                                            VStack(alignment: .leading) { Text(post["platform"].string.capitalized).font(.headline); Text(post["caption"].string) }
+                                        }
+                                    }.navigationTitle(campaignName(row))
+                                }
+                            }
                         }
                     }
                 } else if ready {
@@ -91,7 +105,7 @@ struct NativeCampaignView: View {
             .background(Color.white).preferredColorScheme(.light).tint(ZovaDesign.purple)
             .buttonStyle(.borderless)
             .disabled(working)
-            .navigationTitle(current.isNull ? "Campaigns" : campaignName(current))
+            .navigationTitle(locked ? "Campaigns · Premium" : current.isNull ? "Campaigns" : campaignName(current))
             .alert("Campaign name", isPresented:$renaming) {
                 TextField("Name",text:$newName)
                 Button("Cancel",role:.cancel) {}
