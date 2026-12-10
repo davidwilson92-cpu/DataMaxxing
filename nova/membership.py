@@ -290,7 +290,8 @@ def reconcile_in_scope(db, signed, scope, verifier, client, expected_user=None):
         raise HTTPException(409, 'This sandbox purchase is not enabled for this account.')
     row = apple_account(db, user, scope)
     sync_apple(db, row, original.originalTransactionId, verifier, client)
-    row.purchase_pending = False
+    if row.status in {'active', 'trialing'} and row.period_end and row.period_end > time.time():
+        row.purchase_pending = False
     db.commit()
 
 

@@ -77,15 +77,26 @@ struct NativeSeriesView: View {
     @State private var future = false
     @State private var occurrenceTimezone = ""
     @State private var resultNote = ""
+    @State private var showingPlans = false
+    private var premiumLocked: Bool {
+        store.account["billing"]["tier"].string == "basic" ||
+        (store.account["billing"]["required"].bool && store.account["billing"]["tier"].string != "premium")
+    }
     var body: some View {
         ScrollView { VStack(alignment: .leading, spacing: 20) {
             NativeSheetHeader(title: "Recurring posts")
             if store.busy { ProgressView() }
             if !resultNote.isEmpty { Text(resultNote).font(.callout) }
-            if building { builder }
+            if premiumLocked {
+                Text("Recurring posts · Premium").font(.headline)
+                Text("Basic includes single posts. Upgrade for Campaigns and recurring automation. Your existing content stays saved.")
+                if store.account["billing"]["provider"].string == "stripe" {
+                    Text("Manage your existing plan in Zova web Billing.")
+                } else { Button("Explore Premium") { showingPlans = true }.buttonStyle(ZovaPrimary()) }
+            } else if building { builder }
             else { Button("Plan a series from this draft") { building = true; preview = .null }.buttonStyle(ZovaPrimary()).disabled(store.draft.id == nil || store.draft.brief.isEmpty) }
             if store.draft.id == nil { Text("Open a draft in Studio first to use it as a series template.").font(.caption).foregroundStyle(.secondary) }
-            if !repeatReview.isNull {
+            if !repeatReview.isNull && !premiumLocked {
                 Text("Review repeat schedule").font(.headline)
                 Text(repeatReview["note"].string).font(.callout)
                 ForEach(Array(repeatReview["occurrences"].array.enumerated()), id: \.offset) { _, review in NativeReviewSnapshot(snapshot: review["snapshot"]) }
@@ -98,6 +109,7 @@ struct NativeSeriesView: View {
             }
             ForEach(store.series, id: \.["id"].int) { series in seriesCard(series) }
         }.padding(20) }.preferredColorScheme(.light).task { run { try await reload() } }.interactiveDismissDisabled(store.busy)
+            .sheet(isPresented: $showingPlans) { PaidPlanChooser(store: store) }
             .sheet(isPresented: Binding(get: { !occurrence.isNull }, set: { if !$0 { occurrence = .null } })) {
                 VStack(alignment: .leading, spacing: 20) {
                     NativeSheetHeader(title: "Move occurrence")
@@ -141,10 +153,10 @@ struct NativeSeriesView: View {
             Text(series["status"].string.capitalized + " · " + series["spec"]["timezone"].string).font(.caption)
             if series["status"].string != "cancelled" {
                 HStack {
-                    Button(series["status"].string == "paused" ? "Resume" : "Pause") { change(series, series["status"].string == "paused" ? "resume" : "pause") }
+                    Button(series["status"].string == "paused" ? "Resume" : "Pause") { change(series, series["status"].string == "paused" ? "resume" : "pause") }.disabled(premiumLocked && series["status"].string == "paused")
                     Button("Cancel series", role: .destructive) { change(series, "cancel") }
                 }
-                if series["status"].string == "active" && series["spec"]["mode"].string == "repeat" {
+                if !premiumLocked && series["status"].string == "active" && series["spec"]["mode"].string == "repeat" {
                     Button("Review repeat schedule") { run { repeatID = series["id"].int; repeatReview = try await store.request("/api/series/\(repeatID)/review", method: "POST", body: .object(["revision": series["revision"]])) } }
                 }
             }
@@ -156,9 +168,9 @@ struct NativeSeriesView: View {
                             Button(item["draft_id"].int > 0 ? "Open draft" : "Start draft") { run {
                                 let reply = item["draft_id"].int > 0 ? JSONValue.object(["draft_id": item["draft_id"]]) : try await store.request("/api/series/occurrences/\(item["id"].int)/draft", method: "POST", body: .object([:]))
                                 try await store.openDraft(reply["draft_id"].int); dismiss()
-                            } }
+                            } }.disabled(premiumLocked && item["draft_id"].int == 0)
                             Menu("More") {
-                                Button("Change time") { occurrence = item; occurrenceRevision = series["revision"].int; occurrenceTimezone = series["spec"]["timezone"].string; movedDate = ProductLinks.date(item["due_at"].string) ?? Date(); future = false }
+                                Button("Change time") { occurrence = item; occurrenceRevision = series["revision"].int; occurrenceTimezone = series["spec"]["timezone"].string; movedDate = ProductLinks.date(item["due_at"].string) ?? Date(); future = false }.disabled(premiumLocked)
                                 Button("Cancel occurrence", role: .destructive) { run { _ = try await store.request("/api/series/occurrences/\(item["id"].int)/cancel", method: "POST", body: .object(["revision": series["revision"]])); try await reload() } }
                             }
                         }.font(.caption)

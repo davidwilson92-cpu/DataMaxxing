@@ -124,7 +124,7 @@ struct PaidPlanChooser: View {
                 }
                 if billing["active"].bool {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Current plan: " + billing["tier"].string.capitalized).font(.headline)
+                        Text("Current plan: " + (appleSubscriber ? planName(billing["product_id"].string) : billing["tier"].string.capitalized)).font(.headline)
                         if billing["provider"].string == "stripe" {
                             Text("Your subscription is managed on the web. Manage it in Zova Billing; do not start another subscription here.")
                         } else {
@@ -155,7 +155,7 @@ struct PaidPlanChooser: View {
                         Text(product.id.contains(".premium.") ? "Premium" : "Basic").font(.title2.bold())
                         Text(product.id.contains(".premium.") ? "Single posts and Campaigns. Two brands. Up to 250 posts a month." : "Single posts only. One brand. Up to 100 posts a month. Campaigns require Premium.").foregroundStyle(.secondary)
                         Text("\(product.displayPrice) / \(unit)").font(.title.bold())
-                        Text(trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
+                        Text(current && !billing["renewing"].bool ? "Renewal is off. Access continues until " + membershipDate(billing["expires"].int) + "." : trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
                                    : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Button(current ? "Current plan" : appleSubscriber ? "Change plan with Apple" : trial ? "Start 7-day free trial" : "Subscribe") {
@@ -185,7 +185,7 @@ struct PaidPlanChooser: View {
                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(ZovaDesign.violet.opacity(0.25)))
                 }
                 if appleSubscriber {
-                    Text("Apple confirms the price and billing date. Upgrades take effect immediately; downgrades and monthly/annual switches take effect at renewal. Campaigns stay available until a downgrade takes effect; saved content and history are retained, but campaign publishing then requires Premium.")
+                    Text("Apple confirms the price and billing date. Upgrades take effect immediately; downgrades and monthly/annual changes within the same plan take effect at renewal. After a downgrade, campaign content stays saved; campaign actions and publishing require Premium.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 if busy { ProgressView("Please wait…").tint(ZovaDesign.violet) }
@@ -227,6 +227,7 @@ struct PaidPlanChooser: View {
                 .preferredColorScheme(.dark)
                 .navigationTitle("Your subscription").navigationBarTitleDisplayMode(.inline)
         }.task {
+            if appleSubscriber { annual = billing["product_id"].string.hasSuffix(".annual") }
             guard let purchases = store.applePurchases else {
                 message = "Purchases are temporarily unavailable. Please try again."
                 return

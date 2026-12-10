@@ -74,6 +74,7 @@ def template_context(request: Request, user: User | None = None, **kwargs: Any) 
         from .membership import account_access
         with SessionLocal() as db:
             access = account_access(db, user)
+        kwargs['premium_features_locked'] = access.get('tier') != 'premium'
         if access['status'] == 'trialing':
             end = datetime.fromtimestamp(access['expires'], timezone.utc)
             if end - datetime.now(timezone.utc) <= timedelta(hours=48):

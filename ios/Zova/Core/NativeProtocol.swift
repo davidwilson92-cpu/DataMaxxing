@@ -23,9 +23,13 @@ struct ZovaConfiguration {
     let base: URL
     var callback: URL { base.appendingPathComponent("mobile/callback") }
     init(base: URL) throws {
+        var allowedHosts = ["zova-social.com"]
+        #if DEBUG || ZOVA_STAGING
+        allowedHosts.append("zova-social-paid-staging.onrender.com")
+        #endif
         guard base.scheme == "https", base.user == nil, base.password == nil,
               base.port == nil, base.query == nil, base.fragment == nil,
-              ["zova-social.com", "zova-social-paid-staging.onrender.com"].contains(base.host?.lowercased() ?? ""),
+              allowedHosts.contains(base.host?.lowercased() ?? ""),
               base.path.isEmpty || base.path == "/" else { throw ZovaFailure.unsafeURL }
         self.base = base
     }

@@ -276,6 +276,7 @@ def review_repeat(series_id:int,body:RepeatReview,request:Request,db=Depends(get
     from .db import SeriesApproval
     from .publishing_workflow import prepare_review
     uid=current_user(request).id;s=owned(db,ContentSeries,uid,series_id)
+    require_series_access(db, uid)
     spec=json.loads(s.spec_json)
     if spec['mode']!='repeat' or s.status!='active' or s.revision!=body.revision:raise HTTPException(409,'Only an active, unchanged repeat series can be reviewed together. Fresh drafts need individual review.')
     snapshots=[]
@@ -305,6 +306,7 @@ def confirm_repeat(series_id:int,body:RepeatConfirm,request:Request,db=Depends(g
     from .db import SeriesApproval
     from .publishing_workflow import confirm_review
     uid=current_user(request).id;s=owned(db,ContentSeries,uid,series_id)
+    require_series_access(db, uid)
     approval=db.scalar(select(SeriesApproval).where(SeriesApproval.series_id==s.id,SeriesApproval.token==body.token,SeriesApproval.user_id==uid))
     if not approval or approval.expires_at.replace(tzinfo=timezone.utc)<=utcnow():raise HTTPException(409,'Review expired. Review the repeat schedule again.')
     results=[]

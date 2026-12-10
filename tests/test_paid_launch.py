@@ -75,6 +75,9 @@ def test_expired_subscription_can_restart_without_duplicate_delivery(monkeypatch
     client, uid, apple, tx, item = subscriber(monkeypatch)
     item.status=2
     assert client.post('/api/native/subscription/prepare',json={'product_id':membership.PREFIX+'basic.annual'}).status_code == 200
+    # A delayed expired delivery must not clear a newer, unresolved purchase intent.
+    assert client.post('/api/native/subscription/transaction',json={'transaction':tx}).status_code == 200
+    assert client.get('/api/native/account').json()['billing']['purchase_pending']
     item.status=1
     for _ in range(2):
         assert client.post('/api/native/subscription/transaction',json={'transaction':tx}).status_code == 200
