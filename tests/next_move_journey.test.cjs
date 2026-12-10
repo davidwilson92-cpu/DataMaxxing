@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function setup(){
- const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:false,open:false,disabled:false,focus(){},showModal(){this.open=true},addEventListener(){},setAttribute(){}});return nodes.get(id);};
+ const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',dataset:{},hidden:false,open:false,disabled:false,focus(){},showModal(){this.open=true},addEventListener(){},setAttribute(){}});return nodes.get(id);};
  const calls=[],navigations=[];let busy=false;
  const c=vm.createContext({document:{getElementById:node,querySelector:()=>null,querySelectorAll:()=>[]},headers:{},esc:x=>String(x||''),platformName:x=>x,console,location:{assign:x=>{assert.equal(busy,false,'Clear busy state before navigation to avoid the unsaved-work warning');navigations.push(x)}},window:{zovaWorkspaceUrl:x=>x+'&workspace=7'},sendingMessage:false,mediaUploading:false,studioLoading:false,workspaceEpoch:1,saveDraftNow:async()=>{},studioBusy:value=>{busy=value}});
  vm.runInContext(fs.readFileSync('nova/static/strategy.js','utf8'),c);

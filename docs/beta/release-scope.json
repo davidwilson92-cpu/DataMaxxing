@@ -300,7 +300,7 @@
     "tests/ios_shell_client.cjs": "10771d42cb409464cfe3bab8228c1ad28682282b62aa59620f90c1b68d0ab82f",
     "tests/mobile_connect_client.test.cjs": "5693f358ffab98f1c0a972bf42953d9240c290de02a561c271e8e93b3645a1b5",
     "tests/next_move_focus_browser.cjs": "c2c8dd6411d6d744d3572db0564c7206875d02509f18ae89ac09cedf23df9e76",
-    "tests/next_move_journey.test.cjs": "3fac4a97e3d63250ca2946e72d982031208a0ce917fdb3cd6a51b20aa0502086",
+    "tests/next_move_journey.test.cjs": "745b2a585379ab164a77a7a1911400153c8f0cb69f918aebfd9ac7ae5dc31450",
     "tests/next_move_revision.test.cjs": "26ba2c875bc5613b6d5e0201bfa76e420ce09fd99947ce09e1998787db79fc74",
     "tests/schedule_agenda.test.cjs": "51804302a9b35980f91a4a3ff7f61a31039c735e141208c7ea68e7ab2b6dac4f",
     "tests/security_forms_client.test.cjs": "e84599cca1adf294265a936b8b6e42bc034ed5e5cfe960e2d354019ce6b00a9b",
