@@ -71,7 +71,7 @@
     "ios/Zova/ZovaAccountForm.swift": "ea4465730774db5a0bdac92e4d38b1ecbb2295a9af3d0f42eab4fda099416eff",
     "ios/Zova/ZovaApp.swift": "41463d3e8449cd3f8ace615287a02ae47bc12dff8372aaf78a1959464edf5707",
     "ios/Zova/ZovaLaunchScreen.swift": "833a7c43560cd5b647594e8b7f50ed2a92a52f9f19ee514d788a512fe955bfe0",
-    "ios/ZovaTests/NativeProductSafetyTests.swift": "8fb6e9a9270ff84d62b177f5cd16f9dccf7d747da78da26115cba8459e737772",
+    "ios/ZovaTests/NativeProductSafetyTests.swift": "55e04e4698b87b94ee205dc3752ed1e988f8df24c0f5d799c018d85c0a83a48d",
     "ios/ZovaTests/NativeProtocolTests.swift": "dd97398e10712c8c913c04467186a3dc28ac0d2e0e1f1e1a690cb7f064056b6a",
     "ios/ZovaTests/NativeUpgradeTests.swift": "213211b0f3ab18b5d52755ce345bc93b1cb37eab2d3f15e3951c85f9bfaf0a4a",
     "ios/ZovaTests/ProductContractTests.swift": "9ce866917a5630e7129185932a518575c7d931fa02340055a294f46102ef201a",

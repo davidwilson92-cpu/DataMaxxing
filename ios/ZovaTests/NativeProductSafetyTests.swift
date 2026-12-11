@@ -155,7 +155,7 @@ final class NativeProductSafetyTests: XCTestCase {
         XCTAssertFalse(store.showIntro)
     }
 
-    func testCampaignAndSubscriptionLatencyAgainstSerialBaseline() async throws {
+    func testCampaignAndSubscriptionLatencyAgainstPreviousRequestPattern() async throws {
         let service = try api(), store = ProductStore(api: service)
         try await store.start()
         ProductTestTransport.respond = { request in
@@ -177,10 +177,16 @@ final class NativeProductSafetyTests: XCTestCase {
             XCTAssertFalse(overview.campaigns.isEmpty)
             campaignAfter.append(Date().timeIntervalSince(start)*1000)
             start = Date()
-            for _ in 0..<2 {
+            // The previous two foreground handlers could overlap. Compare two
+            // concurrent refresh+account chains with the shared refresh, rather
+            // than exaggerating latency by serialising all four old requests.
+            @MainActor func previousRefresh() async throws {
                 _ = try await store.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
                 try await store.reloadAccount()
             }
+            async let previousA: Void = previousRefresh()
+            async let previousB: Void = previousRefresh()
+            try await previousA; try await previousB
             billingBefore.append(Date().timeIntervalSince(start)*1000)
             start = Date()
             async let a: Void = store.refreshSubscription()
@@ -190,7 +196,7 @@ final class NativeProductSafetyTests: XCTestCase {
         }
         print("ZOVA_PERFORMANCE controlled_120ms_transport campaign_before=\(campaignBefore) campaign_after=\(campaignAfter) billing_before=\(billingBefore) billing_after=\(billingAfter)")
         XCTAssertLessThan(campaignAfter.reduce(0,+), campaignBefore.reduce(0,+)*0.7)
-        XCTAssertLessThan(billingAfter.reduce(0,+), billingBefore.reduce(0,+)*0.4)
+        XCTAssertLessThan(billingAfter.reduce(0,+), billingBefore.reduce(0,+)*0.7)
     }
 
     func testParallelCampaignReadRetainsHistoryForBasic() async throws {
