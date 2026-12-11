@@ -7,8 +7,7 @@ from test_account_integrity import account
 
 def test_question_uses_selected_30_day_window_and_preserves_unknowns(monkeypatch):
     module=importlib.import_module('nova.app')
-    monkeypatch.setattr(module,'analytics_for_user',lambda *args: {'x':{'connected':True,'followers':None}})
-    monkeypatch.setattr(module,'recent_posts_for_user',lambda *args,**kwargs:{'posts':[{'platform':'x','created_at':(utcnow()-timedelta(days=14)).isoformat(),'likes':9,'comments':None,'shares':None,'views':20}]})
+    monkeypatch.setattr(module, 'performance_for_user', lambda *a, **k: ({'x':{'connected':True,'followers':None}}, {'posts':[{'platform':'x','created_at':(utcnow()-timedelta(days=14)).isoformat(),'likes':9,'comments':None,'shares':None,'views':20}]}))
     client,*_=account()
     response=client.post('/api/insights',json={'question':'How many likes?','days':30})
     assert response.status_code==200

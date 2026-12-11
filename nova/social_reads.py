@@ -29,7 +29,7 @@ def signature(conn):
     return hashlib.sha256(repr(values).encode()).hexdigest()
 
 
-def read_accounts(db, uid, *, kind, quick=False, refresh=False):
+def read_accounts(db, uid, *, kind, quick=False, refresh=False, deferred=False):
     from .social import access_token, connection_for, follower_count, json_meta, _recent_posts
     brand = db.info.get('brand_id', 0) if db is not None else 0
     activity = db.scalar(select(func.max(Activity.updated_at)).where(
@@ -77,24 +77,27 @@ def read_accounts(db, uid, *, kind, quick=False, refresh=False):
             # Preserve partial results if one provider's renewal or credential
             # cannot be read. No credential/error payload reaches logs or clients.
             unavailable.append(platform)
-    observations = {}
-    for platform, cid, stamp, future in pending:
-        try:
-            observations[platform] = future.result(timeout=max(0.01, deadline-time.monotonic()))
-        except Exception:
-            future.cancel()
-            unavailable.append(platform)
-    if db is not None and pending:
-        # A disconnect, account replacement, revocation or rotation during a slow
-        # provider call invalidates even a successful response or old cache hit.
-        current = {row.platform: row for row in db.execute(select(
-            SocialConnection.platform, *[getattr(SocialConnection, field) for field in _fields]
-        ).join(User, User.id == SocialConnection.user_id).where(
-            SocialConnection.user_id == uid, SocialConnection.brand_id == brand,
-            SocialConnection.active.is_(True), User.active.is_(True)).order_by(SocialConnection.id))}
-        for platform, cid, stamp, _ in pending:
-            if platform not in current or current[platform].id != cid or signature(current[platform]) != stamp:
-                observations.pop(platform, None)
-                if platform not in unavailable:
-                    unavailable.append(platform)
-    return observations, unavailable
+    def collect():
+        observations = {}
+        for platform, cid, stamp, future in pending:
+            try:
+                observations[platform] = future.result(timeout=max(0.01, deadline-time.monotonic()))
+            except Exception:
+                future.cancel()
+                unavailable.append(platform)
+        if db is not None and pending:
+            # A disconnect, account replacement, revocation or rotation during a slow
+            # provider call invalidates even a successful response or old cache hit.
+            current = {row.platform: row for row in db.execute(select(
+                SocialConnection.platform, *[getattr(SocialConnection, field) for field in _fields]
+            ).join(User, User.id == SocialConnection.user_id).where(
+                SocialConnection.user_id == uid, SocialConnection.brand_id == brand,
+                SocialConnection.active.is_(True), User.active.is_(True)).order_by(SocialConnection.id))}
+            for platform, cid, stamp, _ in pending:
+                if platform not in current or current[platform].id != cid or signature(current[platform]) != stamp:
+                    observations.pop(platform, None)
+                    if platform not in unavailable:
+                        unavailable.append(platform)
+        return observations, unavailable
+
+    return collect if deferred else collect()

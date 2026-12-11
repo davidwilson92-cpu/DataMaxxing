@@ -45,7 +45,12 @@ final class NativeProductSession: ObservableObject {
             try? KeychainVault.clear(); UserDefaults.standard.set(true, forKey: "zova-installed")
         }
         guard (try? KeychainVault.load()) != nil else { phase = .signedOut; return }
-        do { try await api.ensureAvailable(); try await store.start(); phase = .product }
+        do {
+            async let available: Void = api.ensureAvailable()
+            try await store.start()
+            try await available
+            phase = .product
+        }
         catch ZovaFailure.signInRequired { await reauthenticate() }
         catch { message = error.localizedDescription; phase = .retryConnection }
     }

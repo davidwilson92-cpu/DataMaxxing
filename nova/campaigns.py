@@ -3,9 +3,9 @@ import json
 from datetime import datetime
 from difflib import SequenceMatcher
 import re
-from typing import Literal
+from typing import Literal, Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field, PositiveInt
 from sqlalchemy import select, update
 
@@ -84,9 +84,17 @@ def replace(db, row, revision, data):
 
 
 @router.get('/api/campaigns')
-def listing(uid=Depends(reader), db=Depends(get_db)):
-    return [result(row) for row in db.scalars(select(Campaign).where(Campaign.user_id == uid)
-                                              .order_by(Campaign.id.desc()))]
+def listing(uid=Depends(reader), db=Depends(get_db),
+            limit: Annotated[int | None, Query(ge=1, le=100)] = None,
+            before: Annotated[int | None, Query(ge=1)] = None):
+    # Old clients retain their contract; new clients bound the initial payload.
+    # Stable ID cursors avoid skipping saved work if a new campaign is inserted.
+    query = select(Campaign).where(Campaign.user_id == uid).order_by(Campaign.id.desc())
+    if before is not None:
+        query = query.where(Campaign.id < before)
+    if limit is not None:
+        query = query.limit(limit)
+    return [result(row) for row in db.scalars(query)]
 
 
 class Unfinished(BaseModel):

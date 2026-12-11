@@ -1382,6 +1382,7 @@ def api_analytics(request:Request,db:Session=Depends(get_db)):
     user=current_user(request); view,_=_performance_view(db,user.id); return {**view["platforms"],"_summary":view["summary"],"_note":view["note"]}
 
 from .analytics_view import dashboard as _analytics_dashboard
+from .social import performance_for_user
 
 def _performance_view(db, uid, days=7, refresh=False):
     from .performance import connection_stamp
@@ -1394,8 +1395,7 @@ def _performance_view(db, uid, days=7, refresh=False):
         return sorted((row.platform, row.id, row.account_id, row.scope,
                        json_meta(row).get('connection_health') == 'reconnect') for row in rows)
     before = identity(connections())
-    accounts = analytics_for_user(db, uid, True, refresh)
-    feed = recent_posts_for_user(db, uid, limit=30, refresh=refresh)
+    accounts, feed = performance_for_user(db, uid, refresh=refresh)
     after = connections()
     if before != identity(after):
         raise HTTPException(409, 'Your social connections changed. Refresh results to use the current accounts.')

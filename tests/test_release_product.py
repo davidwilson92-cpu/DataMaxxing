@@ -103,8 +103,7 @@ def test_analytics_window_and_missing_values_are_truthful():
 
 def test_dashboard_refresh_stores_evidence_for_same_brand(monkeypatch):
     client,uid,*_=account()
-    monkeypatch.setattr(app_module,'analytics_for_user',lambda *a:{'instagram':{'connected':True}})
-    monkeypatch.setattr(app_module,'recent_posts_for_user',lambda *a,**k:{'posts':view()['top_posts']})
+    monkeypatch.setattr(app_module, 'performance_for_user', lambda *a, **k: ({'instagram':{'connected':True}}, {'posts':view()['top_posts']}))
     assert client.get('/api/analytics/dashboard?days=30').status_code==200
     with SessionLocal() as db:
         assert performance.context(db,uid)['available'] is True
@@ -148,8 +147,7 @@ def test_recommendation_evidence_age_cannot_be_refreshed_by_new_snapshot(monkeyp
 
 def test_nonfinite_provider_metrics_do_not_break_dashboard_response(monkeypatch):
     client,*_=account()
-    monkeypatch.setattr(app_module,'analytics_for_user',lambda *a:{'instagram':{'connected':True}})
-    monkeypatch.setattr(app_module,'recent_posts_for_user',lambda *a,**k:{'posts':[{'platform':'instagram','text':'Synthetic','created_at':utcnow().isoformat(),'likes':float('nan'),'comments':float('inf'),'shares':False}]})
+    monkeypatch.setattr(app_module, 'performance_for_user', lambda *a, **k: ({'instagram':{'connected':True}}, {'posts':[{'platform':'instagram','text':'Synthetic','created_at':utcnow().isoformat(),'likes':float('nan'),'comments':float('inf'),'shares':False}]}))
     response=client.get('/api/analytics/dashboard')
     assert response.status_code==200
     assert all(response.json()['top_posts'][0][key] is None for key in ('likes','comments','shares'))

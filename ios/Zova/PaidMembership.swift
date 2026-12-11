@@ -58,8 +58,7 @@ struct MembershipRoot: View {
         .task(id: scenePhase) {
             guard scenePhase == .active, store.applePurchases != nil else { return }
             do {
-                _ = try await store.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
-                try await store.reloadAccount()
+                try await store.refreshSubscription()
             } catch { /* Retain verified access only until its existing expiry. */ }
         }
     }
@@ -106,8 +105,7 @@ struct PaidPlanChooser: View {
         return tier + (id.hasSuffix(".annual") ? " · Annual" : " · Monthly")
     }
     @MainActor private func refreshSubscription() async throws {
-        _ = try await store.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
-        try await store.reloadAccount()
+        try await store.refreshSubscription()
     }
 
     var body: some View {

@@ -50,6 +50,15 @@ final class NativeProductFixtures: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        if request.url?.path == "/api/analytics/dashboard", ProcessInfo.processInfo.arguments.contains("--fixture-slow-performance") {
+            delayed = DispatchWorkItem { [weak self] in self?.deliverResponse() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: delayed!)
+            return
+        }
+        deliverResponse()
+    }
+    private var delayed: DispatchWorkItem?
+    private func deliverResponse() {
         if request.url!.path.hasPrefix("/media/") {
             let bytes=Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOssLjCgA0wYRUdtBIAMtMBlN/76J8AAAAASUVORK5CYII=")!
             client?.urlProtocol(self,didReceive:HTTPURLResponse(url:request.url!,statusCode:200,httpVersion:nil,headerFields:["Content-Type":"image/png"])!,cacheStoragePolicy:.notAllowed)
@@ -60,7 +69,7 @@ final class NativeProductFixtures: URLProtocol {
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type":"application/json"].merging(headers) { _, new in new })!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
     }
-    override func stopLoading() { }
+    override func stopLoading() { delayed?.cancel(); delayed = nil }
     static func body(_ request: URLRequest) -> JSONValue {
         var data = request.httpBody ?? Data()
         if data.isEmpty, let stream = request.httpBodyStream {
@@ -91,12 +100,14 @@ final class NativeProductFixtures: URLProtocol {
                                "expires_in": .integer(900)]))
         }
         if path == "/api/v1/auth/apple/challenge" { return ok(.object(["nonce": .string(String(repeating: "n", count: 43))])) }
-        if path.hasPrefix("/api/native/subscription/"), ["prepare", "cancel-intent", "refresh"].contains(path.components(separatedBy: "/").last ?? "") { return ok(.object(["ready": .bool(true)])) }
+        let storeKit = ProcessInfo.processInfo.arguments.contains("--fixture-storekit")
+        let membershipBilling: JSONValue = .object(["required": .bool(true), "active": .bool(false), "native_purchases": .bool(storeKit),
+            "account_token": .string("F0B1B7A2-0AA3-49F6-8DF2-41B9137A1138")])
+        if path == "/api/native/subscription/refresh" { return ok(membershipBilling) }
+        if path.hasPrefix("/api/native/subscription/"), ["prepare", "cancel-intent"].contains(path.components(separatedBy: "/").last ?? "") { return ok(.object(["ready": .bool(true)])) }
         if path == "/api/native/account", ProcessInfo.processInfo.arguments.contains("--fixture-membership") {
-            let storeKit = ProcessInfo.processInfo.arguments.contains("--fixture-storekit")
             return ok(.object(["presentation_version": .integer(1), "profile": .object(["id": .integer(1)]),
-                "billing": .object(["required": .bool(true), "active": .bool(false), "native_purchases": .bool(storeKit),
-                    "account_token": .string("F0B1B7A2-0AA3-49F6-8DF2-41B9137A1138")])]))
+                "billing": membershipBilling]))
         }
         if path == "/api/v1/native-config" { return ok(.object(["enabled": .bool(true), "redirect_uri": .string("https://zova-social.com/mobile/callback")])) }
         if path == "/api/v1/native-handoff" { return ok(.object(["ticket": .string(String(repeating: "t", count: 64))])) }

@@ -29,11 +29,15 @@ def work_summary(db, user_id):
     brand_id = db.info.get('brand_id', 0)
     now = utcnow()
     def count(model, *where):
-        return db.scalar(select(func.count()).select_from(model).where(model.user_id == user_id, model.brand_id == brand_id, *where)) or 0
-    return {
+        return select(func.count()).select_from(model).where(
+            model.user_id == user_id, model.brand_id == brand_id, *where).scalar_subquery()
+    counts = {
         'drafts': count(Draft, Draft.status.in_(('draft','cancelled'))),
         'scheduled': count(ScheduledPost, ScheduledPost.status == 'scheduled', ScheduledPost.scheduled_at >= now, ScheduledPost.scheduled_at < now + timedelta(days=7)),
         'overdue': count(ScheduledPost, ScheduledPost.status == 'scheduled', ScheduledPost.scheduled_at < now - timedelta(minutes=5)),
         'unconfirmed': count(Publication, Publication.status.in_(('unknown','pending','publishing','queued'))),
         'needs_review': count(Draft, Draft.status.in_(('needs_review','failed','partial'))),
     }
+    # One round trip and one statement snapshot; all subqueries retain explicit
+    # owner/brand predicates, including outside request-scoped sessions.
+    return dict(db.execute(select(*(query.label(name) for name, query in counts.items()))).mappings().one())
