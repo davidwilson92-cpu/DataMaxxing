@@ -93,11 +93,13 @@ def test_preview_is_scoped_expires_and_cannot_grant_live_access(monkeypatch):
         assert allowances.tier(db, uid) is None
     assert client.get('/api/campaigns').status_code == 200
     assert 'Build campaign' in client.get('/campaigns').text
-    assert other.get('/api/campaigns').status_code == 402
+    assert other.get('/api/campaigns').json() == []  # Reading retained history never grants actions.
     monkeypatch.setenv('STRIPE_MODE', 'live')
-    assert client.get('/api/campaigns').status_code == 402
+    assert client.get('/api/campaigns').status_code == 200
+    assert client.post('/api/campaigns', json=brief()).status_code == 402
     monkeypatch.setenv('STRIPE_MODE', 'test')
     with SessionLocal() as db:
         db.get(CampaignPreview, uid).expires_at = utcnow()-timedelta(seconds=1)
         db.commit()
-    assert client.get('/api/campaigns').status_code == 402
+    assert client.get('/api/campaigns').status_code == 200
+    assert client.post('/api/campaigns', json=brief()).status_code == 402

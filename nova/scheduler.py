@@ -103,9 +103,11 @@ def process_due(limit: int = 25) -> dict[str, int]:
                 from . import billing
                 from .db import User
                 from .membership import account_access
-                if billing.require_subscription() and not account_access(db, db.get(User, row.user_id))['active']:
+                from .series import draft_access_error
+                blocked = draft_access_error(db, row.user_id, row.draft_id)
+                if blocked or (billing.require_subscription() and not account_access(db, db.get(User, row.user_id))['active']):
                     row.status = 'failed'
-                    row.error = 'Subscription ended before publication. Resubscribe and reschedule your draft.'
+                    row.error = blocked or 'Subscription ended before publication. Resubscribe and reschedule your draft.'
                     item = db.get(Publication, content['publication_id']) if content.get('publication_id') else None
                     if item and item.user_id == row.user_id and item.status == 'scheduled':
                         item.status = 'failed'

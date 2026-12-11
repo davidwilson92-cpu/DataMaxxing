@@ -24,9 +24,9 @@
  </section>
  <details id="recommendationHelp" class="recommendation-help" hidden><summary>Sources</summary><p id="strategySourceNote" class="support-note"></p><p id="strategyPerformanceNote" class="support-note" hidden></p></details>
  <button id="strategyEditLink" class="strategy-edit-link" type="button" onclick="openNextMove(true)"><span class="strategy-callout-icon" aria-hidden="true">✦</span><span><strong>Your strategy</strong><small>Give every post a purpose</small></span><span aria-hidden="true">↗</span></button>
- <details id="seriesDetails" hidden open><summary>Recurring posts</summary>
+ <details id="seriesDetails" data-premium-locked="{{ 'true' if premium_features_locked else 'false' }}" hidden open><summary>Recurring posts{% if premium_features_locked %} · Premium{% endif %}</summary>{% if premium_features_locked %}<p>Basic includes single posts. Campaigns and recurring automation require Premium. Your existing content is retained.</p><a class="button" href="/subscribe">Explore Premium</a>{% endif %}
   <p>Plan fresh drafts or repeat a draft. Fresh drafts need individual review. Repeats can be approved together after reviewing their exact content, accounts and dates.</p>
-  <button class="quiet-button" onclick="openSeriesBuilder()">Plan a series from this draft</button>
+  <button class="quiet-button" onclick="openSeriesBuilder()" {% if premium_features_locked %}disabled{% endif %}>Plan a series from this draft</button>
   <div id="seriesBuilder" hidden>
    <label for="seriesMode">Content</label><select id="seriesMode"><option value="fresh">Fresh draft from this brief</option><option value="repeat">Repeat this draft</option></select>
    <label for="seriesStart">First date and time</label><input type="datetime-local" id="seriesStart">

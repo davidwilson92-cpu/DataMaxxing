@@ -6,17 +6,14 @@ import XCTest
 
 final class SubscriptionReviewTests: XCTestCase {
     @MainActor
-    func testIsolatedSuccessCannotGrantAccessOrFinishUnboundTransaction() async throws {
+    func testUnboundTransactionCannotGrantAccessOrBeFinished() async throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ZovaPlans", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: url)
         session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
         defer { session.clearTransactions() }
         let products = try await Product.products(for: [AppleSubscriptions.productIDs[0]])
         let product = try XCTUnwrap(products.first)
-        let result = try await product.purchase()
-        let outcome = IsolatedPurchaseOutcome.inspect(.success(result))
-        XCTAssertTrue(outcome.stopTesting)
-        XCTAssertTrue(outcome.message.contains("Account token: absent"))
+        _ = try await product.purchase()
         var unfinished: VerificationResult<StoreKit.Transaction>?
         for await pending in StoreKit.Transaction.unfinished { unfinished = pending; break }
         let retained = try XCTUnwrap(unfinished)

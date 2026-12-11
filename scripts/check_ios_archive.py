@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 
-def validate(path, expected_server='https://zova-social.com', expected_control=None):
+def validate(path, expected_server='https://zova-social.com'):
     if expected_server not in {'https://zova-social.com','https://zova-social-paid-staging.onrender.com'}:
         raise ValueError('Unexpected Zova server')
     with ZipFile(path) as archive:
@@ -23,13 +23,19 @@ def validate(path, expected_server='https://zova-social.com', expected_control=N
         for key, value in expected.items():
             if info.get(key) != value:
                 raise ValueError(f'Unexpected {key} in beta archive')
-        control = info.get('ZovaPurchaseControl', 'NO')
-        if control not in {'YES', 'NO'}:
-            raise ValueError('Invalid purchase control build setting')
-        if control == 'YES' and expected_server != 'https://zova-social-paid-staging.onrender.com':
-            raise ValueError('Purchase control must not ship against production')
-        if expected_control is not None and (expected_control not in {'YES', 'NO'} or control != expected_control):
-            raise ValueError('Unexpected purchase control setting in archive')
+        if 'ZovaPurchaseControl' in info:
+            raise ValueError('Obsolete purchase control must not ship')
+        forbidden = ('.storekit', '.xctest', '.p8', '.env', 'fixture', 'purchasecontrol', 'purchasechecks')
+        if any(any(part in name.lower() for part in forbidden) for name in names):
+            raise ValueError('Test configuration, credentials or diagnostics packaged in archive')
+        executable = info.get('CFBundleExecutable')
+        if executable:
+            data = archive.read(info_names[0].replace('Info.plist', executable))
+            needles = [b'Apple-only purchase test', b'TestFlight purchase checks', b'--isolated-purchase-control', b'creator@example.test', b'--native-fixture']
+            if expected_server == 'https://zova-social.com':
+                needles.append(b'zova-social-paid-staging.onrender.com')
+            if any(value in data for value in needles):
+                raise ValueError('Diagnostic, fixture or staging strings in release executable')
         if info.get('NSAppTransportSecurity', {}).get('NSAllowsArbitraryLoads'):
             raise ValueError('Arbitrary network loads are forbidden')
         for key in ('NSCameraUsageDescription', 'NSMicrophoneUsageDescription', 'NSPhotoLibraryUsageDescription'):

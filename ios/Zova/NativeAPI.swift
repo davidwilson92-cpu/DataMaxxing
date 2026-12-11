@@ -23,7 +23,11 @@ actor NativeAPI {
         settings.httpCookieStorage = nil
         settings.httpShouldSetCookies = false
         settings.urlCache = nil
-        settings.timeoutIntervalForRequest = configuration.base.host == "zova-social-paid-staging.onrender.com" ? 90 : 30
+        #if ZOVA_STAGING
+        settings.timeoutIntervalForRequest = 90
+        #else
+        settings.timeoutIntervalForRequest = 30
+        #endif
         settings.timeoutIntervalForResource = 240
         session = URLSession(configuration: settings, delegate: RedirectGuard(configuration), delegateQueue: nil)
     }

@@ -308,6 +308,9 @@ struct NativeProductTabs: View {
                             VStack(spacing: 5) {
                                 Image(systemName: tab.2).font(.system(size: 22))
                                 Text(tab.1).font(.caption).dynamicTypeSize(...DynamicTypeSize.large).lineLimit(1)
+                                if index == 4 && store.account["billing"]["tier"].string == "basic" {
+                                    Text("Premium").font(.caption2).foregroundStyle(ZovaDesign.violet)
+                                }
                             }
                                 .frame(maxWidth: .infinity, minHeight: 58).foregroundStyle(store.selectedTab == index ? ZovaDesign.violet : .white.opacity(0.8))
                         }.accessibilityLabel(tab.1)

@@ -37,12 +37,19 @@ def test_rejects_wrong_app_server_or_privacy_metadata(tmp_path, changes):
         validate(archive(tmp_path, **changes))
 
 
-def test_purchase_control_requires_staging_and_explicit_archive_flag(tmp_path):
+def test_launch_archive_rejects_obsolete_diagnostic_gate(tmp_path):
     staging = 'https://zova-social-paid-staging.onrender.com'
-    with pytest.raises(ValueError, match='production'):
+    with pytest.raises(ValueError, match='purchase control'):
         validate(archive(tmp_path, ZovaPurchaseControl='YES'))
     with pytest.raises(ValueError, match='purchase control'):
-        validate(archive(tmp_path, ZovaServerURL=staging), staging, 'YES')
-    assert 'verified' in validate(archive(tmp_path, ZovaServerURL=staging,
-                                        ZovaPurchaseControl='YES'), staging, 'YES')
-    assert 'verified' in validate(archive(tmp_path, ZovaPurchaseControl='NO'))
+        validate(archive(tmp_path, ZovaServerURL=staging, ZovaPurchaseControl='NO'), staging)
+    assert 'verified' in validate(archive(tmp_path, ZovaServerURL=staging), staging)
+
+
+@pytest.mark.parametrize('asset', ['ZovaPlans.storekit', 'Tests.xctest/test', 'AuthKey.p8', 'fixtures.json'])
+def test_release_rejects_test_assets_and_keys(tmp_path, asset):
+    path = archive(tmp_path)
+    with ZipFile(path, 'a') as output:
+        output.writestr('Payload/Zova.app/' + asset, 'synthetic')
+    with pytest.raises(ValueError, match='packaged'):
+        validate(path)

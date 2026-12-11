@@ -14,6 +14,24 @@ from .publishing_workflow import schedule_time
 router=APIRouter(prefix='/api/series')
 
 
+def require_series_access(db, uid):
+    from . import billing, allowances
+    from .campaigns import has_campaign_access
+    # The existing free beta remains free; paid plans reserve recurring work for Premium.
+    if (billing.require_subscription() or allowances.enabled()) and not has_campaign_access(db, uid):
+        raise HTTPException(402, 'Campaigns and recurring posts require Premium. Basic includes single posts. Your saved content is retained.')
+
+
+def draft_access_error(db, uid, draft_id):
+    occurrence = db.scalar(select(SeriesOccurrence.id).where(SeriesOccurrence.user_id == uid, SeriesOccurrence.draft_id == draft_id))
+    if occurrence:
+        try:
+            require_series_access(db, uid)
+        except HTTPException as error:
+            return error.detail
+    return None
+
+
 class SeriesSpec(BaseModel):
     draft_id: int
     request_key: str = Field(min_length=8,max_length=80)
@@ -45,6 +63,7 @@ def times(body):
 @router.post('/preview')
 def preview(body:SeriesSpec,request:Request,db=Depends(get_db)):
     from .security import current_user
+    require_series_access(db, current_user(request).id)
     owned(db,Draft,current_user(request).id,body.draft_id)
     return {'times':times(body),'timezone':body.timezone,'note':'These are planned draft dates, not publishing approval. Each occurrence needs final review.'}
 
@@ -53,6 +72,7 @@ def preview(body:SeriesSpec,request:Request,db=Depends(get_db)):
 def create(body:SeriesSpec,request:Request,db=Depends(get_db)):
     from .security import current_user
     uid=current_user(request).id
+    require_series_access(db, uid)
     existing=db.scalar(select(ContentSeries).where(ContentSeries.user_id==uid,ContentSeries.request_key==body.request_key))
     if existing:
         if {k:v for k,v in json.loads(existing.spec_json).items() if k!='source'}!=body.model_dump():raise HTTPException(409,'This request was already used with different settings.')
@@ -105,6 +125,7 @@ def listing(request:Request,db=Depends(get_db)):
 def open_occurrence(occurrence_id:int,request:Request,db=Depends(get_db)):
     from .security import current_user
     uid=current_user(request).id
+    require_series_access(db, uid)
     o=owned(db,SeriesOccurrence,uid,occurrence_id)
     series=owned(db,ContentSeries,uid,o.series_id)
     if series.status!='active' or o.status=='cancelled':raise HTTPException(409,'This series or occurrence is paused or cancelled.')
@@ -159,6 +180,7 @@ def revoke_jobs(db, uid, ids):
 def change_state(series_id:int,body:SeriesChange,request:Request,db=Depends(get_db)):
     from .security import current_user
     uid=current_user(request).id;row=owned(db,ContentSeries,uid,series_id)
+    if body.action == 'resume': require_series_access(db, uid)
     target={'pause':'paused','resume':'active','cancel':'cancelled'}[body.action]
     claim=db.execute(update(ContentSeries).where(ContentSeries.id==row.id,ContentSeries.revision==body.revision,ContentSeries.status!='cancelled').values(status=target,revision=body.revision+1))
     if claim.rowcount!=1:db.rollback();raise HTTPException(409,'Series changed or was cancelled. Refresh before editing.')
@@ -198,6 +220,7 @@ def cancel_occurrence(occurrence_id:int,body:CancelOccurrence,request:Request,db
 def edit_time(occurrence_id:int,body:OccurrenceEdit,request:Request,db=Depends(get_db)):
     from .security import current_user
     uid=current_user(request).id;o=owned(db,SeriesOccurrence,uid,occurrence_id);s=owned(db,ContentSeries,uid,o.series_id)
+    require_series_access(db, uid)
     spec=json.loads(s.spec_json)
     due=schedule_time(body.local_time,spec['timezone'])
     claim=db.execute(update(ContentSeries).where(ContentSeries.id==s.id,ContentSeries.revision==body.revision,ContentSeries.status!='cancelled').values(revision=body.revision+1))
@@ -226,6 +249,7 @@ def edit_time(occurrence_id:int,body:OccurrenceEdit,request:Request,db=Depends(g
 def approval_guard(db, draft_id):
     occurrence=db.scalar(select(SeriesOccurrence).where(SeriesOccurrence.draft_id==draft_id))
     if occurrence:
+        require_series_access(db, occurrence.user_id)
         series=db.get(ContentSeries,occurrence.series_id)
         lock=db.execute(update(ContentSeries).where(ContentSeries.id==series.id,ContentSeries.status=='active').values(revision=ContentSeries.revision))
         if lock.rowcount!=1 or series.status!='active' or occurrence.status=='cancelled':raise HTTPException(409,'Resume the series before reviewing this occurrence.')
@@ -252,6 +276,7 @@ def review_repeat(series_id:int,body:RepeatReview,request:Request,db=Depends(get
     from .db import SeriesApproval
     from .publishing_workflow import prepare_review
     uid=current_user(request).id;s=owned(db,ContentSeries,uid,series_id)
+    require_series_access(db, uid)
     spec=json.loads(s.spec_json)
     if spec['mode']!='repeat' or s.status!='active' or s.revision!=body.revision:raise HTTPException(409,'Only an active, unchanged repeat series can be reviewed together. Fresh drafts need individual review.')
     snapshots=[]
@@ -281,6 +306,7 @@ def confirm_repeat(series_id:int,body:RepeatConfirm,request:Request,db=Depends(g
     from .db import SeriesApproval
     from .publishing_workflow import confirm_review
     uid=current_user(request).id;s=owned(db,ContentSeries,uid,series_id)
+    require_series_access(db, uid)
     approval=db.scalar(select(SeriesApproval).where(SeriesApproval.series_id==s.id,SeriesApproval.token==body.token,SeriesApproval.user_id==uid))
     if not approval or approval.expires_at.replace(tzinfo=timezone.utc)<=utcnow():raise HTTPException(409,'Review expired. Review the repeat schedule again.')
     results=[]

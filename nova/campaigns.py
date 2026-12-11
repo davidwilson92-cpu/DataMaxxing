@@ -61,6 +61,10 @@ def premium(request: Request, db=Depends(get_db)):
     return uid
 
 
+def reader(request: Request):
+    return current_user(request).id
+
+
 def spec(brief):
     return SeriesSpec(draft_id=0, request_key='campaign-plan', **brief.model_dump())
 
@@ -80,7 +84,7 @@ def replace(db, row, revision, data):
 
 
 @router.get('/api/campaigns')
-def listing(uid=Depends(premium), db=Depends(get_db)):
+def listing(uid=Depends(reader), db=Depends(get_db)):
     return [result(row) for row in db.scalars(select(Campaign).where(Campaign.user_id == uid)
                                               .order_by(Campaign.id.desc()))]
 
@@ -252,7 +256,7 @@ class SlotEdit(Revision):
 
 
 @router.get('/api/campaigns/{cid}')
-def detail(cid: int, uid=Depends(premium), db=Depends(get_db)):
+def detail(cid: int, uid=Depends(reader), db=Depends(get_db)):
     return current_plan(db, owned(db, Campaign, uid, cid))
 
 

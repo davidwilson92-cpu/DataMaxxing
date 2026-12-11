@@ -1718,12 +1718,20 @@
       "status": "partial",
       "severity": "P1",
       "owner": "Engineering",
-      "finding": "Hosted Stripe, verified events and idempotency tests exist; live account configuration and operational reconciliation require current evidence.",
+      "finding": "Hosted Stripe, verified events and idempotency tests exist; live account configuration and operational reconciliation require current evidence. 10 December paid-launch audit: see docs/beta/PAID_LAUNCH_20261210.md for current staging evidence and outstanding production/device acceptance; prior broad gaps remain open.",
       "next_action": "Validate test/live separation, subscription races, duplicate/out-of-order events and current payment setup.",
       "evidence": [
         {
           "path": "tests/test_stripe_billing.py",
           "sha256": "fc8fc032ac23654404b7a8bb82ddd952ca6b4137c2eee99aecd0acec377c1984"
+        },
+        {
+          "path": "tests/test_paid_launch.py",
+          "sha256": "506db2a027d86cb5a7ae061bbddb38e0c20a421cc2758f838b1c753b00b28671"
+        },
+        {
+          "path": "tests/test_billing_ux.py",
+          "sha256": "f94a3089185f52856af46c9768c90681aab8d23d1c105149486a92c27d518173"
         }
       ],
       "reviewed_by": null,
@@ -1735,12 +1743,20 @@
       "status": "partial",
       "severity": "P1",
       "owner": "Engineering",
-      "finding": "Explicit allowance functions and usage reservations exist; the complete requested entitlement set and team capability model are incomplete.",
+      "finding": "Explicit allowance functions and usage reservations exist; the complete requested entitlement set and team capability model are incomplete. 10 December paid-launch audit: see docs/beta/PAID_LAUNCH_20261210.md for current staging evidence and outstanding production/device acceptance; prior broad gaps remain open.",
       "next_action": "Define canonical entitlements independent of display plans and test concurrent limit enforcement and changes.",
       "evidence": [
         {
           "path": "nova/allowances.py",
           "sha256": "9dc9b5a203094ed302f462d0d6d56f4e033d414747ccba49afa835cd33006797"
+        },
+        {
+          "path": "tests/test_paid_launch.py",
+          "sha256": "506db2a027d86cb5a7ae061bbddb38e0c20a421cc2758f838b1c753b00b28671"
+        },
+        {
+          "path": "tests/test_billing_ux.py",
+          "sha256": "f94a3089185f52856af46c9768c90681aab8d23d1c105149486a92c27d518173"
         }
       ],
       "reviewed_by": null,
@@ -1785,7 +1801,7 @@
       "status": "gap",
       "severity": "P1",
       "owner": "Operations and security",
-      "finding": "Render inspection found the TikTok sandbox uses the production database; the existing CS staging service runs a different repository. Tests remain isolated, but an independent deployed Social staging environment is missing.",
+      "finding": "Render inspection found the TikTok sandbox uses the production database; the existing CS staging service runs a different repository. Tests remain isolated, but an independent deployed Social staging environment is missing. 10 December paid-launch audit: see docs/beta/PAID_LAUNCH_20261210.md for current staging evidence and outstanding production/device acceptance; prior broad gaps remain open.",
       "next_action": "Owner paused staging until app approval on 28 September 2026. After the owner confirms approval, revisit STAGING_PLAN.md and obtain cost approval before provisioning; verify distinct data, secrets, storage and credentials before migrations. Continue local work; do not repurpose the shared-database sandbox.",
       "evidence": [
         {
@@ -2433,7 +2449,7 @@
       "status": "partial",
       "severity": "P1",
       "owner": "Engineering",
-      "finding": "This assessment applies P0â€“P3 and blocks all unresolved applicable sections; previously deployed code has not been certified against the model.",
+      "finding": "This assessment applies P0\u00e2\u20ac\u201cP3 and blocks all unresolved applicable sections; previously deployed code has not been certified against the model.",
       "next_action": "Assign accountable owners and verify release policy is required in repository and hosting controls.",
       "evidence": [
         {

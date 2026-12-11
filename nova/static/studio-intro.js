@@ -11,7 +11,7 @@
     '<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>'
   ];
   const steps = [
-    {target:'#brief', title:'Start with an idea', text:'Type what you want to post. Use + to add photos or video.'},
+    {target:'#brief', title:'Start with an idea', text:'Basic lets you create and schedule single posts. Premium adds Campaigns. Type your idea and use + to add photos or video.'},
     {target:'.composer-platforms', title:'Choose your socials', text:'Tap your platforms. Edit Zova’s caption, then publish or schedule. You approve every post.'},
     {target:'.next-move-launch', title:'Need an idea?', text:'Tap Next move. Add Your strategy for ideas that fit your goals.'}
   ];

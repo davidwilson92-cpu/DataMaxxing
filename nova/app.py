@@ -74,6 +74,7 @@ def template_context(request: Request, user: User | None = None, **kwargs: Any) 
         from .membership import account_access
         with SessionLocal() as db:
             access = account_access(db, user)
+        kwargs['premium_features_locked'] = access.get('tier') != 'premium'
         if access['status'] == 'trialing':
             end = datetime.fromtimestamp(access['expires'], timezone.utc)
             if end - datetime.now(timezone.utc) <= timedelta(hours=48):
@@ -232,9 +233,11 @@ app.include_router(campaign_controls_router)
 
 @app.get('/campaigns', response_class=HTMLResponse)
 def campaign_page(request:Request, db:Session=Depends(get_db)):
-    from .campaigns import has_campaign_access
+    from .campaigns import has_campaign_access, listing
     user = current_user(request)
-    return templates.TemplateResponse(request, "campaigns.html", template_context(request,user,premium=has_campaign_access(db,user.id)))
+    premium = has_campaign_access(db,user.id)
+    history = [] if premium else listing(user.id, db)
+    return templates.TemplateResponse(request, "campaigns.html", template_context(request,user,premium=premium,campaign_history=history))
 
 app.mount("/static", GZipMiddleware(PublicAssets(directory=str(HERE / "static")), compresslevel=4), name="static")
 
