@@ -1280,6 +1280,10 @@
         {
           "path": "docs/PRODUCTION_GUARDRAILS.md",
           "sha256": "953d7d3686edf255b6cda9f2b47b8982aeb97aa7bb9b53ca7171cfd1c77e0388"
+        },
+        {
+          "path": "tests/test_performance_launch.py",
+          "sha256": "bc9409b4224e5de63db9bb21c812366fd3d1a2265dac16be16ee9534951e6a1f"
         }
       ],
       "reviewed_by": null,
@@ -1707,6 +1711,10 @@
         {
           "path": "nova/strategy.py",
           "sha256": "24054b86364e28ef0db122848e260ff22ddfa33d07eaead4ca12c583dba95fdf"
+        },
+        {
+          "path": "tests/test_performance_launch.py",
+          "sha256": "bc9409b4224e5de63db9bb21c812366fd3d1a2265dac16be16ee9534951e6a1f"
         }
       ],
       "reviewed_by": null,
@@ -1931,6 +1939,10 @@
         {
           "path": "docs/guardrails/OPTIONAL_MFA_20261009.md",
           "sha256": "b50718f60f018b1f48891ccf9bb246ded74022a57b39c2dc91da3cf987bc8a4c"
+        },
+        {
+          "path": "tests/test_performance_launch.py",
+          "sha256": "bc9409b4224e5de63db9bb21c812366fd3d1a2265dac16be16ee9534951e6a1f"
         }
       ],
       "reviewed_by": null,
@@ -2174,6 +2186,10 @@
         {
           "path": "docs/PRODUCTION_GUARDRAILS.md",
           "sha256": "953d7d3686edf255b6cda9f2b47b8982aeb97aa7bb9b53ca7171cfd1c77e0388"
+        },
+        {
+          "path": "tests/test_performance_launch.py",
+          "sha256": "bc9409b4224e5de63db9bb21c812366fd3d1a2265dac16be16ee9534951e6a1f"
         }
       ],
       "reviewed_by": null,

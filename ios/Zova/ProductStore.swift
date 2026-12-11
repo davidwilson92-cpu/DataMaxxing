@@ -26,6 +26,7 @@ final class ProductStore: ObservableObject {
     @Published var mediaNotice = ""
     private var autosave: Task<Void, Never>?
     private var polling: Task<Void, Never>?
+    private var subscriptionRefresh: Task<Void, Error>?
     private var changeSerial = 0
     private var savedSerial = 0
     private(set) var authority = 0
@@ -90,6 +91,7 @@ final class ProductStore: ObservableObject {
             do { try await openDraft(lastDraft) }
             catch let error as ProductError where error.status == 404 { NativeResumeState.saveDraft(nil, user: user, brand: brand) }
         }
+        if NativeResumeState.intro(user: user) == -1 { showIntro = false; return }
         do {
             let intro = try await request("/api/studio/intro/claim", method: "POST", body: .object([:]))
             if intro["show"].bool { NativeResumeState.saveIntro(0, user: user) }
@@ -157,12 +159,34 @@ final class ProductStore: ObservableObject {
     func switchBrand(_ id: Int) async throws {
         guard id != brand else { return }
         try await save(); authority += 1; polling?.cancel()
+        subscriptionRefresh?.cancel(); subscriptionRefresh = nil
         brand = id; draft = ProductDraft(); results = .null; mediaNotice = ""
         changeSerial = 0; savedSerial = 0; drafts = []; schedules = []; series = []
         NativeResumeState.saveBrand(id, user: account["profile"]["id"].int)
         try await start(restoreBrand: false); selectedTab = 0
     }
     func reloadAccount() async throws { account = try await request("/api/native/account") }
+    /// Foreground and Apple's sheet can return together. Share only the in-flight
+    /// refresh, never a cached entitlement or a purchase/restore mutation.
+    func refreshSubscription() async throws {
+        if let subscriptionRefresh { return try await subscriptionRefresh.value }
+        let epoch = authority
+        let task = Task { @MainActor in
+            let billing = try await self.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
+            guard epoch == self.authority, !Task.isCancelled,
+                  case .object(var snapshot) = self.account else { throw CancellationError() }
+            snapshot["billing"] = billing
+            self.account = .object(snapshot)
+        }
+        subscriptionRefresh = task
+        defer { if epoch == authority { subscriptionRefresh = nil } }
+        try await task.value
+    }
+    func campaignOverview() async throws -> (campaigns: [JSONValue], brief: JSONValue) {
+        async let campaigns = request("/api/campaigns")
+        async let brief = request("/api/campaign-brief")
+        return try await (campaigns.array, brief)
+    }
     func refreshConnections() async {
         guard !busy, !account["connections"].array.isEmpty else { return }
         do { _ = try await request("/api/connections/check", method: "POST", body: .object([:])); try await reloadAccount() }
@@ -377,6 +401,7 @@ final class ProductStore: ObservableObject {
     func clear(preserveRecovery: Bool = false) {
         resumeConsentedSend = nil
         authority += 1; autosave?.cancel(); polling?.cancel()
+        subscriptionRefresh?.cancel(); subscriptionRefresh = nil
         if preserveRecovery { if dirty { persistRecovery() } }
         else { NativeDraftRecovery.removeUser(account["profile"]["id"].int) }
         NativeMediaFiles.clear(); recovery = .null

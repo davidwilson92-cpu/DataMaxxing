@@ -139,8 +139,9 @@ struct NativeCampaignView: View {
             }
             .interactiveDismissDisabled(working && !embedded)
             .task(id: loadAttempt) { await perform {
-                campaigns = try await store.request("/api/campaigns").array
-                let saved = try await store.request("/api/campaign-brief")
+                let overview = try await store.campaignOverview()
+                campaigns = overview.campaigns
+                let saved = overview.brief
                 let partial = saved["brief"]
                 restoredBrief = !partial.isNull
                 if !partial.isNull {

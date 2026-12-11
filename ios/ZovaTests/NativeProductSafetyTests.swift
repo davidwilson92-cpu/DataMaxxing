@@ -104,6 +104,94 @@ final class NativeProductSafetyTests: XCTestCase {
         XCTAssertFalse(result.rows.isEmpty)
         XCTAssertFalse(store.drafts.isEmpty)
     }
+
+    func testSubscriptionRefreshSharesInFlightWorkWithoutCachingAccess() async throws {
+        let service = try api(), store = ProductStore(api: service)
+        try await store.start()
+        var refreshes = 0, accounts = 0
+        ProductTestTransport.respond = { request in
+            if request.url?.path == "/api/native/subscription/refresh" {
+                refreshes += 1
+                return (200, try! JSONValue.object(["active": .bool(refreshes == 1), "tier": .string("basic")]).encoded(), [:], 0.2)
+            }
+            if request.url?.path == "/api/native/account" { accounts += 1 }
+            let (status, value, headers) = NativeProductFixtures.response(request)
+            return (status, try! value.encoded(), headers, 0)
+        }
+        async let first: Void = store.refreshSubscription()
+        async let second: Void = store.refreshSubscription()
+        try await first; try await second
+        XCTAssertEqual(refreshes, 1); XCTAssertEqual(accounts, 0)
+        XCTAssertTrue(store.account["billing"]["active"].bool)
+        XCTAssertFalse(store.name.isEmpty)
+        try await store.refreshSubscription()
+        XCTAssertEqual(refreshes, 2)
+        XCTAssertFalse(store.account["billing"]["active"].bool, "A later refresh must get new authority, not cached access")
+    }
+
+    func testSubscriptionRefreshCannotRepopulateSignedOutAccount() async throws {
+        let service = try api(), store = ProductStore(api: service)
+        try await store.start()
+        ProductTestTransport.respond = { _ in
+            (200, try! JSONValue.object(["active": .bool(true)]).encoded(), [:], 0.15)
+        }
+        let task = Task { try await store.refreshSubscription() }
+        try await Task.sleep(for: .milliseconds(30))
+        store.clear()
+        do { try await task.value; XCTFail("Old account accepted") } catch { }
+        XCTAssertTrue(store.account.isNull)
+    }
+
+    func testCompletedIntroductionDoesNotAddALaunchRequest() async throws {
+        let service = try api(), store = ProductStore(api: service)
+        var introductions = 0
+        ProductTestTransport.respond = { request in
+            if request.url?.path == "/api/studio/intro/claim" { introductions += 1 }
+            let (status, value, headers) = NativeProductFixtures.response(request)
+            return (status, try! value.encoded(), headers, 0)
+        }
+        try await store.start()
+        XCTAssertEqual(introductions, 0)
+        XCTAssertFalse(store.showIntro)
+    }
+
+    func testCampaignAndSubscriptionLatencyAgainstSerialBaseline() async throws {
+        let service = try api(), store = ProductStore(api: service)
+        try await store.start()
+        ProductTestTransport.respond = { request in
+            if request.url?.path == "/api/native/subscription/refresh" {
+                return (200, try! JSONValue.object(["active": .bool(true), "tier": .string("basic")]).encoded(), [:], 0.12)
+            }
+            let (status, value, headers) = NativeProductFixtures.response(request)
+            return (status, try! value.encoded(), headers, 0.12)
+        }
+        var campaignBefore = [Double](), campaignAfter = [Double]()
+        var billingBefore = [Double](), billingAfter = [Double]()
+        for _ in 0..<10 {
+            var start = Date()
+            _ = try await store.request("/api/campaigns")
+            _ = try await store.request("/api/campaign-brief")
+            campaignBefore.append(Date().timeIntervalSince(start)*1000)
+            start = Date()
+            let overview = try await store.campaignOverview()
+            XCTAssertFalse(overview.campaigns.isEmpty)
+            campaignAfter.append(Date().timeIntervalSince(start)*1000)
+            start = Date()
+            for _ in 0..<2 {
+                _ = try await store.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
+                try await store.reloadAccount()
+            }
+            billingBefore.append(Date().timeIntervalSince(start)*1000)
+            start = Date()
+            async let a: Void = store.refreshSubscription()
+            async let b: Void = store.refreshSubscription()
+            try await a; try await b
+            billingAfter.append(Date().timeIntervalSince(start)*1000)
+        }
+        print("ZOVA_PERFORMANCE controlled_120ms_transport campaign_before=\(campaignBefore) campaign_after=\(campaignAfter) billing_before=\(billingBefore) billing_after=\(billingAfter)")
+        XCTAssertLessThan(campaignAfter.reduce(0,+), campaignBefore.reduce(0,+)*0.7)
+        XCTAssertLessThan(billingAfter.reduce(0,+), billingBefore.reduce(0,+)*0.4)
+    }
     func testServerFailureDoesNotReplayPublish() async throws {
         let api = try api(); let once = expectation(description: "one publication attempt"); once.assertForOverFulfill = true
         ProductTestTransport.respond = { request in

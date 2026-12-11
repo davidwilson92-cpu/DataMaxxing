@@ -1,3 +1,7 @@
+## 11 December 2026 — measured performance candidate
+
+Owner authorised performance fixes, paid staging deployment and internal TestFlight. See docs/beta/PERFORMANCE_20261211.md. Schedule queries batched; provider reads overlapped with grant rechecks; native subscription refreshes coalesced without cached access; Campaign reads parallel; Performance loading no longer blocks navigation. Full exact-candidate validation and physical acceptance remain required. Free staging cold starts remain a separate hosting limit; no recurring cost approved. Production/public release unchanged. All79 commercial findings retain their statuses.
+
 ## 11 December 2026 — billing UX audit remediation
 
 Owner requested fixes for all five final persona-audit findings. Web billing now presents verified future Apple plans/dates, pending recovery and grace/retry guidance, with provider-specific management copy. Invalid signed transactions return a controlled rejection; retryable verification/provider failures preserve state and return503. Entitlement, ownership and duplicate-payment checks remain intact. See docs/beta/BILLING_UX_FIXES_20261211.md. Server/web changes only; build40 remains compatible. Staging deployment follows exact-candidate application/PostgreSQL and persona validation. Production/public release/live charging unchanged. All79 commercial findings retained.

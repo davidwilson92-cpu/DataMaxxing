@@ -2,6 +2,19 @@ import XCTest
 import StoreKitTest
 
 final class ZovaUITests: XCTestCase {
+    func testSlowPerformanceReadDoesNotLockNavigation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-fixture", "--fixture-slow-performance"]
+        app.launch()
+        let performance = app.buttons["tab-Performance"]
+        XCTAssertTrue(performance.waitForExistence(timeout: 12)); performance.tap()
+        XCTAssertTrue(app.staticTexts["Reading your accounts…"].waitForExistence(timeout: 5))
+        let account = app.buttons["tab-Account"]
+        XCTAssertTrue(account.isEnabled); account.tap()
+        XCTAssertTrue(app.staticTexts["Plan & help"].waitForExistence(timeout: 5))
+        app.buttons["tab-Studio"].tap()
+        XCTAssertTrue(app.buttons["tab-Performance"].isEnabled)
+    }
     private func expandCampaignLibrary(_ app: XCUIApplication) {
         let toggle = app.buttons["campaign-library-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))

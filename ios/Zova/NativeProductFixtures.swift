@@ -50,6 +50,15 @@ final class NativeProductFixtures: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        if request.url?.path == "/api/analytics/dashboard", ProcessInfo.processInfo.arguments.contains("--fixture-slow-performance") {
+            delayed = DispatchWorkItem { [weak self] in self?.deliverResponse() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: delayed!)
+            return
+        }
+        deliverResponse()
+    }
+    private var delayed: DispatchWorkItem?
+    private func deliverResponse() {
         if request.url!.path.hasPrefix("/media/") {
             let bytes=Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOssLjCgA0wYRUdtBIAMtMBlN/76J8AAAAASUVORK5CYII=")!
             client?.urlProtocol(self,didReceive:HTTPURLResponse(url:request.url!,statusCode:200,httpVersion:nil,headerFields:["Content-Type":"image/png"])!,cacheStoragePolicy:.notAllowed)
@@ -60,7 +69,7 @@ final class NativeProductFixtures: URLProtocol {
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type":"application/json"].merging(headers) { _, new in new })!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
     }
-    override func stopLoading() { }
+    override func stopLoading() { delayed?.cancel(); delayed = nil }
     static func body(_ request: URLRequest) -> JSONValue {
         var data = request.httpBody ?? Data()
         if data.isEmpty, let stream = request.httpBodyStream {

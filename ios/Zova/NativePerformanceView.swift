@@ -10,6 +10,9 @@ struct NativePerformanceView: View {
     @State private var dashboard: JSONValue = .null
     @State private var question = ""
     @State private var answer = ""
+    @State private var loading = false
+    @State private var readTask: Task<Void, Never>?
+    @State private var readRevision = 0
     private let metrics = [("Views / impressions", "impressions"), ("Engagements", "engagements"), ("Likes", "likes"), ("Comments", "comments"), ("Shares", "shares"), ("Current followers", "followers"), ("Posts", "posts")]
     var body: some View {
         ScrollView {
@@ -19,7 +22,7 @@ struct NativePerformanceView: View {
                     Picker("Performance view", selection: $campaigns) { Text("Posts").tag(false); Text("Campaigns").tag(true) }.pickerStyle(.segmented)
                 }
                 Picker("Posts published in", selection: $days) { Text("Last 7 days").tag(7); Text("Last 30 days").tag(30) }.pickerStyle(.segmented).onChange(of: days) { _, _ in load() }.disabled(store.busy)
-                if store.busy { ProgressView("Reading your accounts…") }
+                if loading { ProgressView("Reading your accounts…") }
                 if campaigns && !dashboard["campaigns"].isNull {
                     Text("Lifetime counters for campaign posts published in this period.").font(.caption)
                     if dashboard["campaigns"].array.isEmpty { Text("No campaigns yet.") }
@@ -87,10 +90,29 @@ struct NativePerformanceView: View {
                 }
             }.padding(18)
         }.refreshable { await update(refresh: true) }.task(id: store.selectedTab) { if store.selectedTab == 2 { await update() } }
+            .onChange(of: store.selectedTab) { _, tab in if tab != 2 { cancelRead() } }
+            .onDisappear { cancelRead() }
             .sheet(item: $selection) { NativeCampaignView(initialCampaignID: $0.id).environmentObject(store) }
             .scrollDismissesKeyboard(.interactively)
     }
     private func number(_ value: JSONValue) -> String { value.isNull ? "—" : value.int.formatted() }
     private func load(refresh: Bool = false) { Task { await update(refresh: refresh) } }
-    private func update(refresh: Bool = false) async { await store.perform { answer = ""; dashboard = try await store.request("/api/analytics/dashboard?days=\(days)&refresh=\(refresh)") } }
+    private func cancelRead() { readRevision += 1; readTask?.cancel(); readTask = nil; loading = false }
+    private func update(refresh: Bool = false) async {
+        cancelRead()
+        let revision = readRevision, epoch = store.authority, window = days
+        loading = true
+        let task = Task { @MainActor in
+            defer { if revision == readRevision { loading = false; readTask = nil } }
+            do {
+                let next = try await store.request("/api/analytics/dashboard?days=\(window)&refresh=\(refresh)")
+                guard !Task.isCancelled, revision == readRevision, epoch == store.authority else { return }
+                dashboard = next; answer = ""
+            } catch {
+                if revision == readRevision, epoch == store.authority { store.handle(error) }
+            }
+        }
+        readTask = task
+        await task.value
+    }
 }

@@ -834,13 +834,7 @@ def analytics_for_user(db: Session, user_id: int, account_only: bool = False, re
     if account_only:
         from .social_reads import read_accounts
         observations, unavailable = read_accounts(db, user_id, kind='followers', refresh=refresh)
-        result = {platform: {'connected': False} for platform in ('x', 'instagram', 'facebook', 'tiktok')}
-        for platform, observation in observations.items():
-            result[platform] = {'connected': True, 'account': observation['account'], 'followers': observation['value']}
-        for platform in unavailable:
-            result[platform] = {'connected': True, 'error': 'Platform metrics unavailable'}
-        result['_checked_at'] = min((item['fetched_at'] for item in observations.values()), default=utcnow().isoformat())
-        return result
+        return _account_observations(observations, unavailable)
     result: dict[str, Any] = {}
     for platform in ["x", "instagram", "facebook", "tiktok"]:
         try:
@@ -870,6 +864,16 @@ def analytics_for_user(db: Session, user_id: int, account_only: bool = False, re
     result["_summary"] = totals
     return result
 
+
+
+def _account_observations(observations, unavailable):
+    result = {platform: {'connected': False} for platform in ('x', 'instagram', 'facebook', 'tiktok')}
+    for platform, observation in observations.items():
+        result[platform] = {'connected': True, 'account': observation['account'], 'followers': observation['value']}
+    for platform in unavailable:
+        result[platform] = {'connected': True, 'error': 'Platform metrics unavailable'}
+    result['_checked_at'] = min((item['fetched_at'] for item in observations.values()), default=utcnow().isoformat())
+    return result
 
 def _recent_posts(conn, platform, token, feed_timeout):
     """Pure provider read; never receives a database session."""
@@ -913,6 +917,10 @@ def _recent_posts(conn, platform, token, feed_timeout):
 def recent_posts_for_user(db: Session, user_id: int, limit: int = 12, *, quick: bool = False, refresh: bool = False) -> dict[str, Any]:
     from .social_reads import read_accounts
     observations, unavailable = read_accounts(db, user_id, kind='feed', quick=quick, refresh=refresh)
+    return _feed_observations(observations, unavailable, limit)
+
+
+def _feed_observations(observations, unavailable, limit):
     posts = [post for observation in observations.values() for post in observation['value']]
     posts.sort(key=lambda item: item.get('created_at') or '', reverse=True)
     checked = min((item['fetched_at'] for item in observations.values()), default=utcnow().isoformat())
@@ -951,3 +959,15 @@ def recent_content_for_user(db: Session, user_id: int) -> list[str]:
         try: content.extend(recent_content_for_connection(db, conn))
         except Exception: log.warning("%s voice scan failed", conn.platform)
     return content[:60]
+
+
+def performance_for_user(db, user_id, *, refresh=False):
+    """Overlap independent provider reads, keeping ORM work on this thread.
+
+    Each collector revalidates grants before returning even cached observations.
+    No session is passed to a provider worker and no publishing path is changed.
+    """
+    from .social_reads import read_accounts
+    accounts = read_accounts(db, user_id, kind='followers', refresh=refresh, deferred=True)
+    posts = read_accounts(db, user_id, kind='feed', refresh=refresh, deferred=True)
+    return _account_observations(*accounts()), _feed_observations(*posts(), 30)
