@@ -1728,6 +1728,10 @@
         {
           "path": "tests/test_paid_launch.py",
           "sha256": "506db2a027d86cb5a7ae061bbddb38e0c20a421cc2758f838b1c753b00b28671"
+        },
+        {
+          "path": "tests/test_billing_ux.py",
+          "sha256": "f94a3089185f52856af46c9768c90681aab8d23d1c105149486a92c27d518173"
         }
       ],
       "reviewed_by": null,
@@ -1749,6 +1753,10 @@
         {
           "path": "tests/test_paid_launch.py",
           "sha256": "506db2a027d86cb5a7ae061bbddb38e0c20a421cc2758f838b1c753b00b28671"
+        },
+        {
+          "path": "tests/test_billing_ux.py",
+          "sha256": "f94a3089185f52856af46c9768c90681aab8d23d1c105149486a92c27d518173"
         }
       ],
       "reviewed_by": null,

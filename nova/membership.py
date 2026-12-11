@@ -330,8 +330,20 @@ def sync_apple(db, row, original_id, verifier, client):
 
 @router.post('/api/native/subscription/transaction')
 def deliver(body: SignedPurchase, request: Request, db=Depends(get_db)):
+    from appstoreserverlibrary.signed_data_verifier import VerificationException, VerificationStatus
+    from appstoreserverlibrary.api_client import APIException
+    from requests.exceptions import RequestException
     user = current_user(request)
-    reconcile(db, body.transaction, user)
+    try:
+        reconcile(db, body.transaction, user)
+    except VerificationException as error:
+        db.rollback()
+        if error.status == VerificationStatus.RETRYABLE_VERIFICATION_FAILURE:
+            raise HTTPException(503, 'Apple verification is temporarily unavailable. Try Restore purchases again later; do not start another payment.') from error
+        raise HTTPException(400, 'This Apple purchase could not be verified. Use Restore purchases with the Zova account used to subscribe. If it still fails, contact support; do not start another payment.') from error
+    except (APIException, RequestException) as error:
+        db.rollback()
+        raise HTTPException(503, 'Apple subscription status is temporarily unavailable. Try Restore purchases again later; do not start another payment.') from error
     return presentation(db, user)
 
 

@@ -1,3 +1,7 @@
+## 11 December 2026 — billing UX audit remediation
+
+Owner requested fixes for all five final persona-audit findings. Web billing now presents verified future Apple plans/dates, pending recovery and grace/retry guidance, with provider-specific management copy. Invalid signed transactions return a controlled rejection; retryable verification/provider failures preserve state and return503. Entitlement, ownership and duplicate-payment checks remain intact. See docs/beta/BILLING_UX_FIXES_20261211.md. Server/web changes only; build40 remains compatible. Staging deployment follows exact-candidate application/PostgreSQL and persona validation. Production/public release/live charging unchanged. All79 commercial findings retained.
+
 ## 10 December 2026 — clean paid-launch candidate (validation in progress)
 
 Owner requested Basic single posts / Premium Campaigns, duplicate-billing prevention and removal of the build39 diagnostics. See docs/beta/PAID_LAUNCH_20261210.md. Build39 normal Sandbox purchase, relaunch and Restore succeeded on paid staging; this does not certify the new candidate or production. Current work adds signed renewal preferences, existing-provider and pending-checkout guards, campaign/series dispatch checks, retained downgrade history and a clean TestFlight workflow. Four additive billing columns preserve old data. Public release stays MANUAL; production enforcement and live charges remain disabled. Required full application/PostgreSQL/native/archive checks and final device acceptance remain explicit gates. All 79 register entries retained.

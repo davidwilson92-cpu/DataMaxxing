@@ -260,20 +260,37 @@ def trial_eligible(db, user_id, stripe_row):
 
 
 def summary(db,user):
-    from .membership import account_access, refresh_legacy_stripe, is_apple_review_user
+    from .membership import account_access, refresh_legacy_stripe, is_apple_review_user, apple_scope, PRODUCTS
     refresh_legacy_stripe(db, user)
     row=db.get(BillingAccount,f'{user.id}:{mode()}')
     access = account_access(db, user)
-    if access.get('provider') == 'apple' or is_apple_review_user(db, user):
-        expires = access.get('expires')
+    scope = apple_scope(db, user)
+    apple = db.get(BillingAccount, f'{user.id}:{scope}') if scope else None
+    pending = bool(apple and apple.purchase_pending)
+    # An unresolved purchase/retry needs Apple guidance even without active access.
+    # A valid Stripe entitlement keeps its own management route.
+    apple_managed = (access.get('provider') == 'apple' or is_apple_review_user(db, user)
+                     or (not access.get('active') and apple and (apple.subscription_id or pending)))
+    if apple_managed:
+        expires = apple.period_end if apple else None
+        def date_label(value):
+            return datetime.fromtimestamp(value, timezone.utc).strftime('%d %b %Y, %H:%M UTC') if value else None
+        def apple_plan(product):
+            return 'Zova ' + PRODUCTS[product].title() + (' · Annual' if product.endswith('.annual') else ' · Monthly') if product in PRODUCTS else None
+        future = apple.next_price_id if apple and not apple.cancel_at_period_end else None
         return dict(mode=mode(), ready=False, checkout_enabled=False, plans={}, provider='apple',
                     status=access['status'], customer=False, trial_eligible=False,
-                    period_end=expires, cancelling=not access.get('renewing', True), synced_at=None,
-                    period_end_label=datetime.fromtimestamp(expires, timezone.utc).strftime('%d %b %Y') if expires else None,
-                    plan_label='Zova ' + access['tier'].title() if access.get('tier') else 'Zova membership')
+                    active=access.get('active', False), purchase_pending=pending,
+                    billing_state=apple.apple_state if apple else None,
+                    period_end=expires, cancelling=bool(apple and apple.cancel_at_period_end),
+                    synced_at=apple.synced_at if apple else None, period_end_label=date_label(expires),
+                    renewal_at_label=date_label(apple.renewal_at) if apple else None,
+                    next_plan_label=apple_plan(future),
+                    plan_label=apple_plan(apple.price_id) if apple and apple.price_id in PRODUCTS else 'Zova membership')
     end=datetime.fromtimestamp(row.period_end,timezone.utc).strftime('%d %b %Y, %H:%M UTC') if row and row.period_end else None
     options = plans('usd' if user.country_code == 'US' else 'gbp')
-    return {'mode':mode(),'ready':configured(),'checkout_enabled':checkout_enabled() and bool(options),'plans':{key:plan_label(key) for key in options},
+    return {'mode':mode(),'ready':configured(),'checkout_enabled':checkout_enabled() and bool(options) and not pending,'plans':{key:plan_label(key) for key in options},
+        'provider':'stripe', 'purchase_pending':pending,
         'period_end_label':end,
         'trial_eligible':trial_eligible(db, user.id, row),
         'plan_label':plan_label(plan_for_price(row.price_id)) if row and plan_for_price(row.price_id) else 'Zova membership',
