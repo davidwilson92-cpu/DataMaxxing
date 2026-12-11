@@ -112,7 +112,7 @@ final class NativeProductSafetyTests: XCTestCase {
         ProductTestTransport.respond = { request in
             if request.url?.path == "/api/native/subscription/refresh" {
                 refreshes += 1
-                return (200, try! JSONValue.object(["active": .bool(refreshes == 1), "tier": .string("basic")]).encoded(), [:], 0.2)
+                return (200, try! JSONValue.object(["required": .bool(true), "active": .bool(refreshes == 1), "tier": .string("basic")]).encoded(), [:], 0.2)
             }
             if request.url?.path == "/api/native/account" { accounts += 1 }
             let (status, value, headers) = NativeProductFixtures.response(request)
@@ -133,7 +133,7 @@ final class NativeProductSafetyTests: XCTestCase {
         let service = try api(), store = ProductStore(api: service)
         try await store.start()
         ProductTestTransport.respond = { _ in
-            (200, try! JSONValue.object(["active": .bool(true)]).encoded(), [:], 0.15)
+            (200, try! JSONValue.object(["required": .bool(true), "active": .bool(true)]).encoded(), [:], 0.15)
         }
         let task = Task { try await store.refreshSubscription() }
         try await Task.sleep(for: .milliseconds(30))
@@ -160,7 +160,7 @@ final class NativeProductSafetyTests: XCTestCase {
         try await store.start()
         ProductTestTransport.respond = { request in
             if request.url?.path == "/api/native/subscription/refresh" {
-                return (200, try! JSONValue.object(["active": .bool(true), "tier": .string("basic")]).encoded(), [:], 0.12)
+                return (200, try! JSONValue.object(["required": .bool(true), "active": .bool(true), "tier": .string("basic")]).encoded(), [:], 0.12)
             }
             let (status, value, headers) = NativeProductFixtures.response(request)
             return (status, try! value.encoded(), headers, 0.12)
@@ -197,6 +197,22 @@ final class NativeProductSafetyTests: XCTestCase {
         print("ZOVA_PERFORMANCE controlled_120ms_transport campaign_before=\(campaignBefore) campaign_after=\(campaignAfter) billing_before=\(billingBefore) billing_after=\(billingAfter)")
         XCTAssertLessThan(campaignAfter.reduce(0,+), campaignBefore.reduce(0,+)*0.7)
         XCTAssertLessThan(billingAfter.reduce(0,+), billingBefore.reduce(0,+)*0.7)
+    }
+
+    func testMalformedRefreshCannotRemovePaywallOrReplaceBilling() async throws {
+        let service = try api(), store = ProductStore(api: service)
+        try await store.start()
+        let retained: JSONValue = .object(["required": .bool(true), "active": .bool(false)])
+        store.account["billing"] = retained
+        let malformedValues: [JSONValue] = [.null, .object(["ready": .bool(true)]),
+            .object(["required": .bool(true), "active": .string("yes")]),
+            .object(["required": .bool(false), "active": .bool(true)])]
+        for malformed in malformedValues {
+            ProductTestTransport.respond = { _ in (200, try! malformed.encoded(), [:], 0) }
+            do { try await store.refreshSubscription(); XCTFail("Invalid billing accepted") }
+            catch ZovaFailure.invalidResponse { }
+            XCTAssertEqual(store.account["billing"], retained)
+        }
     }
 
     func testParallelCampaignReadRetainsHistoryForBasic() async throws {

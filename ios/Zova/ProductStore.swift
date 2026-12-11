@@ -175,6 +175,13 @@ final class ProductStore: ObservableObject {
             let billing = try await self.request("/api/native/subscription/refresh", method: "POST", body: .object([:]))
             guard epoch == self.authority, !Task.isCancelled,
                   case .object(var snapshot) = self.account else { throw CancellationError() }
+            guard case .bool = billing["required"], case .bool = billing["active"],
+                  !snapshot["billing"]["required"].bool || billing["required"].bool else {
+                throw ZovaFailure.invalidResponse
+            }
+            #if ZOVA_PAID
+            guard billing["required"].bool else { throw ZovaFailure.invalidResponse }
+            #endif
             snapshot["billing"] = billing
             self.account = .object(snapshot)
         }
