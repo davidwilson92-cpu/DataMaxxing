@@ -13,6 +13,8 @@ struct NativeCampaignView: View {
     @StateObject private var writer = CampaignBriefWriter()
     @State private var briefZone = TimeZone.current.identifier
     @State private var campaigns: [JSONValue] = []
+    @State private var moreCampaigns = false
+    @State private var campaignCursor = 0
     @State private var current = JSONValue.null
     @State private var name = ""
     @State private var idea = ""
@@ -87,6 +89,7 @@ struct NativeCampaignView: View {
                                     }.navigationTitle(campaignName(row))
                                 }
                             }
+                            if moreCampaigns { moreCampaignsButton }
                         }
                     }
                 } else if ready {
@@ -141,6 +144,9 @@ struct NativeCampaignView: View {
             .task(id: loadAttempt) { await perform {
                 let overview = try await store.campaignOverview()
                 campaigns = overview.campaigns
+                moreCampaigns = campaigns.count == 20
+                campaignCursor = campaigns.last?["id"].int ?? 0
+                if overview.locked { locked = true; return }
                 let saved = overview.brief
                 let partial = saved["brief"]
                 restoredBrief = !partial.isNull
@@ -198,12 +204,24 @@ struct NativeCampaignView: View {
                             }.frame(minHeight: 44).contentShape(Rectangle())
                         }.accessibilityIdentifier("saved-campaign-\(item["id"].int)")
                     }
+                    if moreCampaigns { moreCampaignsButton }
                 }
             }.padding(.horizontal, 14).padding(.vertical, 4)
                 .foregroundStyle(.white).tint(.white).buttonStyle(CampaignControlButtonStyle())
                 .background(ZovaDesign.hero, in: RoundedRectangle(cornerRadius: 12))
                 .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
         }
+    }
+    private var moreCampaignsButton: some View {
+        Button("Load more campaigns") {
+            Task { await perform {
+                let rows = try await store.request("/api/campaigns?limit=20&before=\(campaignCursor)").array
+                let existing = Set(campaigns.map { $0["id"].int })
+                campaigns += rows.filter { !existing.contains($0["id"].int) }
+                moreCampaigns = rows.count == 20
+                campaignCursor = rows.last?["id"].int ?? campaignCursor
+            } }
+        }.disabled(working).frame(minHeight: 44)
     }
     @ViewBuilder private var brief: some View {
         Section {

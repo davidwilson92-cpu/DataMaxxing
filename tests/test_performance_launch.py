@@ -82,3 +82,35 @@ def test_provider_reads_overlap_with_same_results_and_live_grant_checks(monkeypa
     if os.environ.get('ZOVA_PERFORMANCE_REPORT'):
         Path(os.environ['ZOVA_PERFORMANCE_REPORT']).with_name('providers-after.json').write_text(json.dumps(report,indent=2))
     assert statistics.median(after) < statistics.median(before)*.75
+
+
+def test_campaign_history_is_paginated_without_losing_or_leaking_saved_work():
+    from nova.db import Campaign, Brand
+    client, uid, *_ = account()
+    other, foreign, *_ = account()
+    payload = json.dumps({'name':'Synthetic campaign','posts':[{'caption':'Synthetic caption '*50} for _ in range(10)]})
+    with SessionLocal() as db:
+        db.add_all(Campaign(user_id=uid, payload_json=payload) for _ in range(125))
+        brand = Brand(user_id=uid, name='Other brand'); db.add(brand); db.flush(); bid=brand.id
+        db.add(Campaign(user_id=uid, brand_id=bid, payload_json=payload))
+        db.add(Campaign(user_id=foreign, payload_json=payload)); db.commit()
+    full = client.get('/api/campaigns')
+    first = client.get('/api/campaigns?limit=20')
+    assert full.status_code == first.status_code == 200
+    assert len(full.json()) == 125 and len(first.json()) == 20
+    assert len(first.content) < len(full.content)*.2
+    seen = [row['id'] for row in first.json()]
+    with SessionLocal() as db:
+        new = Campaign(user_id=uid, payload_json=payload); db.add(new); db.commit(); new_id=new.id
+    while True:
+        page = client.get(f'/api/campaigns?limit=20&before={seen[-1]}').json()
+        if not page: break
+        seen.extend(row['id'] for row in page)
+    assert seen == [row['id'] for row in full.json()] and new_id not in seen
+    assert len(client.get('/api/campaigns?limit=20',headers={'X-Zova-Brand':str(bid)}).json()) == 1
+    assert len(other.get('/api/campaigns?limit=20').json()) == 1
+    assert client.get('/api/campaigns?limit=101').status_code == 422
+    report = {'campaigns':125,'first_page':20,'full_bytes':len(full.content),'page_bytes':len(first.content)}
+    print('PERFORMANCE_CAMPAIGNS '+json.dumps(report))
+    if os.environ.get('ZOVA_PERFORMANCE_REPORT'):
+        Path(os.environ['ZOVA_PERFORMANCE_REPORT']).with_name('campaign-payload.json').write_text(json.dumps(report,indent=2))

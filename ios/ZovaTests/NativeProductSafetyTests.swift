@@ -192,6 +192,21 @@ final class NativeProductSafetyTests: XCTestCase {
         XCTAssertLessThan(campaignAfter.reduce(0,+), campaignBefore.reduce(0,+)*0.7)
         XCTAssertLessThan(billingAfter.reduce(0,+), billingBefore.reduce(0,+)*0.4)
     }
+
+    func testParallelCampaignReadRetainsHistoryForBasic() async throws {
+        let service = try api(), store = ProductStore(api: service)
+        try await store.start()
+        ProductTestTransport.respond = { request in
+            if request.url?.path == "/api/campaign-brief" { return (402, Data("{}".utf8), [:], 0) }
+            if request.url?.path == "/api/campaigns" { XCTAssertEqual(request.url?.query, "limit=20") }
+            let (status, value, headers) = NativeProductFixtures.response(request)
+            return (status, try! value.encoded(), headers, 0.05)
+        }
+        let overview = try await store.campaignOverview()
+        XCTAssertTrue(overview.locked)
+        XCTAssertFalse(overview.campaigns.isEmpty)
+        XCTAssertTrue(overview.brief.isNull)
+    }
     func testServerFailureDoesNotReplayPublish() async throws {
         let api = try api(); let once = expectation(description: "one publication attempt"); once.assertForOverFulfill = true
         ProductTestTransport.respond = { request in

@@ -182,10 +182,15 @@ final class ProductStore: ObservableObject {
         defer { if epoch == authority { subscriptionRefresh = nil } }
         try await task.value
     }
-    func campaignOverview() async throws -> (campaigns: [JSONValue], brief: JSONValue) {
-        async let campaigns = request("/api/campaigns")
+    func campaignOverview() async throws -> (campaigns: [JSONValue], brief: JSONValue, locked: Bool) {
+        async let campaigns = request("/api/campaigns?limit=20")
         async let brief = request("/api/campaign-brief")
-        return try await (campaigns.array, brief)
+        let saved = try await campaigns.array
+        do { return (saved, try await brief, false) }
+        catch let error as ProductError where error.status == 402 {
+            // Basic retains readable history even when the editable brief is locked.
+            return (saved, .null, true)
+        }
     }
     func refreshConnections() async {
         guard !busy, !account["connections"].array.isEmpty else { return }

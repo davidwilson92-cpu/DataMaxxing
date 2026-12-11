@@ -40,8 +40,12 @@ check fresh expiry reads and sign-out isolation, and exercise navigation during 
 provider failures, brand isolation, saves, scheduling and unknown publish outcomes.
 No live social posts, real AI generation or customer payments are part of this run.
 
+Iteration3: native Campaign history uses20-row stable-ID pages with Load more,
+including Basic read-only history. Legacy web/client listing stays compatible.
+Tests cover125 campaigns, insertion between pages and foreign user/brand isolation.
+
 Remaining audit limits: free-host wakeup; external AI/social/Apple response latency;
-large campaign payload pagination (current compatibility preserved); physical
+physical
 iPhone startup/render/text-entry traces; sustained multi-user load. Existing draft
 pagination, scoped provider caching, off-main API decoding and parallel Schedule
 reads already exist and are retained. No new model choice, speculative index,
