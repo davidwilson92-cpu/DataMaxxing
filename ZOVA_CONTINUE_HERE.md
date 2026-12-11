@@ -1,6 +1,6 @@
 ## 11 December 2026 — measured performance candidate
 
-Owner authorised performance fixes, paid staging deployment and internal TestFlight. See docs/beta/PERFORMANCE_20261211.md. Schedule queries batched; provider reads overlapped with grant rechecks; native subscription refreshes coalesced without cached access; Campaign reads parallel; Performance loading no longer blocks navigation. Full exact-candidate validation and physical acceptance remain required. Free staging cold starts remain a separate hosting limit; no recurring cost approved. Production/public release unchanged. All79 commercial findings retain their statuses.
+Owner authorised performance fixes, paid staging deployment and internal TestFlight. See docs/beta/PERFORMANCE_20261211.md. Schedule queries batched; provider reads overlapped with grant rechecks; native subscription refreshes coalesced without cached access; Campaign reads parallel; Performance loading no longer blocks navigation. Full exact-candidate validation and physical acceptance remain required. Owner subsequently approved $7/month staging compute: 0.5 CPU/512 MB, one instance, now applied. Server runtime37f4c56 is live; final native billing-response validation is in progress. The older Blueprint still says Free: do not sync it and revert the approved operational override. Separate Free database expires4January2027; no database upgrade approved. Production/public release unchanged. All79 commercial findings retain their statuses.
 
 ## 11 December 2026 — billing UX audit remediation
 

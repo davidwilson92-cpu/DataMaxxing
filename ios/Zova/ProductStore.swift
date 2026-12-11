@@ -176,7 +176,7 @@ final class ProductStore: ObservableObject {
             guard epoch == self.authority, !Task.isCancelled,
                   case .object(var snapshot) = self.account else { throw CancellationError() }
             guard case .bool = billing["required"], case .bool = billing["active"],
-                  !snapshot["billing"]["required"].bool || billing["required"].bool else {
+                  !self.account["billing"]["required"].bool || billing["required"].bool else {
                 throw ZovaFailure.invalidResponse
             }
             #if ZOVA_PAID
