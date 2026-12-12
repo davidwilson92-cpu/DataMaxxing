@@ -111,15 +111,46 @@ struct NativePasswordField: View {
     @Binding var text: String
     var newPassword = false
     @State private var visible = false
+    @Environment(\.scenePhase) private var scenePhase
+    @FocusState private var focused: Bool
+
     var body: some View {
-        HStack {
+        let prompt = Text(title).foregroundColor(.white.opacity(0.76))
+        HStack(spacing: 4) {
             Group {
-                if visible { TextField(title, text: $text) }
-                else { SecureField(title, text: $text) }
-            }.textContentType(newPassword ? .newPassword : .password).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").frame(width: 44, height: 44) }
+                if visible { TextField(title, text: $text, prompt: prompt) }
+                else { SecureField(title, text: $text, prompt: prompt) }
+            }
+            .focused($focused)
+            .textFieldStyle(.plain)
+            .foregroundStyle(.white)
+            .tint(ZovaDesign.violet)
+            .textContentType(newPassword ? .newPassword : .password)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .privacySensitive()
+            Button {
+                let editing = focused
+                visible.toggle()
+                if editing { Task { @MainActor in focused = true } }
+            } label: {
+                Image(systemName: visible ? "eye.slash" : "eye")
+                    .foregroundStyle(ZovaDesign.violet)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+                .buttonStyle(.plain)
                 .accessibilityLabel((visible ? "Hide " : "Show ") + title.lowercased())
-        }.padding(.leading, 12).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .padding(.leading, 12)
+        .background(ZovaDesign.ink, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10)
+            .stroke(focused ? ZovaDesign.violet : Color.white.opacity(0.4), lineWidth: 1)
+            .allowsHitTesting(false))
+        .environment(\.colorScheme, .dark)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { visible = false }
+        }
+        .onDisappear { visible = false }
     }
 }
 

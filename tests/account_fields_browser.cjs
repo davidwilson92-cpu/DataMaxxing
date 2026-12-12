@@ -1,6 +1,25 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 
+function luminance(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).slice(0, 3).map(n => Number(n) / 255)
+    .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+async function checkContrast(input) {
+  const {fill, surface, stroke} = await input.evaluate(el => ({
+    fill: getComputedStyle(el).webkitTextFillColor,
+    surface: getComputedStyle(el).backgroundColor,
+    stroke: getComputedStyle(el.parentElement.querySelector('svg')).stroke,
+  }));
+  assert.match(surface, /^rgb\(/, 'Password fill must be opaque');
+  for (const color of [fill, stroke]) {
+    const [lo, hi] = [luminance(color), luminance(surface)].sort((a, b) => a - b);
+    assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, color + ' has low contrast on ' + surface);
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({headless: true});
   try {
@@ -18,11 +37,21 @@ const {chromium} = require('playwright');
     assert.equal(await passwords.nth(1).evaluate(e => e.checkValidity()), false);
     await passwords.nth(1).fill('synthetic-only-123');
     assert.equal(await passwords.nth(1).evaluate(e => e.checkValidity()), true);
-    const visibility = page.locator('.password-visibility').first();
-    await visibility.click();
-    assert.equal(await passwords.nth(0).getAttribute('type'), 'text');
-    await visibility.click();
-    assert.equal(await passwords.nth(0).getAttribute('type'), 'password');
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({colorScheme});
+      for (const i of [0, 1]) {
+        const field = passwords.nth(i);
+        const visibility = page.locator('.password-visibility').nth(i);
+        await checkContrast(field);
+        await visibility.click();
+        assert.equal(await field.getAttribute('type'), 'text');
+        assert.equal(await passwords.nth(1-i).getAttribute('type'), 'password');
+        assert.equal(await field.inputValue(), 'synthetic-only-123');
+        await checkContrast(field);
+        await visibility.click();
+        assert.equal(await field.getAttribute('type'), 'password');
+      }
+    }
     assert.match(await page.locator('.password-guidance').innerText(), /✓ 10–256 characters · ✓ Passwords match/);
     assert.equal(await page.locator('body').evaluate(e => e.scrollWidth > window.innerWidth), false);
     console.log('Account fields: complete email, separate visibility, matching passwords and mobile layout passed.');

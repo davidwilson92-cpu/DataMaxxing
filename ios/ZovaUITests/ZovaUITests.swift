@@ -78,6 +78,35 @@ final class ZovaUITests: XCTestCase {
         signIn.tap()
         XCTAssertTrue(app.buttons["continue-zova"].waitForExistence(timeout: 5))
     }
+    func testRegistrationPasswordsRevealIndependentlyAndStartMasked() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--test-fresh-install", "--native-fixture", "--fixture-login"]
+        app.launch()
+        let register = app.buttons["Create an account"]
+        XCTAssertTrue(register.waitForExistence(timeout: 12))
+        reveal(register, in: app)
+        register.tap()
+        let masked = app.secureTextFields["New password"]
+        XCTAssertTrue(masked.waitForExistence(timeout: 5))
+        reveal(masked, in: app)
+        masked.tap()
+        masked.typeText("Fixture12345")
+        let show = app.buttons["Show new password"]
+        reveal(show, in: app)
+        XCTAssertGreaterThanOrEqual(show.frame.height, 44)
+        capture(app, "Registration masked password")
+        show.tap()
+        let plain = app.textFields["New password"]
+        XCTAssertTrue(plain.waitForExistence(timeout: 5))
+        XCTAssertEqual(plain.value as? String, "Fixture12345")
+        XCTAssertTrue(app.secureTextFields["Confirm password"].exists)
+        XCTAssertTrue(app.buttons["Show confirm password"].exists)
+        capture(app, "Registration visible synthetic password")
+        app.buttons["Hide new password"].tap()
+        XCTAssertTrue(masked.waitForExistence(timeout: 5))
+        XCTAssertFalse(plain.exists)
+        XCTAssertFalse(app.buttons["account-form-submit"].isEnabled)
+    }
     func testMembershipAccountActionsScrollWithoutOverlapping() {
         let app = XCUIApplication()
         app.launchArguments = ["--native-fixture", "--fixture-membership",

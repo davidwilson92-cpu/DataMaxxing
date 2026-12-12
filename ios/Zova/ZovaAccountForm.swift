@@ -201,8 +201,8 @@ struct ZovaAccountForm: View {
                     }
                     switch screen {
                     case .signup, .reset:
-                        SecureField("New password", text: $password, prompt: Text("New password").foregroundColor(.white.opacity(0.72))).textContentType(.newPassword)
-                        SecureField("Confirm password", text: $confirmation, prompt: Text("Confirm password").foregroundColor(.white.opacity(0.72))).textContentType(.newPassword)
+                        NativePasswordField(title: "New password", text: $password, newPassword: true)
+                        NativePasswordField(title: "Confirm password", text: $confirmation, newPassword: true)
                         Text("Use at least 10 characters.").font(.footnote).foregroundStyle(.secondary)
                     default: EmptyView()
                     }
