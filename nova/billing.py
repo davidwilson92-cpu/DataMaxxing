@@ -167,7 +167,9 @@ def create_checkout(db,user,base_url,plan='monthly'):
     if os.environ.get('EMAIL_VERIFICATION_REQUIRED_FOR_CHECKOUT','false').lower()=='true' and not user.email_verified_at:
         raise ValueError('Verify your email in Account before starting checkout. Your saved work and current access are unchanged.')
     row=_locked(db,user.id)
-    from .membership import apple_scope, refresh_apple
+    from .membership import apple_scope, refresh_apple, has_staging_grant
+    if has_staging_grant(db, user):
+        raise ValueError('Temporary Premium access is already enabled. No purchase is needed.')
     refresh_apple(db, user)
     row=_locked(db,user.id)
     apple=db.get(BillingAccount,f'{user.id}:{apple_scope(db,user)}')
@@ -264,6 +266,11 @@ def summary(db,user):
     refresh_legacy_stripe(db, user)
     row=db.get(BillingAccount,f'{user.id}:{mode()}')
     access = account_access(db, user)
+    if access.get('provider') == 'qa-grant':
+        end = datetime.fromtimestamp(access['expires'], timezone.utc).strftime('%d %b %Y, %H:%M UTC')
+        return dict(access, mode=mode(), ready=False, checkout_enabled=False, plans={}, customer=False,
+                    trial_eligible=False, purchase_pending=False, period_end=access['expires'],
+                    period_end_label=end, plan_label=f'Premium testing until {end}', cancelling=False, synced_at=None)
     scope = apple_scope(db, user)
     apple = db.get(BillingAccount, f'{user.id}:{scope}') if scope else None
     pending = bool(apple and apple.purchase_pending)

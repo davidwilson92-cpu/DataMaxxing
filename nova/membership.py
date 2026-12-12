@@ -2,6 +2,7 @@
 import os
 import time
 import uuid
+from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -88,6 +89,35 @@ def apple_review_ready():
         return False
 
 
+def _paid_staging():
+    return (os.getenv('RENDER_SERVICE_ID') == 'srv-dca4ii6k1f9s738ole9g'
+            and os.getenv('PUBLIC_BASE_URL') == 'https://zova-social-paid-staging.onrender.com'
+            and apple_mode() == 'apple-test' and billing.mode() == 'test')
+
+
+def has_staging_grant(db, user):
+    return _paid_staging() and account_access(db, user).get('provider') == 'qa-grant'
+
+
+def _staging_premium_end(db, user, apple, stripe, now):
+    """Single operator-issued, non-renewing QA grant. Never a provider subscription."""
+    if (not _paid_staging()
+            or not user.active or user.stripe_customer_id or user.stripe_subscription_id
+            or not apple or apple.user_id != user.id or apple.mode != 'apple-test'
+            or apple.status != 'none' or apple.apple_state or apple.subscription_id or apple.purchase_pending
+            or (stripe and (stripe.status != 'none' or stripe.checkout_session or stripe.subscription_id))):
+        return None
+    grant = db.get(BillingAccount, 'qa:premium')
+    if (not grant or grant.mode != 'qa-grant' or grant.user_id != user.id or grant.status != 'granted'
+            or grant.customer_id or grant.subscription_id or not grant.synced_at or not grant.period_end):
+        return None
+    issued = grant.synced_at
+    if issued.tzinfo is None:  # SQLite stores our UTC timestamps without an offset.
+        issued = issued.replace(tzinfo=timezone.utc)
+    if issued.timestamp() <= now < grant.period_end <= issued.timestamp() + 30 * 86400:
+        return grant.period_end
+
+
 def account_access(db, user):
     sandbox = apple_mode() == 'apple-test'
     review = is_apple_review_user(db, user)
@@ -110,6 +140,11 @@ def account_access(db, user):
                     expires=end, renewing=not row.cancel_at_period_end, product_id=row.price_id,
                     next_product_id=row.next_price_id, renewal_at=row.renewal_at,
                     billing_state=row.apple_state if provider == 'apple' else row.status)
+    end = _staging_premium_end(db, user, apple, stripe, now)
+    if end:
+        return dict(active=True, provider='qa-grant', tier='premium', status='temporary_access',
+                    expires=end, renewing=False, product_id=None, next_product_id=None,
+                    renewal_at=None, billing_state='temporary_access')
     return dict(active=False, status=apple.apple_state if apple and apple.apple_state else 'none')
 
 
@@ -182,6 +217,8 @@ def prepare_purchase(body: PurchaseIntent, request: Request, db=Depends(get_db))
         raise HTTPException(503, 'Apple purchases are unavailable.')
     # Same user lock as web checkout: reserve one billing journey before presenting Apple.
     row = apple_account(db, user, scope)
+    if has_staging_grant(db, user):
+        raise HTTPException(409, 'Temporary Premium access is already enabled. No purchase is needed.')
     if not is_apple_review_user(db, user):
         stripe = db.get(BillingAccount, f'{user.id}:{billing.mode()}')
         if user.stripe_customer_id and not stripe:
