@@ -90,6 +90,12 @@ final class ZovaUITests: XCTestCase {
         XCTAssertTrue(masked.waitForExistence(timeout: 5))
         reveal(masked, in: app)
         masked.tap()
+        // The new-password suggestion sheet can cover the keyboard. Tap back
+        // into the field to choose manual entry before sending synthetic keys.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) {
+            masked.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25)).tap()
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         masked.typeText("Fixture12345")
         let show = app.buttons["Show new password"]
         reveal(show, in: app)

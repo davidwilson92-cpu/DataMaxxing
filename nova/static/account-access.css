@@ -14,24 +14,7 @@
 .password-field{position:relative;width:100%}
 .password-field input{width:100%;padding-right:68px!important}
 .password-field .password-visibility{position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0;min-height:44px;min-width:56px;padding:8px;background:transparent;border:0;color:inherit;font:inherit;font-size:.85rem;cursor:pointer}
-/* Keep the same contrast after reveal (type=text) and browser autofill. */
-.auth-form-zone .password-field input,.recovery-page .password-field input{
-  color-scheme:dark;background:#18121f;color:#fff;caret-color:#d6baff;border-color:#887899;min-height:48px
-}
-:is(.auth-form-zone,.recovery-page) .password-field input:is(:autofill,:-webkit-autofill){
-  -webkit-text-fill-color:#fff;box-shadow:inset 0 0 0 1000px #302045
-}
-:is(.auth-form-zone,.recovery-page) .password-field .password-visibility{
-  display:grid;place-items:center;color:#d6baff;border-radius:10px
-}
-:is(.auth-form-zone,.recovery-page) .password-field .password-visibility:focus-visible{
-  outline:2px solid #d6baff;outline-offset:-3px
-}
-@media (forced-colors:active){
-  :is(.auth-form-zone,.recovery-page) .password-field input:is(:autofill,:-webkit-autofill){-webkit-text-fill-color:CanvasText}
-}
 .password-guidance{font-size:.85rem;line-height:1.5;color:var(--muted,#bcb4c8)}
-:is(.auth-form-zone,.recovery-page) .password-guidance{color:#c7c0d1}
 .auth-form-zone select{color-scheme:dark;background:#18121f;color:#fff;border:1px solid #62516f}
 .auth-alternatives .create-account{justify-content:center;border:1px solid #8e74ad;border-radius:12px;width:100%;color:#fff}
 .forgot-inline{display:block;text-align:right;min-height:44px;padding:10px 0}

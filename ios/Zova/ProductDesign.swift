@@ -115,7 +115,8 @@ struct NativePasswordField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let prompt = Text(title).foregroundColor(.white.opacity(0.76))
+        // iOS can supply its own dark glyphs while suggesting a new password.
+        let prompt = Text(title).foregroundColor(ZovaDesign.ink.opacity(0.68))
         HStack(spacing: 4) {
             Group {
                 if visible { TextField(title, text: $text, prompt: prompt) }
@@ -123,8 +124,8 @@ struct NativePasswordField: View {
             }
             .focused($focused)
             .textFieldStyle(.plain)
-            .foregroundStyle(.white)
-            .tint(ZovaDesign.violet)
+            .foregroundStyle(ZovaDesign.ink)
+            .tint(ZovaDesign.purple)
             .textContentType(newPassword ? .newPassword : .password)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -135,18 +136,18 @@ struct NativePasswordField: View {
                 if editing { Task { @MainActor in focused = true } }
             } label: {
                 Image(systemName: visible ? "eye.slash" : "eye")
-                    .foregroundStyle(ZovaDesign.violet)
+                    .foregroundStyle(ZovaDesign.purple)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
                 .buttonStyle(.plain)
                 .accessibilityLabel((visible ? "Hide " : "Show ") + title.lowercased())
         }
         .padding(.leading, 12)
-        .background(ZovaDesign.ink, in: RoundedRectangle(cornerRadius: 10))
+        .background(ZovaDesign.pale, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10)
-            .stroke(focused ? ZovaDesign.violet : Color.white.opacity(0.4), lineWidth: 1)
+            .stroke(focused ? ZovaDesign.violet : ZovaDesign.line, lineWidth: focused ? 2 : 1)
             .allowsHitTesting(false))
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { visible = false }
         }
