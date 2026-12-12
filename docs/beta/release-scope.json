@@ -79,7 +79,7 @@
     "ios/ZovaTests/SubscriptionReviewTests.swift": "698671a8982fdc8dce0486a0c75da15366c32298aadc56aa4c260d5a4ee534ab",
     "ios/ZovaTests/ZovaPlans.storekit": "7264bbe7851e9aef9e1fab9e50cc55a80fa21745e350716785d124fef1b0e230",
     "ios/ZovaUITests/PurchasePresentationUITests.swift": "08504faa29d5ac4220099626da8dce05bc24d28c9992aa5ab34ec82d3dda5435",
-    "ios/ZovaUITests/ZovaUITests.swift": "bd2d966d5db0efdad196980cf637ecc3d44cf15e7cc16d182f8fd6711c633cb7",
+    "ios/ZovaUITests/ZovaUITests.swift": "0c3440bded1983f55ee70847dbd5e8a670cc86e6e6da5e5a2b736875db9e3553",
     "ios/project.yml": "e6a1040cc2908d354cbf3a259605403c6aaee06656c029769bee6a77b461a264",
     "nova/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "nova/access_logging.py": "ca1b8af68d41766694a253d780b48c78838384d985d3e7bcf7c7266696e102fd",

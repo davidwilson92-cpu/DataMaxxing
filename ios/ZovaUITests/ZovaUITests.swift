@@ -90,7 +90,8 @@ final class ZovaUITests: XCTestCase {
         XCTAssertTrue(masked.waitForExistence(timeout: 5))
         let show = app.buttons["Show new password"]
         reveal(show, in: app)
-        XCTAssertGreaterThanOrEqual(show.frame.height, 44)
+        assertTarget(show, app: app)
+        XCTAssertEqual(show.frame.height, 44, accuracy: 0.001)
         // Use manual entry instead of typing through iOS's password generator.
         show.tap()
         let plain = app.textFields["New password"]
@@ -442,7 +443,9 @@ final class ZovaUITests: XCTestCase {
         nextMove.tap()
         XCTAssertTrue(app.buttons["your-strategy"].waitForExistence(timeout: 8)); app.buttons["your-strategy"].tap()
         XCTAssertTrue((direction.value as? String ?? "").contains("Include studio tours."))
-        app.buttons["Close Your strategy"].tap(); app.buttons["next-move"].tap()
+        app.buttons["Close Your strategy"].tap()
+        XCTAssertTrue(nextMove.waitForExistence(timeout: 8))
+        nextMove.tap()
         XCTAssertTrue(app.buttons["Draft post"].waitForExistence(timeout: 8)); app.buttons["Draft post"].tap()
         XCTAssertTrue(app.textFields["caption-0"].waitForExistence(timeout: 8))
         XCTAssertEqual(app.webViews.count, 0)
