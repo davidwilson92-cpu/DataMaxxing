@@ -47,6 +47,15 @@ enum SocialPlatform: String, CaseIterable, Identifiable {
 }
 
 enum ProductConnections {
+    static func campaignPlatforms(_ account: JSONValue) -> Set<String> {
+        Set(account["connections"].array.compactMap { row in
+            let platform = row["platform"].string
+            guard SocialPlatform(rawValue: platform) != nil,
+                  !["reconnect", "unavailable", "expired", "revoked"].contains(row["status"].string) else { return nil }
+            return platform
+        })
+    }
+
     static let facebookNotice = "Facebook connections are coming soon. You can still prepare and save Facebook captions."
 
     static func unavailableMessage(_ platform: String) -> String {

@@ -42,7 +42,26 @@ struct NativeCampaignView: View {
     @State private var consent = false
     @State private var locked = false
     @State private var message = ""
+    @State private var forwardCampaign: Int?
+    @State private var forwardFeedback = ""
+    @State private var uploadTask: Task<Void, Never>?
     @State private var uploadProgress = ""
+    private var connected: Set<String> { ProductConnections.campaignPlatforms(store.account) }
+    private var missingConnections: Bool {
+        let targets = Set(current["brief"]["platforms"].strings)
+        return connected.isEmpty || !targets.isSubset(of: connected)
+    }
+    private var connectPrompt: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Connect a social account", systemImage: "link").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            Text("Connect the platforms you want to use for this brand before creating a campaign. Your saved work stays here.")
+            Button("Open Social accounts") {
+                if !embedded { dismiss() }
+                store.accountSection = "Social accounts"
+                store.selectedTab = 3
+            }.buttonStyle(ZovaPrimary()).accessibilityIdentifier("campaign-connect")
+        }.padding(.vertical, 8)
+    }
     @State private var uploadEpoch = -1
     @State private var uploadMediaIDs: [Int] = []
     @State private var uploadOrder = NativeUploadOrder()
@@ -94,7 +113,8 @@ struct NativeCampaignView: View {
                     }
                 } else if ready {
                     campaignLibrary
-                    brief
+                    if connected.isEmpty { Section { connectPrompt } }
+                    else { brief }
                 }
                 if working { ProgressView() }
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
@@ -107,7 +127,23 @@ struct NativeCampaignView: View {
             }
             .background(Color.white).preferredColorScheme(.light).tint(ZovaDesign.purple)
             .buttonStyle(.borderless)
-            .disabled(working)
+            .disabled(working || uploadTask != nil)
+            .safeAreaInset(edge: .bottom) {
+                if uploadTask != nil {
+                    HStack {
+                        ProgressView()
+                        Text(uploadProgress).font(.callout).lineLimit(2)
+                        Spacer()
+                        Button("Cancel upload") { stopUpload() }.frame(minHeight: 44)
+                    }.padding(.horizontal).background(.regularMaterial)
+                }
+            }
+            .task(id: uploadProgress) {
+                guard !uploadProgress.isEmpty else { return }
+                do { try await Task.sleep(for: .seconds(90)) } catch { return }
+                if !Task.isCancelled { stopUpload(timedOut: true) }
+            }
+            .onDisappear { if uploadTask != nil { stopUpload() } }
             .navigationTitle(locked ? "Campaigns · Premium" : current.isNull ? "Campaigns" : campaignName(current))
             .alert("Campaign name", isPresented:$renaming) {
                 TextField("Name",text:$newName)
@@ -133,7 +169,24 @@ struct NativeCampaignView: View {
             .toolbarBackground(Color.white,for:.navigationBar)
             .toolbarBackground(.visible,for:.navigationBar)
             .toolbar {
+                if ready && !locked && (!current.isNull || forwardCampaign != nil) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if !current.isNull {
+                            Button { backToBrief() } label: { Label("Back", systemImage: "chevron.left") }
+                                .accessibilityIdentifier("campaign-back").disabled(working)
+                        } else if let id = forwardCampaign {
+                            Button { Task { await perform {
+                                try await writer.save(briefPayload, store: store)
+                                let text = forwardFeedback
+                                try await reopen(id)
+                                feedback = text
+                            } } } label: { Label("Forward", systemImage: "chevron.right") }
+                            .accessibilityIdentifier("campaign-forward").disabled(working || uploadTask != nil)
+                        }
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) { Button {
+                    if uploadTask != nil { stopUpload() }
                     Task { await perform {
                         if ready && current.isNull { try await writer.save(briefPayload,store:store) }
                         if embedded { store.selectedTab = 0 } else { dismiss() }
@@ -152,7 +205,7 @@ struct NativeCampaignView: View {
                 restoredBrief = !partial.isNull
                 if !partial.isNull {
                     suggested = partial["recommend_times"].bool
-                    name = partial["name"].string; idea = partial["idea"].string; platforms = Set(partial["platforms"].strings)
+                    name = partial["name"].string; idea = partial["idea"].string; platforms = Set(partial["platforms"].strings).intersection(connected)
                     briefZone = partial["timezone"].string; frequency = partial["frequency"].string
                     count = max(1,partial["count"].int); media = partial["assets"].array
                     if let date = dateFormatter.date(from: partial["start"].string) { start = date }
@@ -162,10 +215,18 @@ struct NativeCampaignView: View {
                 ready = true
             } }
             .onChange(of: briefPayload) { _, next in
-                if ready && current.isNull { Task { try? await writer.save(next,store:store) } }
+                if ready && current.isNull { writer.queue(next, store: store) }
+            }
+            .onChange(of: connected) { _, available in
+                if ready { platforms.formIntersection(available) }
+            }
+            .onChange(of: store.selectedTab) { previous, next in
+                if previous == 4 && next != 4 && ready && current.isNull {
+                    Task { try? await writer.save(briefPayload, store: store) }
+                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.image, .movie], allowsMultipleSelection: true) { result in
-                if case .success(let files) = result { Task { await perform { await uploadFiles(files) } } }
+                if case .success(let files) = result { startUpload { await uploadFiles(files) } }
             }
         }
     }
@@ -246,22 +307,22 @@ struct NativeCampaignView: View {
             }.padding(.vertical, 6)
         }.listRowBackground(ZovaDesign.pale.opacity(0.65))
         Section("Campaign media") {
-            if !uploadProgress.isEmpty { ProgressView(uploadProgress).accessibilityLabel(uploadProgress) }
+            if !failedPhotos.isEmpty || !failedFiles.isEmpty {
+                Text("Some files didn’t upload. Check Saved media before retrying.").font(.callout)
+            }
             ForEach(media, id: \.["id"].int) { asset in
                 HStack { CampaignMediaTile(asset:asset,height:64).frame(width:64,height:64).clipped(); Text(asset["filename"].string).font(.caption).lineLimit(2); Spacer(); Button {media.removeAll {$0["id"]==asset["id"]}} label:{Image(systemName:"xmark.circle")}.accessibilityLabel("Remove "+asset["filename"].string) }
             }
-            if !failedFiles.isEmpty {Button("Retry files") {Task {await perform {try checkUploadRetry(); await uploadFiles(failedFiles.map { $0.0 }, positions: failedFiles.map { $0.1 })}}}}
-            if !failedPhotos.isEmpty {Button("Retry remaining files") {Task {await perform {try checkUploadRetry(); await uploadPhotos(failedPhotos.map { $0.0 }, positions: failedPhotos.map { $0.1 })}}}}
+            if !failedFiles.isEmpty {Button("Retry files") {startUpload { try checkUploadRetry(); await uploadFiles(failedFiles.map { $0.0 }, positions: failedFiles.map { $0.1 }) }}}
+            if !failedPhotos.isEmpty {Button("Retry remaining files") {startUpload { try checkUploadRetry(); await uploadPhotos(failedPhotos.map { $0.0 }, positions: failedPhotos.map { $0.1 }) }}}
             if media.count < 10 {
                 PhotosPicker(selection: $photos, maxSelectionCount: 10 - media.count, selectionBehavior: .ordered, matching: .any(of: [.images, .videos])) {
                     Label("Photos and videos", systemImage: "photo.on.rectangle")
                 }
                 .onChange(of: photos) { _, items in
                     guard !items.isEmpty else { return }
-                    Task { await perform {
-                        defer { photos = [] }
-                        await uploadPhotos(items)
-                    } }
+                    photos = []
+                    startUpload { await uploadPhotos(items) }
                 }
                 Button("Browse files") { importing = true }
                 Button("Saved media", systemImage: "photo.on.rectangle") { savedMedia = true }
@@ -269,9 +330,13 @@ struct NativeCampaignView: View {
         }
         Section("Platforms") {
             ForEach(SocialPlatform.allCases) { p in
-                Toggle(p.title, isOn: Binding(get: { platforms.contains(p.rawValue) }, set: { selected in
-                    if selected { platforms.insert(p.rawValue) } else { platforms.remove(p.rawValue) }
-                }))
+                if connected.contains(p.rawValue) {
+                    Toggle(p.title, isOn: Binding(get: { platforms.contains(p.rawValue) }, set: { selected in
+                        if selected { platforms.insert(p.rawValue) } else { platforms.remove(p.rawValue) }
+                    }))
+                } else {
+                    HStack { Text(p.title); Spacer(); Text("Not connected").foregroundStyle(.secondary) }
+                }
             }
         }
         Section {
@@ -290,6 +355,7 @@ struct NativeCampaignView: View {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Give your campaign a name to get started." }
         if name.count > 80 { return "Keep the campaign name to 80 characters." }
         if idea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Add a brief so Zova knows what to promote." }
+        if !platforms.isSubset(of: connected) { return "Reconnect the selected accounts before continuing." }
         if platforms.isEmpty { return "Choose at least one platform." }
         if count < platforms.count { return "Plan at least one post per selected platform." }
         return nil
@@ -306,7 +372,7 @@ struct NativeCampaignView: View {
     }
     @ViewBuilder private var review: some View {
         CampaignActionsView(row:current,working:working,calendarView:$calendarView,sortBy:$sortBy,
-        allCampaigns:{current = .null; savedExpanded = true; feedback = ""; message = ""},
+        allCampaigns:{ backToBrief(); savedExpanded = true },
         rename:{newName=campaignName(current);renaming=true},refresh:{
             await perform {try await reopen(current["id"].int)}
         },request:{path,body in
@@ -319,7 +385,11 @@ struct NativeCampaignView: View {
             return succeeded
         }).id(current["id"].int)
             if !current["publication_summary"]["text"].string.isEmpty { Text(current["publication_summary"]["text"].string).font(.caption).accessibilityIdentifier("campaign-publication-summary") }
-            if calendarView {
+            if current["posts"].array.isEmpty {
+                if working { Text("Preparing your campaign plan…").font(.headline) }
+                else { Text("No posts yet").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text("Generate a plan to see previews and dates here.").foregroundStyle(.secondary) }
+            } else if calendarView {
                 CampaignCalendar(days:current["dates"].array.map {String($0["local"].string.prefix(10))},platforms:current["posts"].array.map {$0["platform"].string},selected:$selectedDay)
                     .id(current["id"].int)
             }
@@ -373,11 +443,19 @@ struct NativeCampaignView: View {
             }
         }
         if current["draft_ids"].array.isEmpty {
-            if current["posts"].array.isEmpty {
-            Section("What would you change?") {
-                TextField("Your feedback", text: $feedback, axis: .vertical)
-                Button(current["posts"].array.isEmpty ? "Generate plan" : "Update plan") { Task { await perform { try await generate() } } }
-            }
+            if missingConnections {
+                connectPrompt
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Give feedback").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    TextField("What would you change? (optional)", text: $feedback, axis: .vertical)
+                        .lineLimit(2...6).padding(12).background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(ZovaDesign.line))
+                        .accessibilityLabel("Your feedback")
+                    Button(current["posts"].array.isEmpty ? "Generate plan" : "Update plan") {
+                        Task { await perform { try await generate() } }
+                    }.buttonStyle(ZovaPrimary()).accessibilityIdentifier("campaign-generate")
+                }.padding(16).background(ZovaDesign.pale, in: RoundedRectangle(cornerRadius: 16))
             }
             if !current["posts"].array.isEmpty {
                 Button("Save posts to Schedule") {
@@ -386,9 +464,16 @@ struct NativeCampaignView: View {
                         try await reopen(current["id"].int)
                         message = "Drafts saved. Review each post before publishing."
                     } }
-                }
+                }.buttonStyle(ZovaPrimary()).disabled(missingConnections)
             }
         }
+    }
+    private func backToBrief() {
+        forwardCampaign = current["id"].int
+        forwardFeedback = feedback
+        current = .null
+        feedback = ""
+        message = ""
     }
     private func reopen(_ id: Int) async throws {
         select(try await store.request("/api/campaigns/\(id)"))
@@ -397,8 +482,24 @@ struct NativeCampaignView: View {
         if current["id"] != row["id"] || selectedDay.isEmpty {
             selectedDay=String((row["dates"].array.map { $0["local"].string }.min() ?? "").prefix(10))
         }
+        forwardCampaign = nil
         current = row; feedback = row["feedback"].string
         campaigns.removeAll { $0["id"] == row["id"] }; campaigns.insert(row, at: 0)
+    }
+    @MainActor private func startUpload(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !working, uploadTask == nil else { return }
+        message = ""
+        uploadTask = Task { @MainActor in
+            do { try Task.checkCancellation(); try await operation() }
+            catch { if !Task.isCancelled { message = error.localizedDescription } }
+            if !Task.isCancelled { uploadTask = nil; uploadProgress = "" }
+        }
+    }
+    private func stopUpload(timedOut: Bool = false) {
+        uploadTask?.cancel()
+        uploadTask = nil
+        uploadProgress = ""
+        message = (timedOut ? "Upload timed out. " : "Upload stopped. ") + "Attached files are kept. Check Saved media before selecting remaining files."
     }
     private func checkUploadRetry() throws {
         guard uploadEpoch == store.authority, uploadMediaIDs == media.map({ $0["id"].int }) else { throw ZovaFailure.server("Attachments changed. Choose the remaining files again.") }
@@ -408,14 +509,15 @@ struct NativeCampaignView: View {
         let slots=positions ?? Array(files.indices)
         if positions == nil { failedPhotos=[]; uploadOrder.begin(existingCount:media.count) }
         failedFiles = []
-        defer { uploadProgress = ""; if authority == store.authority { uploadMediaIDs=media.map { $0["id"].int } } }
+        defer { if !Task.isCancelled && authority == store.authority { uploadMediaIDs=media.map { $0["id"].int } } }
         for (index,file) in files.enumerated() {
+            guard !Task.isCancelled else { return }
             uploadProgress = "Uploading \(index+1) of \(files.count) · \(file.lastPathComponent)"
-            guard authority == store.authority else { return }
+            guard !Task.isCancelled, authority == store.authority else { return }
             let before=media.count
             do {try await upload([file], at: uploadOrder.insertionIndex(for: slots[index]))}
-            catch {guard authority == store.authority else { return };failedFiles.append((file,slots[index]));message = "Some uploads were not confirmed. Successful files are kept. Check Saved media before retrying."}
-            if authority == store.authority, media.count > before { uploadOrder.didAttach(slot: slots[index]) }
+            catch {guard !Task.isCancelled, authority == store.authority else { return };failedFiles.append((file,slots[index]));message = error.localizedDescription + " Successful files are kept. Check Saved media before retrying."}
+            if !Task.isCancelled, authority == store.authority, media.count > before { uploadOrder.didAttach(slot: slots[index]) }
         }
     }
     private func uploadPhotos(_ items:[PhotosPickerItem], positions:[Int]? = nil) async {
@@ -423,30 +525,37 @@ struct NativeCampaignView: View {
         let slots=positions ?? Array(items.indices)
         if positions == nil { failedFiles=[]; uploadOrder.begin(existingCount:media.count) }
         failedPhotos = []
-        defer { uploadProgress = ""; if authority == store.authority { uploadMediaIDs=media.map { $0["id"].int } } }
+        defer { if !Task.isCancelled && authority == store.authority { uploadMediaIDs=media.map { $0["id"].int } } }
         for (index,item) in items.enumerated() {
+            guard !Task.isCancelled else { return }
             uploadProgress = "Uploading \(index+1) of \(items.count)"
-            guard authority == store.authority else { return }
+            guard !Task.isCancelled, authority == store.authority else { return }
             let before=media.count
             do {
                 guard let picked = try await item.loadTransferable(type: PickedMedia.self) else { throw ZovaFailure.server("This file could not be opened.") }
                 defer { NativeMediaFiles.remove(picked.url) }
-                guard authority == store.authority else { return }
+                guard !Task.isCancelled, authority == store.authority else { return }
                 try await upload([picked.url], at: uploadOrder.insertionIndex(for: slots[index]))
-            } catch { guard authority == store.authority else { return }; failedPhotos.append((item,slots[index])); message = "Some uploads were not confirmed. Successful files are kept. Check Saved media before retrying." }
-            if authority == store.authority, media.count > before { uploadOrder.didAttach(slot: slots[index]) }
+            } catch { guard !Task.isCancelled, authority == store.authority else { return }; failedPhotos.append((item,slots[index])); message = error.localizedDescription + " Successful files are kept. Check Saved media before retrying." }
+            if !Task.isCancelled, authority == store.authority, media.count > before { uploadOrder.didAttach(slot: slots[index]) }
         }
     }
     private func upload(_ files: [URL], at insertionIndex: Int? = nil) async throws {
         let authority = store.authority, brand = store.brand
         guard media.count + files.count <= 10 else { throw ZovaFailure.server("Choose up to ten files.") }
         for url in files {
-            guard authority == store.authority else { throw CancellationError() }
+            guard !Task.isCancelled, authority == store.authority else { throw CancellationError() }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            let result = try await store.api.upload(file: url, name: url.lastPathComponent, mime: mime, brand: brand)
-            guard authority == store.authority else {throw CancellationError()}
+            var converted: URL?
+            if ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"].contains(mime) {
+                converted = try await Task.detached(priority: .userInitiated) { try NativeMediaFiles.compatibleImage(url) }.value
+            }
+            defer { NativeMediaFiles.remove(converted) }
+            guard !Task.isCancelled, authority == store.authority else { throw CancellationError() }
+            let result = try await store.api.upload(file: converted ?? url, name: converted == nil ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent + ".jpg", mime: converted == nil ? mime : "image/jpeg", brand: brand)
+            guard !Task.isCancelled, authority == store.authority else {throw CancellationError()}
             media.insert(contentsOf: result["assets"].array, at: min(max(0,insertionIndex ?? media.count),media.count))
             do {try await writer.save(briefPayload,store:store)} catch { message = "File uploaded. Brief save failed. "+error.localizedDescription }
         }
@@ -463,6 +572,7 @@ struct NativeCampaignView: View {
                                       "frequency": .string(frequency), "count": .integer(count)])
     }
     private func build() async throws {
+        if let buildGuidance { throw ZovaFailure.server(buildGuidance) }
         var body = briefPayload
         try await writer.save(body,store:store)
         body["brief_revision"] = .integer(writer.revision)

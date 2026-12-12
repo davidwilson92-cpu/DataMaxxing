@@ -46,6 +46,7 @@ enum NativeMediaFiles {
             try output.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"files\"; filename=\"\(safeName)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
             var size = 0
             while let chunk = try input.read(upToCount: 65_536), !chunk.isEmpty {
+                try Task.checkCancellation()
                 size += chunk.count
                 guard size <= (mime.hasPrefix("video/") ? 100 : 15) * 1024 * 1024 else { throw ZovaFailure.server("Images must be 15 MB or smaller; videos 100 MB or smaller.") }
                 try output.write(contentsOf: chunk)

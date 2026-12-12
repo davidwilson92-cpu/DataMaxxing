@@ -3,6 +3,39 @@ import StoreKit
 @testable import Zova
 
 final class PurchaseRecoveryTests: XCTestCase {
+    @MainActor
+    func testSlowPlansStopWithoutUnlockingCheckoutAndCanRetry() async throws {
+        let catalogue = PurchaseCatalogue(timeout: .milliseconds(100))
+        var loads = 0
+        catalogue.configure {
+            loads += 1
+            if loads == 1 { try await Task.sleep(for: .seconds(10)) }
+            return []
+        }
+        catalogue.invalidate()
+        catalogue.refreshIfIdle()
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(loads, 1)
+        XCTAssertFalse(catalogue.loading)
+        XCTAssertFalse(catalogue.canPurchase)
+        XCTAssertTrue(catalogue.message.contains("timed out"))
+        catalogue.refreshIfIdle()
+        await catalogue.waitForRefresh()
+        XCTAssertEqual(loads, 2)
+        XCTAssertFalse(catalogue.stale)
+        catalogue.stop()
+    }
+
+    func testOnlyUsableConnectionsAreOfferedToCampaigns() {
+        let account = JSONValue.object(["connections": .array([
+            .object(["platform": .string("x"), "status": .string("reconnect")]),
+            .object(["platform": .string("facebook"), "status": .string("unavailable")]),
+            .object(["platform": .string("instagram"), "status": .string("unchecked")])
+        ])])
+        XCTAssertEqual(ProductConnections.campaignPlatforms(account), Set(["instagram"]))
+        XCTAssertTrue(ProductConnections.campaignPlatforms(.null).isEmpty)
+    }
+
     func testUpdatesRunWhileCatchUpIsBlockedAndBothCancel() async {
         let listening = expectation(description: "Listener started")
         let catchingUp = expectation(description: "Catch-up started")

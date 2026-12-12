@@ -279,9 +279,17 @@ actor NativeAPI {
 
     func upload(file: URL, name: String, mime: String, brand: Int) async throws -> JSONValue {
         let boundary = "Zova-" + UUID().uuidString
-        let body = try NativeMediaFiles.multipart(file: file, filename: name, mime: mime, boundary: boundary)
+        // Keep file provider reads and multipart copies off the shared API actor.
+        let preparation = Task.detached(priority: .userInitiated) {
+            try NativeMediaFiles.multipart(file: file, filename: name, mime: mime, boundary: boundary)
+        }
+        let body = try await withTaskCancellationHandler(operation: { try await preparation.value },
+                                                         onCancel: { preparation.cancel() })
         defer { NativeMediaFiles.remove(body) }
-        let (request, epoch) = try await productRequest("/api/media", method: "POST", contentType: "multipart/form-data; boundary=\(boundary)", brand: brand)
+        try Task.checkCancellation()
+        var (request, epoch) = try await productRequest("/api/media", method: "POST", contentType: "multipart/form-data; boundary=\(boundary)", brand: brand)
+        request.timeoutInterval = mime.hasPrefix("video/") ? 90 : 30
+        try Task.checkCancellation()
         let (result, raw) = try await session.upload(for: request, fromFile: body)
         _ = try validateProduct(result, raw: raw, epoch: epoch)
         return try JSONDecoder().decode(JSONValue.self, from: result)

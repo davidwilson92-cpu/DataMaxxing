@@ -30,6 +30,13 @@ final class PurchaseCatalogue: ObservableObject {
     private var reload: Task<Void, Never>?
     private var loader: (() async throws -> [StoreKit.Product])?
     private var refreshPending = false
+    private var watchdog: Task<Void, Never>?
+    private let timeout: Duration
+    init(timeout: Duration = .seconds(12)) { self.timeout = timeout }
+    func refreshIfIdle() {
+        guard !loading, !operating else { return }
+        invalidate()
+    }
 
     var canPurchase: Bool { !stale && !loading && !operating }
     var offerRevision: Int { revision }
@@ -39,6 +46,7 @@ final class PurchaseCatalogue: ObservableObject {
 
     func storefrontChanged(country: String?) {
         self.country = country
+        products = []; eligible = []
         invalidate()
     }
 
@@ -46,6 +54,7 @@ final class PurchaseCatalogue: ObservableObject {
         stale = true
         refreshPending = true
         revision += 1
+        watchdog?.cancel()
         reload?.cancel()
         if !operating { scheduleReload() }
     }
@@ -57,6 +66,7 @@ final class PurchaseCatalogue: ObservableObject {
             // StoreKit may have accepted a tap before SwiftUI applies disabled.
             // Freeze its product and discard a replacement catalogue in flight.
             revision += 1
+            watchdog?.cancel()
             reload?.cancel()
             loading = false
             refreshPending = true
@@ -72,6 +82,7 @@ final class PurchaseCatalogue: ObservableObject {
 
     func stop() {
         revision += 1
+        watchdog?.cancel()
         reload?.cancel()
         reload = nil
         loading = false
@@ -82,23 +93,41 @@ final class PurchaseCatalogue: ObservableObject {
         guard let loader else { return }
         refreshPending = false
         loading = true
+        message = ""
         let expected = revision
+        watchdog = Task { @MainActor [weak self, timeout] in
+            do { try await Task.sleep(for: timeout) } catch { return }
+            guard let self, self.revision == expected, self.loading else { return }
+            self.revision += 1
+            self.reload?.cancel()
+            self.reload = nil
+            self.loading = false
+            self.stale = true
+            self.message = "Apple’s plan check timed out. Refresh plans to check pricing and offers again."
+        }
         reload = Task { @MainActor in
             do {
                 let plans = try await loader()
+                try Task.checkCancellation()
+                guard expected == revision else { return }
+                products = plans
+                eligible = []
+                var eligibility: [String: Bool] = [:]
                 var trials = Set<String>()
                 for product in plans {
                     try Task.checkCancellation()
                     if let subscription = product.subscription, let offer = subscription.introductoryOffer,
                        offer.paymentMode == .freeTrial, offer.periodCount == 1,
-                       (offer.period.unit == .week && offer.period.value == 1 || offer.period.unit == .day && offer.period.value == 7),
-                       await subscription.isEligibleForIntroOffer {
-                        trials.insert(product.id)
+                       (offer.period.unit == .week && offer.period.value == 1 || offer.period.unit == .day && offer.period.value == 7) {
+                        let group = subscription.subscriptionGroupID
+                        if eligibility[group] == nil {
+                            eligibility[group] = await subscription.isEligibleForIntroOffer
+                        }
+                        if eligibility[group] == true { trials.insert(product.id) }
                     }
                 }
                 try Task.checkCancellation()
                 guard expected == revision else { return }
-                products = plans
                 eligible = trials
                 stale = false
                 message = plans.count == AppleSubscriptions.productIDs.count ? "" : "Some plans are currently unavailable."
@@ -106,7 +135,7 @@ final class PurchaseCatalogue: ObservableObject {
                 guard expected == revision, !Task.isCancelled else { return }
                 message = "Unable to refresh Apple's plans. Use Refresh plans to try again."
             }
-            if expected == revision { loading = false }
+            if expected == revision { watchdog?.cancel(); loading = false }
         }
     }
 }

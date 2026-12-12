@@ -103,6 +103,9 @@ struct NativeStudioView: View {
                         if !store.draft.variants.object.isEmpty { caption }
                         if !store.mediaNotice.isEmpty { Text(store.mediaNotice).font(.caption).foregroundStyle(.secondary) }
                         if !store.draft.workspace["pending_message"].string.isEmpty && !store.busy {
+                            Label("Zova couldn’t complete this request. Your idea is still here.", systemImage: "exclamationmark.circle")
+                                .font(.callout).foregroundStyle(ZovaDesign.ink)
+                                .accessibilityIdentifier("studio-generation-recovery")
                             Button("Retry this idea") { run { try await store.send(retry: true) } }.buttonStyle(.bordered)
                         }
                         if !store.results.isNull {

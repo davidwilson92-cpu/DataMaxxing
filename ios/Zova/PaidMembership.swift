@@ -125,6 +125,8 @@ struct PaidPlanChooser: View {
                         Text("Current plan: " + (appleSubscriber ? planName(billing["product_id"].string) : billing["tier"].string.capitalized)).font(.headline)
                         if billing["provider"].string == "stripe" {
                             Text("Your subscription is managed on the web. Manage it in Zova Billing; do not start another subscription here.")
+                        } else if billing["provider"].string == "qa-grant" {
+                            Text("Temporary Premium access through " + membershipDate(billing["expires"].int) + ". No payment or renewal.")
                         } else {
                             Text(billing["renewing"].bool ? "Renews on " + membershipDate(billing["renewal_at"].int > 0 ? billing["renewal_at"].int : billing["expires"].int) : "Renewal is off. Access ends on " + membershipDate(billing["expires"].int))
                             if !billing["next_product_id"].string.isEmpty {
@@ -156,6 +158,7 @@ struct PaidPlanChooser: View {
                         Text(current && !billing["renewing"].bool ? "Renewal is off. Access continues until " + membershipDate(billing["expires"].int) + "." : trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
                                    : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
                             .font(.footnote).foregroundStyle(.secondary)
+                        if billing["provider"].string != "qa-grant" {
                         Button(current ? "Current plan" : appleSubscriber ? "Change plan with Apple" : trial ? "Start 7-day free trial" : "Subscribe") {
                             if appleSubscriber { showingManagement = true; return }
                             run(product: product, revision: offerRevision) {
@@ -178,6 +181,7 @@ struct PaidPlanChooser: View {
                                 }
                             }
                         }.buttonStyle(ZovaPrimary()).disabled(current || busy || billing["purchase_pending"].bool || billing["provider"].string == "stripe" || !catalogue.canPurchase || store.applePurchases == nil)
+                        }
                     }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
                         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(ZovaDesign.violet.opacity(0.25)))
@@ -188,6 +192,9 @@ struct PaidPlanChooser: View {
                 }
                 if busy { ProgressView("Please wait…").tint(ZovaDesign.violet) }
                 if catalogue.loading { ProgressView("Refreshing Apple plans…") }
+                if !catalogue.loading && !catalogue.stale && catalogue.message.isEmpty {
+                    Label("Prices are up to date", systemImage: "checkmark.circle").font(.footnote)
+                }
                 if !catalogue.message.isEmpty { Text(catalogue.message) }
                 if !message.isEmpty && !showingResult { Text(message).accessibilityAddTraits(.updatesFrequently) }
                 VStack(alignment: .leading, spacing: 4) {
@@ -201,7 +208,7 @@ struct PaidPlanChooser: View {
                     }
                 }.disabled(busy || store.applePurchases == nil)
                 Button("Manage Apple subscription") { showingManagement = true }.disabled(busy)
-                Button("Refresh plans") { catalogue.invalidate() }.disabled(busy || catalogue.operating)
+                Button("Refresh plans") { catalogue.refreshIfIdle() }.disabled(busy || catalogue.operating || catalogue.loading)
                 }.tint(ZovaDesign.violet)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 NativeAdaptiveRow {
@@ -231,7 +238,7 @@ struct PaidPlanChooser: View {
                 return
             }
             catalogue.configure { try await purchases.products() }
-            catalogue.storefrontChanged(country: await Storefront.current?.countryCode)
+            catalogue.invalidate()
             defer { catalogue.stop() }
             for await storefront in Storefront.updates {
                 if Task.isCancelled { return }
@@ -239,7 +246,7 @@ struct PaidPlanChooser: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { catalogue.invalidate(); if !busy { run { try await refreshSubscription() } } }
+            if phase == .active { catalogue.refreshIfIdle(); if !busy { run { try await refreshSubscription() } } }
         }
         .manageSubscriptionsSheet(isPresented: $showingManagement)
         .onChange(of: showingManagement) { _, shown in

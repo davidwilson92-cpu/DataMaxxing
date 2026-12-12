@@ -22,6 +22,21 @@ final class ZovaUITests: XCTestCase {
         if toggle.value as? String != "Expanded" { toggle.tap() }
     }
 
+    func testCampaignRequiresAccountAndPreservesSavedLibrary() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-fixture", "--fixture-disconnected"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Campaign"].waitForExistence(timeout: 12))
+        app.buttons["Campaign"].tap()
+        let connect = app.buttons["campaign-connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.textFields["Campaign name"].exists)
+        XCTAssertTrue(app.buttons["campaign-library-toggle"].exists)
+        connect.tap()
+        XCTAssertTrue(app.buttons["Social accounts"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Connect X"].exists)
+    }
+
     func testCampaignLandingSeparatesBriefFromSavedWork() {
         let app = XCUIApplication()
         app.launchArguments = ["--native-fixture"]
@@ -244,6 +259,11 @@ final class ZovaUITests: XCTestCase {
         app.buttons["Previews"].tap()
         app.buttons["Sort by"].tap();app.buttons["Platform"].tap()
         XCTAssertTrue(app.staticTexts["Try the wheel."].exists)
+        let back = app.buttons["campaign-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5)); back.tap()
+        let forward = app.buttons["campaign-forward"]
+        XCTAssertTrue(forward.waitForExistence(timeout: 5)); forward.tap()
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
         all.tap();XCTAssertTrue(saved.waitForExistence(timeout:5))
     }
     func testCampaignToolbarSupportsAccessibilityText() {
