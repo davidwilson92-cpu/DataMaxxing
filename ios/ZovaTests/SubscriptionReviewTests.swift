@@ -166,6 +166,22 @@ final class SubscriptionReviewTests: XCTestCase {
         session.resetToDefaultState()
         session.clearTransactions()
         defer { session.clearTransactions() }
+        // The preceding delivery test creates a subscription. SKTestSession
+        // can clear its history before the entitlement sequence reflects it.
+        // This test needs an empty store in order to reach the injected sync.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while true {
+            var pending = false
+            for await _ in StoreKit.Transaction.currentEntitlements {
+                pending = true
+                break
+            }
+            if !pending { break }
+            guard ContinuousClock.now < deadline else {
+                return XCTFail("StoreKit test session still has entitlements after clearing transactions")
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
         let purchases = AppleSubscriptions(accountToken: UUID()) { _ in
             XCTFail("A failed sync must not deliver access")
         }

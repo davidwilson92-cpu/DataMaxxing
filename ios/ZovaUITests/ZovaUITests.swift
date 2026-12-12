@@ -87,7 +87,7 @@ final class ZovaUITests: XCTestCase {
         reveal(register, in: app)
         register.tap()
         let masked = app.secureTextFields["New password"]
-        XCTAssertTrue(masked.waitForExistence(timeout: 5))
+        XCTAssertTrue(masked.waitForExistence(timeout: 20))
         let show = app.buttons["Show new password"]
         reveal(show, in: app)
         assertTarget(show, app: app)

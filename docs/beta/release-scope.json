@@ -1,6 +1,6 @@
 {
   "authorised_on": "2026-10-10",
-  "candidate_review": "Password contrast follow-up to build 42. Reviewed native field colours, signup/reset integration and synthetic iPhone tests. Website unchanged. No changes to authentication, consent, subscriptions or stored data. Internal testing only. Full application, PostgreSQL, native and archive checks required before delivery. Retain all 79 findings and manual public release.",
+  "candidate_review": "Password contrast follow-up to build 42. Reviewed native field colours, signup/reset integration and synthetic iPhone tests including isolation of the empty StoreKit session. Website unchanged. No changes to authentication, consent, subscriptions or stored data. Internal testing only. Full application, PostgreSQL, native and archive checks required before delivery. Retain all 79 findings and manual public release.",
   "commercial_ready": false,
   "external_beta_authorised_on": "2026-10-20",
   "files": {
@@ -76,10 +76,10 @@
     "ios/ZovaTests/NativeUpgradeTests.swift": "213211b0f3ab18b5d52755ce345bc93b1cb37eab2d3f15e3951c85f9bfaf0a4a",
     "ios/ZovaTests/ProductContractTests.swift": "9ce866917a5630e7129185932a518575c7d931fa02340055a294f46102ef201a",
     "ios/ZovaTests/PurchaseRecoveryTests.swift": "2dcda7937b87e9c7f55cbdc06125f758f9003843f308d99f38e2ee6ec8c15a06",
-    "ios/ZovaTests/SubscriptionReviewTests.swift": "698671a8982fdc8dce0486a0c75da15366c32298aadc56aa4c260d5a4ee534ab",
+    "ios/ZovaTests/SubscriptionReviewTests.swift": "3aaf3ab05e7ada08eb6dab089b265b2d535279229802f92cdf7c850a70b97a3a",
     "ios/ZovaTests/ZovaPlans.storekit": "7264bbe7851e9aef9e1fab9e50cc55a80fa21745e350716785d124fef1b0e230",
     "ios/ZovaUITests/PurchasePresentationUITests.swift": "08504faa29d5ac4220099626da8dce05bc24d28c9992aa5ab34ec82d3dda5435",
-    "ios/ZovaUITests/ZovaUITests.swift": "0c3440bded1983f55ee70847dbd5e8a670cc86e6e6da5e5a2b736875db9e3553",
+    "ios/ZovaUITests/ZovaUITests.swift": "69452d3b8b9919f6058768008bf43048058b4c4ee45da236a28264196c1ccfbb",
     "ios/project.yml": "e6a1040cc2908d354cbf3a259605403c6aaee06656c029769bee6a77b461a264",
     "nova/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "nova/access_logging.py": "ca1b8af68d41766694a253d780b48c78838384d985d3e7bcf7c7266696e102fd",
