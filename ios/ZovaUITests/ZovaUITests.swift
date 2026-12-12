@@ -88,29 +88,30 @@ final class ZovaUITests: XCTestCase {
         register.tap()
         let masked = app.secureTextFields["New password"]
         XCTAssertTrue(masked.waitForExistence(timeout: 5))
-        reveal(masked, in: app)
-        masked.tap()
-        // The new-password suggestion sheet can cover the keyboard. Tap back
-        // into the field to choose manual entry before sending synthetic keys.
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) {
-            masked.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25)).tap()
-        }
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        masked.typeText("Fixture12345")
         let show = app.buttons["Show new password"]
         reveal(show, in: app)
         XCTAssertGreaterThanOrEqual(show.frame.height, 44)
-        capture(app, "Registration masked password")
+        // Use manual entry instead of typing through iOS's password generator.
         show.tap()
         let plain = app.textFields["New password"]
         XCTAssertTrue(plain.waitForExistence(timeout: 5))
+        plain.tap()
+        plain.typeText("Fixture12345\n")
         XCTAssertEqual(plain.value as? String, "Fixture12345")
         XCTAssertTrue(app.secureTextFields["Confirm password"].exists)
         XCTAssertTrue(app.buttons["Show confirm password"].exists)
         capture(app, "Registration visible synthetic password")
-        app.buttons["Hide new password"].tap()
+        let hide = app.buttons["Hide new password"]
+        reveal(hide, in: app)
+        hide.tap()
         XCTAssertTrue(masked.waitForExistence(timeout: 5))
         XCTAssertFalse(plain.exists)
+        XCTAssertNotEqual(masked.value as? String, "Fixture12345")
+        capture(app, "Registration masked password")
+        reveal(show, in: app)
+        show.tap()
+        XCTAssertTrue(plain.waitForExistence(timeout: 5))
+        XCTAssertEqual(plain.value as? String, "Fixture12345")
         XCTAssertFalse(app.buttons["account-form-submit"].isEnabled)
     }
     func testMembershipAccountActionsScrollWithoutOverlapping() {

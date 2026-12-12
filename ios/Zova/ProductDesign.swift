@@ -126,7 +126,8 @@ struct NativePasswordField: View {
             .textFieldStyle(.plain)
             .foregroundStyle(ZovaDesign.ink)
             .tint(ZovaDesign.purple)
-            .textContentType(newPassword ? .newPassword : .password)
+            // Offer saved or generated passwords only in the masked input.
+            .textContentType(visible ? nil : (newPassword ? .newPassword : .password))
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .privacySensitive()
