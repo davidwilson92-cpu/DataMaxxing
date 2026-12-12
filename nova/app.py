@@ -233,11 +233,12 @@ app.include_router(campaign_controls_router)
 
 @app.get('/campaigns', response_class=HTMLResponse)
 def campaign_page(request:Request, db:Session=Depends(get_db)):
-    from .campaigns import has_campaign_access, listing
+    from .campaigns import campaign_platforms, has_campaign_access, listing
     user = current_user(request)
     premium = has_campaign_access(db,user.id)
+    available = campaign_platforms(db, user.id) if billing.require_subscription() else None
     history = [] if premium else listing(user.id, db)
-    return templates.TemplateResponse(request, "campaigns.html", template_context(request,user,premium=premium,campaign_history=history))
+    return templates.TemplateResponse(request, "campaigns.html", template_context(request,user,premium=premium,campaign_history=history,connected_platforms=available))
 
 app.mount("/static", GZipMiddleware(PublicAssets(directory=str(HERE / "static")), compresslevel=4), name="static")
 
@@ -1043,7 +1044,7 @@ def conversation_plan(body:ConversationRequest,request:Request,db:Session=Depend
             result=plan_message(body.message,context).model_dump()
             result['media_inspection']=inspected
             return result
-        except Exception:raise HTTPException(502,'I could not interpret that request. Your idea is saved. Try “Draft a caption for Friday appointments”.')
+        except Exception:raise HTTPException(502,'Zova could not process your request. Your idea is saved. Try again in a moment.')
     finally:
         ai_user.reset(ai_context)
 
@@ -1120,12 +1121,21 @@ def _validate_media_targets(platforms:list[str],assets:list[MediaAsset])->None:
 
 @app.post("/api/media")
 async def upload_media(request:Request,files:list[UploadFile]=File(...),db:Session=Depends(get_db)):
-    from .media_safety import validated_upload, VIDEO_TYPES
-    user=current_user(request); subscription_guard(user)
+    from .media_safety import validated_upload
+    from starlette.concurrency import run_in_threadpool
+    user = current_user(request)
+    await run_in_threadpool(subscription_guard, user)
     if not 1 <= len(files) <= 10: raise HTTPException(400,"Choose between one and ten files.")
     if any((f.content_type or '').startswith('video/') for f in files) and len(files)!=1:
         raise HTTPException(400,"Add one video per post and do not mix video with images")
     validated=[await validated_upload(file) for file in files]
+    # Do not stall unrelated requests on the event loop while acquiring the
+    # quota lock, writing an upload or committing its metadata.
+    return await run_in_threadpool(_persist_uploads, db, user, files, validated)
+
+
+def _persist_uploads(db, user, files, validated):
+    from .media_safety import VIDEO_TYPES
     db.scalar(select(User).where(User.id==user.id).with_for_update())
     used=db.scalar(select(func.coalesce(func.sum(MediaAsset.size_bytes),0)).where(MediaAsset.user_id==user.id).execution_options(all_brands=True))
     if used+sum(len(data) for data,mime in validated)>500*1024*1024:

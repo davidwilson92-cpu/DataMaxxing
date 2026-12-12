@@ -5,7 +5,25 @@ from scripts.check_paid_release import validate
 
 def configuration(**changes):
     return dict(enabled=True, native_billing=True, subscription_required=True,
-                sandbox_billing=False, review_sandbox_billing=True) | changes
+                sandbox_billing=False, review_sandbox_billing=True,
+                integration_checks={k: True for k in ('generation','recovery','instagram','facebook','x','tiktok')}) | changes
+
+
+def test_missing_staging_services_warn_and_block_public_archive(monkeypatch):
+    from nova.mobile_shell import integration_checks
+    monkeypatch.setenv('PUBLIC_BASE_URL', 'https://staging.example.test')
+    monkeypatch.setenv('X_OAUTH2_CLIENT_ID', 'fixture')
+    monkeypatch.setenv('X_OAUTH2_REDIRECT_URI', 'https://elsewhere.example.test/callback/x')
+    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
+    monkeypatch.delenv('SMTP_HOST', raising=False)
+    checks = integration_checks()
+    assert not checks['x'] and not checks['generation'] and not checks['recovery']
+    assert set(checks.values()) <= {True, False}
+    assert 'INCOMPLETE test services' in validate(configuration(sandbox_billing=True, integration_checks=checks), 'sandbox')
+    with pytest.raises(ValueError, match='generation'):
+        validate(configuration(integration_checks=checks), 'production')
+    monkeypatch.delenv('X_OAUTH2_REDIRECT_URI')
+    assert integration_checks()['x']
 
 
 def test_public_candidate_requires_review_compatibility_and_production_billing():

@@ -15,7 +15,13 @@ def validate(config, environment):
         raise ValueError('Backend billing environment does not match the archive workflow')
     if environment == 'production' and config.get('review_sandbox_billing') is not True:
         raise ValueError('Production must support isolated App Review sandbox accounts')
-    return f'{environment} billing configuration ready; device acceptance is still required'
+    checks = config.get('integration_checks')
+    services = ('generation', 'recovery', 'instagram', 'facebook', 'x', 'tiktok')
+    missing = [name for name in services if not isinstance(checks, dict) or checks.get(name) is not True]
+    if missing and environment == 'production':
+        raise ValueError('Missing or misrouted service configuration: ' + ', '.join(missing))
+    warning = ' | INCOMPLETE test services: ' + ', '.join(missing) if missing else ''
+    return f'{environment} billing configuration ready; device acceptance is still required' + warning
 
 
 if __name__ == '__main__':

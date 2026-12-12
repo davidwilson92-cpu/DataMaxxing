@@ -10,7 +10,7 @@ from pydantic import Field
 from sqlalchemy import select, update
 
 from . import ai, ai_consent, allowances, media_inspection, performance
-from .campaigns import Brief, Revision, RevisionNote, premium, reader, has_campaign_access, parse_posts, repeats_caption, replace, spec
+from .campaigns import require_platforms, Brief, Revision, RevisionNote, premium, reader, has_campaign_access, parse_posts, repeats_caption, replace, spec
 from .campaign_review import current_plan, dates
 from .db import (Brand, Campaign, ContentSeries, Draft, MediaAsset, Publication, PublishReview,
                  ScheduledPost, SeriesOccurrence, User, get_db, get_preferences, utcnow)
@@ -158,6 +158,7 @@ def reuse(cid: int, body: Reuse, uid=Depends(premium), db=Depends(get_db)):
         raise HTTPException(400, 'Enter a campaign name.')
     if not view['posts'] or any(p.get('status') == 'removed' for p in view['posts']):
         raise HTTPException(409, 'This campaign has no posts or contains removed posts. Restore the posts before reusing it.')
+    require_platforms(db, uid, [post['platform'] for post in view['posts']])
     moved = shifted(view, list(range(len(view['posts']))), body.start)
     media_ids = list(dict.fromkeys(view['brief']['media'] + [aid for p in view['posts']
                                 for aid in p.get('media_ids', [p['asset_id']] if p.get('asset_id') else [])]))
@@ -218,6 +219,7 @@ def propose(cid: int, body: Suggestion, uid=Depends(premium), db=Depends(get_db)
     if body.revision != row.revision:
         raise HTTPException(409, CONFLICT)
     view = current_plan(db, row)
+    require_platforms(db, uid, view['brief']['platforms'])
     before = fingerprint(view)
     if view['state'] == 'cancelled':
         raise HTTPException(409, 'This campaign is cancelled. Reuse it for a new plan.')
@@ -308,6 +310,7 @@ def decide(cid: int, body: Decision, uid=Depends(premium), db=Depends(get_db)):
     candidate = data.pop('suggestion', None)
     if body.action == 'apply':
         view = current_plan(db, row)
+        require_platforms(db, uid, view['brief']['platforms'])
         if not candidate or fingerprint(view) != candidate['snapshot']:
             raise HTTPException(409, CONFLICT)
         series = lock_series(db, uid, view)

@@ -43,7 +43,11 @@ def account(request: Request, db=Depends(get_db)):
                          'username': row.username or '',
                          'status': json_meta(row).get('connection_health', 'unchecked')} for row in connections],
         'connection_options': {key: {'available': bool(value.get('ready', False)),
-                                     'label': value.get('name', key)}
+                                     'label': value.get('name', key),
+                                     # A Meta app-role tester can exercise Page consent on the
+                                     # isolated QA account. Public onboarding remains gated.
+                                     **({'customer_access': bool(value.get('ready') and membership.has_staging_grant(db, user))}
+                                        if key == 'facebook' else {})}
                                for key, value in connection_options().items()},
         'ai': {'allowed': permitted(user.id), 'required': required(), 'version': VERSION},
         'billing': membership.presentation(db, user) if billing.require_subscription() or membership.apple_mode()

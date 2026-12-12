@@ -140,10 +140,49 @@ def test_basic_single_posts_work_but_direct_campaign_and_series_are_blocked(monk
     assert 'Campaigns' in client.get('/subscribe').text
 
 
+def connect_for_campaign(uid, platform, brand=0, status='connected'):
+    from nova.db import SocialConnection
+    with SessionLocal() as db:
+        db.info.update(brand_id=brand, brand_user_id=uid)
+        db.add(SocialConnection(user_id=uid, brand_id=brand, platform=platform, account_id=f'test-{brand}-{platform}-{status}',
+                                encrypted_access_token='synthetic', metadata_json=json.dumps({'connection_health': status})))
+        db.commit()
+
+
+def test_paid_campaign_requires_each_connected_destination_on_this_brand(monkeypatch):
+    from nova.db import Brand, SocialConnection
+    from test_campaigns import brief
+    client, uid, *_ = subscriber(monkeypatch, 'premium')
+    assert client.post('/api/campaigns', json=brief()).status_code == 409
+    assert 'Connect a social account for this brand' in client.get('/campaigns').text
+    connect_for_campaign(uid, 'instagram')
+    with SessionLocal() as db:
+        b = Brand(user_id=uid, name='Other brand')
+        db.add(b)
+        db.commit()
+        other_id = b.id
+    connect_for_campaign(uid, 'x', brand=other_id)
+    connect_for_campaign(uid, 'x', status='reconnect')
+    assert client.post('/api/campaigns', json=brief()).status_code == 409
+    connect_for_campaign(uid, 'x')
+    saved = client.post('/api/campaigns', json=brief())
+    assert saved.status_code == 200
+    cid = saved.json()['id']
+    with SessionLocal() as db:
+        for row in db.scalars(select(SocialConnection).where(SocialConnection.user_id==uid)):
+            row.active = False
+        db.commit()
+    assert client.get(f'/api/campaigns/{cid}').status_code == 200
+    response = client.post(f'/api/ai/campaigns/{cid}/plan', json={'revision': saved.json()['revision'], 'feedback': ''})
+    assert response.status_code == 409 and 'Connect' in response.json()['detail']
+
+
 def test_downgrade_keeps_history_and_stops_already_scheduled_campaign(monkeypatch):
     client,uid,apple,tx,item=subscriber(monkeypatch,'premium')
     from test_campaigns import brief
     from test_strategy_series import source, spec
+    connect_for_campaign(uid, 'instagram')
+    connect_for_campaign(uid, 'x')
     campaign=client.post('/api/campaigns',json=brief()).json()
     did=source(client)
     sid=client.post('/api/series',json=spec(did)).json()['id']

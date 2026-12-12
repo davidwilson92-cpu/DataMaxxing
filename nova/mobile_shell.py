@@ -96,11 +96,33 @@ class HandoffRequest(BaseModel):
     purpose: Literal['studio', 'browser'] = 'studio'
 
 
+def integration_checks():
+    # Presence and callback routing only. Live authentication is a separate test.
+    from .connections import connection_options
+    from .recovery import recovery_ready
+    options = connection_options()
+    base = os.environ.get('PUBLIC_BASE_URL', '').rstrip('/')
+    checks = {'generation': bool(os.environ.get('OPENAI_API_KEY', '').strip()),
+              'recovery': recovery_ready() and (not os.environ.get('SMTP_USERNAME') or bool(os.environ.get('SMTP_PASSWORD')))}
+    for platform, key, path in (('x', 'X_OAUTH2_REDIRECT_URI', '/callback/x'),
+                                ('facebook', 'META_REDIRECT_URI', '/oauth/meta/callback'),
+                                ('instagram', 'INSTAGRAM_REDIRECT_URI', '/oauth/instagram/callback'),
+                                ('tiktok', 'TIKTOK_REDIRECT_URI', '/oauth/tiktok/callback')):
+        option = options[platform]
+        ready = option.get('direct_ready', option['ready'])
+        allowed = {base + path}
+        if platform == 'x':
+            allowed.add(base + '/oauth/x/callback')
+        checks[platform] = ready and base.startswith('https://') and (os.getenv(key) or base + path) in allowed
+    return checks
+
+
 @router.get('/api/v1/native-config')
 def config():
     from . import billing, membership
     return {'enabled': enabled(), 'api_version': 1, 'client_id': 'zova-ios',
             'redirect_uri': os.environ.get('ZOVA_IOS_REDIRECT_URI', '') if enabled() else '',
+            'integration_checks': integration_checks(),
             'review_required': True, 'native_billing': membership.apple_purchases_ready(),
             'subscription_required': billing.require_subscription(),
             'sandbox_billing': membership.apple_mode() == 'apple-test',

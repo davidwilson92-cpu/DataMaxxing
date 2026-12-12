@@ -13,7 +13,7 @@ from . import ai, ai_consent, allowances, billing, media_inspection, performance
 from sqlalchemy.exc import IntegrityError
 from .db import CampaignBriefDraft, CampaignPreview, utcnow, Campaign, ContentSeries, Draft, MediaAsset, SeriesOccurrence, get_db, get_preferences
 from .campaign_review import current_plan, dates as campaign_dates
-from .db import Brand, User, Publication, PublishReview
+from .db import Brand, User, Publication, PublishReview, SocialConnection
 from .campaign_timing import suggest
 from .publishing_workflow import schedule_time
 from .security import current_user
@@ -43,6 +43,25 @@ class Revision(BaseModel):
 
 class RevisionNote(Revision):
     feedback: str = Field(default='', max_length=2000)
+
+
+def campaign_platforms(db, uid):
+    """A saved connection on another brand must never enable this workspace."""
+    from .social import json_meta
+    rows = db.scalars(select(SocialConnection).where(
+        SocialConnection.user_id == uid, SocialConnection.brand_id == db.info.get('brand_id', 0),
+        SocialConnection.active.is_(True)))
+    return {row.platform for row in rows if row.encrypted_access_token and
+            json_meta(row).get('connection_health') not in {'reconnect', 'unavailable', 'expired', 'revoked'}}
+
+
+def require_platforms(db, uid, platforms):
+    # The legacy, non-subscription beta still supports offline preview briefs.
+    if not billing.require_subscription():
+        return
+    required = set(platforms)
+    if not required or not required.issubset(campaign_platforms(db, uid)):
+        raise HTTPException(409, 'Connect the selected platforms for this brand in Account → Social accounts first.')
 
 
 def has_campaign_access(db, uid):
@@ -155,6 +174,7 @@ def create(body: Brief, uid=Depends(premium), db=Depends(get_db)):
     name = ' '.join(body.name.split()) if body.name is not None else 'Untitled campaign'
     if not name:
         raise HTTPException(400, 'Enter a campaign name.')
+    require_platforms(db, uid, body.platforms)
     dates = times(spec(body))
     assets = [owned(db, MediaAsset, uid, aid) for aid in dict.fromkeys(body.media)]
     if body.brief_revision is not None:
@@ -206,6 +226,7 @@ def parse_posts(output,slots,media_ids):
 def propose(cid: int, body: RevisionNote, uid=Depends(premium), db=Depends(get_db)):
     row, data = editable(db, uid, cid, body.revision)
     brief = Brief(**data['brief'])
+    require_platforms(db, uid, brief.platforms)
     assets = [owned(db, MediaAsset, uid, aid) for aid in brief.media]
     prefs = get_preferences(db, uid)
     slots = [brief.platforms[i % len(brief.platforms)] for i in range(brief.count)]
@@ -250,6 +271,7 @@ def propose(cid: int, body: RevisionNote, uid=Depends(premium), db=Depends(get_d
         raise HTTPException(402, 'Campaigns are included in Premium.')
     if ai_consent.required() and not ai_consent.permitted(uid):
         raise HTTPException(403, 'AI sharing is off.')
+    require_platforms(db, uid, slots)
     data.update(posts=posts, feedback=body.feedback)
     return replace(db, row, body.revision, data)
 
@@ -301,6 +323,7 @@ def edit_slot(cid: int, position: int, body: SlotEdit, uid=Depends(premium), db=
     caption = body.caption.strip()
     if not caption or body.platform == 'x' and len(caption)>280:
         raise HTTPException(400, 'Add a caption within the platform limit.')
+    require_platforms(db, uid, [body.platform])
     previous = view['posts'][position]
     if body.asset_id:
         if body.asset_id not in view['brief']['media'] and body.asset_id != previous['asset_id']:
@@ -353,6 +376,7 @@ def accept(cid: int, body: Revision, uid=Depends(premium), db=Depends(get_db)):
     if not data['posts']:
         raise HTTPException(409, 'Generate the plan first.')
     brief = Brief(**data['brief'])
+    require_platforms(db, uid, [post['platform'] for post in data['posts']])
     dates = data['dates']
     # Past planned times can still be saved as drafts. Final review validates delivery time.
     # Claim before creating children. Any later failure rolls back the whole group.
