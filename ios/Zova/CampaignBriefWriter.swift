@@ -8,6 +8,11 @@ final class CampaignBriefWriter: ObservableObject {
     private var saved: JSONValue = .null
     private var debounce: Task<Void, Never>?
 
+    func cancelPending() {
+        debounce?.cancel()
+        debounce = nil
+    }
+
     func queue(_ value: JSONValue, store: ProductStore) {
         debounce?.cancel()
         let authority = store.authority

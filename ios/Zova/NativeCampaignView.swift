@@ -88,7 +88,7 @@ struct NativeCampaignView: View {
                         if store.account["billing"]["native_purchases"].bool && store.account["billing"]["provider"].string != "stripe" {
                             Button("Upgrade to Premium") { showPlans = true }
                                 .sheet(isPresented: $showPlans, onDismiss: {
-                                    if store.account["billing"]["tier"].string == "premium" {
+                                    if locked && store.account["billing"]["tier"].string == "premium" {
                                         locked = false
                                         loadAttempt += 1
                                     }
@@ -195,7 +195,7 @@ struct NativeCampaignView: View {
                 ToolbarItem(placement: .cancellationAction) { Button {
                     if uploadTask != nil { stopUpload() }
                     Task { await perform {
-                        if ready && current.isNull { try await writer.save(briefPayload,store:store) }
+                        if ready && !locked && current.isNull { try await writer.save(briefPayload,store:store) }
                         if embedded { store.selectedTab = 0 } else { dismiss() }
                     } }
                 } label: { Image(systemName:"xmark").frame(minWidth:44,minHeight:44) }.accessibilityLabel("Close campaign").accessibilityIdentifier("close-campaign") }
@@ -221,14 +221,26 @@ struct NativeCampaignView: View {
                 if let id = initialCampaignID { try await reopen(id) }
                 ready = true
             } }
+            // Plan changes can arrive while Campaign is already on screen.
+            // Keep the saved library and the in-memory edit across the change.
+            .onChange(of: store.account["billing"]["tier"].string) { _, tier in
+                if tier == "basic" {
+                    locked = true
+                    writer.cancelPending()
+                    if uploadTask != nil { stopUpload() }
+                } else if tier == "premium" && locked && !showPlans {
+                    locked = false
+                    if !ready { loadAttempt += 1 }
+                }
+            }
             .onChange(of: briefPayload) { _, next in
-                if ready && current.isNull { writer.queue(next, store: store) }
+                if ready && !locked && current.isNull { writer.queue(next, store: store) }
             }
             .onChange(of: connected) { _, available in
                 if ready { platforms.formIntersection(available) }
             }
             .onChange(of: store.selectedTab) { previous, next in
-                if previous == 4 && next != 4 && ready && current.isNull {
+                if previous == 4 && next != 4 && ready && !locked && current.isNull {
                     Task { try? await writer.save(briefPayload, store: store) }
                 }
             }
@@ -466,7 +478,9 @@ struct NativeCampaignView: View {
                 }.padding(16).background(ZovaDesign.pale, in: RoundedRectangle(cornerRadius: 16))
             }
             if !current["posts"].array.isEmpty {
-                Button("Save posts to Schedule") {
+                Text("These posts will appear as drafts in Schedule. Review each one in Studio before scheduling or publishing.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("Save posts as drafts") {
                     Task { await perform {
                         select(try await store.request("/api/campaigns/\(current["id"].int)/accept", method: "POST", body: .object(["revision": current["revision"]])))
                         try await reopen(current["id"].int)
@@ -599,7 +613,10 @@ struct NativeCampaignView: View {
         guard !working else { return }; working = true; message = ""
         defer { working = false }
         do { try await work() }
-        catch let error as ProductError where error.status == 402 && !ready { locked = true }
+        catch let error as ProductError where error.status == 402 {
+            locked = true
+            writer.cancelPending()
+        }
         catch let error as ProductError where error.code == "ai_permission_required" {
             message = "Your campaign is saved. Allow AI sharing, then generate your plan."; consent = true
         }

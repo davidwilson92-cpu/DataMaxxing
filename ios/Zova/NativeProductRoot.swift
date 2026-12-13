@@ -31,6 +31,9 @@ final class NativeProductSession: ObservableObject {
         store = ProductStore(api: api)
     }
     func start() async {
+        guard !working else { return }
+        working = true; phase = .opening
+        defer { working = false }
         #if DEBUG
         let exerciseLogin = ProcessInfo.processInfo.arguments.contains("--fixture-login")
         if ProcessInfo.processInfo.arguments.contains("--native-fixture") && !exerciseLogin {
@@ -70,9 +73,11 @@ final class NativeProductSession: ObservableObject {
         catch { message = error.localizedDescription; phase = .retryConnection }
     }
     func logout() async {
+        phase = .opening
         deletionReceipt = nil; store.clear(); await api.logout(); phase = .signedOut
     }
     func reauthenticate() async {
+        phase = .opening
         store.clear(preserveRecovery: true); await api.forget(); phase = .signedOut
         message = "Please sign in again. Any unsaved draft is kept securely for the same account."
     }
@@ -186,7 +191,9 @@ struct NativeProductRoot: View {
                     }
                         .accessibilityIdentifier("deletion-receipt")
                 }
+                #if DEBUG
                 Text(buildLabel).font(.caption).foregroundStyle(.secondary)
+                #endif
             }.padding(28).frame(maxWidth: 560)
         }.scrollDismissesKeyboard(.interactively).background(ZovaDesign.dark).foregroundStyle(.white).tint(ZovaDesign.violet).preferredColorScheme(.dark)
     }
@@ -325,6 +332,7 @@ struct NativeProductTabs: View {
                             }
                                 .frame(maxWidth: .infinity, minHeight: 58).foregroundStyle(store.selectedTab == index ? ZovaDesign.violet : .white.opacity(0.8))
                         }.accessibilityLabel(tab.1)
+                            .accessibilityHint(index == 4 && store.account["billing"]["tier"].string == "basic" ? "Premium is required to create campaigns. Saved campaigns remain readable." : "")
                             .accessibilityAddTraits(store.selectedTab == index ? .isSelected : [])
                             .accessibilityShowsLargeContentViewer { Label(tab.1, systemImage: tab.2) }
                             .accessibilityIdentifier("tab-" + tab.1).disabled(store.busy)
@@ -343,7 +351,6 @@ struct NativeProductTabs: View {
                 Button("OK", role: .cancel) { store.error = nil }
                 Button("Get help") { store.error = nil; support = true }
             } message: { Text(store.error ?? "") }
-            .onChange(of: store.signedOut) { _, value in if value { Task { await session.reauthenticate() } } }
             .onChange(of: store.selectedTab) { _, index in
                 if index == 0 && scenePhase == .active { Task { await store.showConfirmedResultsOnReturn() } }
             }

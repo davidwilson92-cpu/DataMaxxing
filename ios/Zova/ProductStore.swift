@@ -1,6 +1,31 @@
 import SwiftUI
 import AVFoundation
 
+/// Validate before publishing any snapshot. Missing booleans otherwise default
+/// to false and could accidentally switch a paid build into the free flow.
+enum NativeAccountPolicy {
+    #if ZOVA_PAID
+    static let paid = true
+    #else
+    static let paid = false
+    #endif
+
+    static func checkedBilling(_ value: JSONValue, paid: Bool) throws -> JSONValue {
+        guard paid else { return value }
+        guard value["required"].bool, case .bool(let active) = value["active"] else {
+            throw ZovaFailure.server("Subscription verification is unavailable. Please try again shortly.")
+        }
+        guard active else { return value }
+        let expiry = value["expires"].int
+        guard ["basic", "premium"].contains(value["tier"].string), expiry > 0 else {
+            throw ZovaFailure.invalidResponse
+        }
+        var result = value
+        if Double(expiry) <= Date().timeIntervalSince1970 { result["active"] = .bool(false) }
+        return result
+    }
+}
+
 @MainActor
 final class ProductStore: ObservableObject {
     let api: NativeAPI
@@ -70,19 +95,35 @@ final class ProductStore: ObservableObject {
         }
         do { try await work(); succeeded = true } catch { saveStatus = dirty ? "Not saved — try again" : saveStatus; handle(error) }
     }
-    func start(restoreBrand: Bool = true) async throws {
-        account = try await request("/api/native/account")
-        #if ZOVA_PAID
-        guard account["billing"]["required"].bool else {
-            throw ZovaFailure.server("Subscription verification is unavailable. Please try again shortly.")
+    private func accountSnapshot(for target: Int) async throws -> JSONValue {
+        let epoch = authority
+        var next = try await api.product("/api/native/account", brand: target)
+        guard epoch == authority, !Task.isCancelled else { throw CancellationError() }
+        let user = next["profile"]["id"].int
+        guard next["presentation_version"] == .integer(1),
+              user > 0, next["profile"]["id"] == .integer(user),
+              next["brand"]["id"] == .integer(target),
+              account.isNull || account["profile"]["id"].int == user else {
+            throw ZovaFailure.invalidResponse
         }
-        #endif
+        next["billing"] = try NativeAccountPolicy.checkedBilling(next["billing"], paid: NativeAccountPolicy.paid)
+        return next
+    }
+    func start(restoreBrand: Bool = true) async throws {
+        try await reloadAccount()
         if account["billing"]["required"].bool && !account["billing"]["active"].bool { return }
         let user = account["profile"]["id"].int
         let lastBrand = NativeResumeState.brand(user: user)
         if restoreBrand, lastBrand != brand, account["brand"]["choices"].array.contains(where: { $0["id"].int == lastBrand }) {
-            brand = lastBrand; account = try await request("/api/native/account")
+            let restored = try await accountSnapshot(for: lastBrand)
+            brand = lastBrand
+            account = restored
         }
+        try await resumeWorkspace()
+    }
+    private func resumeWorkspace() async throws {
+        if account["billing"]["required"].bool && !account["billing"]["active"].bool { return }
+        let user = account["profile"]["id"].int
         let connected = account["connections"].array.filter { $0["status"].string != "reconnect" }.map { $0["platform"].string }
         draft.selected = SocialPlatform.allCases.map(\.rawValue).filter { connected.contains($0) }
         recovery = NativeDraftRecovery.load(owner: recoveryOwner)
@@ -158,14 +199,22 @@ final class ProductStore: ObservableObject {
     }
     func switchBrand(_ id: Int) async throws {
         guard id != brand else { return }
-        try await save(); authority += 1; polling?.cancel()
+        try await save()
+        // Do not send mutations for the new brand while still showing the old
+        // account. A failed fetch leaves the existing workspace intact.
+        let next = try await accountSnapshot(for: id)
+        guard !dirty else { throw ZovaFailure.server("Please save your latest edit before switching brands.") }
+        authority += 1; polling?.cancel(); autosave?.cancel()
         subscriptionRefresh?.cancel(); subscriptionRefresh = nil
-        brand = id; draft = ProductDraft(); results = .null; mediaNotice = ""
+        resumeConsentedSend = nil; recovery = .null; saveStatus = "Ready"
+        brand = id; account = next; draft = ProductDraft(); results = .null; mediaNotice = ""
         changeSerial = 0; savedSerial = 0; drafts = []; schedules = []; series = []
+        draftOffset = 0; moreDrafts = false
         NativeResumeState.saveBrand(id, user: account["profile"]["id"].int)
-        try await start(restoreBrand: false); selectedTab = 0
+        selectedTab = 0
+        try await resumeWorkspace()
     }
-    func reloadAccount() async throws { account = try await request("/api/native/account") }
+    func reloadAccount() async throws { account = try await accountSnapshot(for: brand) }
     /// Foreground and Apple's sheet can return together. Share only the in-flight
     /// refresh, never a cached entitlement or a purchase/restore mutation.
     func refreshSubscription() async throws {
@@ -179,10 +228,7 @@ final class ProductStore: ObservableObject {
                   !self.account["billing"]["required"].bool || billing["required"].bool else {
                 throw ZovaFailure.invalidResponse
             }
-            #if ZOVA_PAID
-            guard billing["required"].bool else { throw ZovaFailure.invalidResponse }
-            #endif
-            snapshot["billing"] = billing
+            snapshot["billing"] = try NativeAccountPolicy.checkedBilling(billing, paid: NativeAccountPolicy.paid)
             self.account = .object(snapshot)
         }
         subscriptionRefresh = task

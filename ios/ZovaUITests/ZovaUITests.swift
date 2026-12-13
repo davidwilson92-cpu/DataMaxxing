@@ -672,7 +672,11 @@ final class ZovaUITests: XCTestCase {
         defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
         app.launchArguments = ["--native-fixture"]; app.launch()
         let composer = app.textFields["post-composer"]
-        XCTAssertTrue(composer.waitForExistence(timeout: 12)); reveal(composer, in: app)
+        XCTAssertTrue(composer.waitForExistence(timeout: 12))
+        XCTAssertTrue(composer.isHittable, "Studio must show the empty input without a swipe")
+        XCTAssertGreaterThanOrEqual(composer.frame.minY, app.buttons["Your posts"].frame.maxY - 1,
+                                    "The initial composer must clear the fixed header")
+        capture(app, "Native landscape — initial composer")
         composer.tap(); composer.typeText("A landscape pottery idea")
         let send = app.buttons["Send idea"]; reveal(send, in: app)
         assertTarget(send, app: app); capture(app, "Native landscape — keyboard and Send")
@@ -712,7 +716,12 @@ final class ZovaUITests: XCTestCase {
         app.buttons["Edit caption / media"].tap()
         app.buttons["Stop deliveries and edit"].tap()
         XCTAssertTrue(app.textFields["caption-0"].waitForExistence(timeout: 8))
-        app.buttons["tab-Schedule"].tap(); app.buttons["Saved posts"].tap()
+        let schedule = app.buttons["tab-Schedule"]
+        XCTAssertTrue(schedule.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        schedule.tap()
+        let saved = app.buttons["Saved posts"]
+        XCTAssertTrue(saved.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        saved.tap()
         let other = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Autumn class dates")).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 8)); reveal(other, in: app); other.tap()
         XCTAssertTrue(app.textFields["caption-0"].waitForExistence(timeout: 8))

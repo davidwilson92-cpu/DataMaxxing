@@ -28,6 +28,10 @@ struct MembershipRoot: View {
                     }
             }
         }
+        // Authentication can expire while the paywall is the only screen.
+        .onChange(of: store.signedOut) { _, value in
+            if value { Task { await session.reauthenticate() } }
+        }
         .task(id: info["account_token"].string) {
             guard let purchases = store.applePurchases else { return }
             await PurchaseRecovery.run(listen: {
@@ -49,17 +53,21 @@ struct MembershipRoot: View {
             guard info["required"].bool && info["active"].bool else { return }
             let delay = max(0, Double(info["expires"].int) - Date().timeIntervalSince1970)
             do {
-                try await Task.sleep(for: .seconds(delay + 1))
+                try await Task.sleep(for: .seconds(delay))
+                try Task.checkCancellation()
+                guard store.account["billing"]["expires"] == info["expires"] else { return }
+                // Never extend an old grant while the renewal request is in flight.
+                store.expireLocalAccess()
                 try await store.reloadAccount()
-            } catch {
-                if !Task.isCancelled { store.expireLocalAccess() }
-            }
+            } catch ZovaFailure.signInRequired { store.handle(ZovaFailure.signInRequired) }
+            catch { /* Keep expired access closed until a fresh verification. */ }
         }
         .task(id: scenePhase) {
             guard scenePhase == .active, store.applePurchases != nil else { return }
             do {
                 try await store.refreshSubscription()
-            } catch { /* Retain verified access only until its existing expiry. */ }
+            } catch ZovaFailure.signInRequired { store.handle(ZovaFailure.signInRequired) }
+            catch { /* Retain verified access only until its existing expiry. */ }
         }
     }
 }
@@ -74,10 +82,21 @@ extension ProductStore {
     var applePurchases: AppleSubscriptions? {
         guard account["billing"]["native_purchases"].bool,
               let token = UUID(uuidString: account["billing"]["account_token"].string) else { return nil }
-        return AppleSubscriptions(accountToken: token) { signed in
+        return AppleSubscriptions(accountToken: token) { [weak self] signed in
+            try Task.checkCancellation()
+            // A StoreKit callback may outlive the flow that requested it.
+            guard let self, self.account["billing"]["native_purchases"].bool,
+                  UUID(uuidString: self.account["billing"]["account_token"].string) == token else {
+                throw AppleSubscriptions.PurchaseError.differentAccount
+            }
             _ = try await self.request("/api/native/subscription/transaction", method: "POST",
                                        body: .object(["transaction": .string(signed)]))
-            try await self.start()
+            // Renewals must not reopen a saved draft over the current edit.
+            if self.account["billing"]["active"].bool || self.dirty || self.draft.id != nil {
+                try await self.reloadAccount()
+            } else {
+                try await self.start()
+            }
         }
     }
 }
@@ -153,20 +172,22 @@ struct PaidPlanChooser: View {
                     let trial = eligible.contains(product.id) && !billing["active"].bool
                     let current = billing["active"].bool && billing["product_id"].string == product.id
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(product.id.contains(".premium.") ? "Premium" : "Basic").font(.title2.bold())
+                        Text(product.id.contains(".premium.") ? "Premium" : "Basic").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Text(product.id.contains(".premium.") ? "Single posts and Campaigns. Two brands. Up to 250 posts a month." : "Single posts only. One brand. Up to 100 posts a month. Campaigns require Premium.").foregroundStyle(.secondary)
                         Text("\(product.displayPrice) / \(unit)").font(.title.bold())
                         Text(current && !billing["renewing"].bool ? "Renewal is off. Access continues until " + membershipDate(billing["expires"].int) + "." : trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
                                    : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")
                             .font(.footnote).foregroundStyle(.secondary)
-                        if billing["provider"].string != "qa-grant" {
+                        if billing["provider"].string != "qa-grant" && billing["provider"].string != "stripe" {
                         Button(current ? "Current plan" : appleSubscriber ? "Change plan with Apple" : trial ? "Start 7-day free trial" : "Subscribe") {
                             if appleSubscriber { showingManagement = true; return }
                             run(product: product, revision: offerRevision) {
                                 guard let purchases = store.applePurchases else { throw ZovaFailure.invalidResponse }
                                 // Recover any existing purchase before reserving another checkout.
-                                if try await purchases.restoreCurrentAccount() {
-                                    message = "Your Apple subscription has been restored. Manage it with Apple to change plans."
+                                if try await purchases.restoreCurrentAccount(onStage: { purchaseStage = $0 }) {
+                                    message = store.account["billing"]["active"].bool
+                                        ? "Your Apple subscription has been restored. Manage it with Apple to change plans."
+                                        : "Apple found a subscription, but Zova couldn’t confirm access. Get billing help before starting another payment."
                                     return
                                 }
                                 let prepared = try await store.request("/api/native/subscription/prepare", method: "POST", body: .object(["product_id": .string(product.id)]))
@@ -273,8 +294,23 @@ struct PaidPlanChooser: View {
         Task { @MainActor in
             defer { busy = false; catalogue.end() }
             do { try await work() }
-            catch { message = error.localizedDescription }
+            catch is CancellationError { return }
+            catch ZovaFailure.signInRequired { store.handle(ZovaFailure.signInRequired); return }
+            catch { message = Self.customerMessage(for: error, stage: purchaseStage) }
             showingResult = !message.isEmpty
+        }
+    }
+
+    static func customerMessage(for error: Error, stage: AppleSubscriptions.Stage) -> String {
+        if let issue = error as? AppleSubscriptions.PurchaseError { return issue.localizedDescription }
+        if let issue = error as? ProductError { return issue.localizedDescription }
+        switch stage {
+        case .storeSync, .currentEntitlements:
+            return "We couldn’t check your Apple subscriptions. Make sure you’re signed in to Media & Purchases, then use Restore purchases."
+        case .purchasePresentation, .transactionVerification, .delivery, .finish, .pending:
+            return "We couldn’t confirm your purchase. Use Restore purchases before starting another payment."
+        default:
+            return "We couldn’t update your subscription. Check your connection and try again, or get billing help."
         }
     }
 }

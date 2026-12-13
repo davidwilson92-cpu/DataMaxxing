@@ -44,9 +44,12 @@ struct NativeStudioView: View {
     @State private var discardRecovery = false
     @State private var previewMode: String?
     private var scrollingComposer: Bool { textSize.isAccessibilitySize || verticalSize == .compact }
+    private var newIdea: Bool {
+        store.draft.conversation.isEmpty && store.draft.variants.object.isEmpty
+    }
     private var emptyLanding: Bool {
         !scrollingComposer && !focused && !store.busy && store.recovery.isNull && store.results.isNull &&
-        store.draft.conversation.isEmpty && store.draft.variants.object.isEmpty &&
+        newIdea &&
         !store.account["connections"].array.contains { $0["status"].string == "reconnect" }
     }
     var body: some View {
@@ -82,7 +85,7 @@ struct NativeStudioView: View {
                             Button("Retry remaining files") { run { await retryUploads() } }.frame(minHeight:44).disabled(store.busy)
                         }
                         if store.saveStatus.hasPrefix("Not saved") {
-                            Button("Retry save") { run { try await store.save() } }
+                            Button("Retry save") { run { try await store.save() } }.buttonStyle(.bordered).frame(minHeight: 44)
                         }
                         ForEach(Array(store.draft.conversation.enumerated()), id: \.offset) { _, message in
                             HStack {
@@ -93,7 +96,7 @@ struct NativeStudioView: View {
                                     ForEach(media, id: \.["id"].int) { asset in
                                         NativeAssetPreview(asset: asset)
                                         if store.draft.mediaIDs.array.contains(asset["id"]) && store.draft.editable {
-                                            Button("Remove from post") { store.removeMedia(asset["id"].int) }.font(.caption).disabled(store.busy)
+                                            Button("Remove from post") { store.removeMedia(asset["id"].int) }.font(.callout).frame(minHeight: 44).disabled(store.busy)
                                         } else { Text(store.draft.mediaIDs.array.contains(asset["id"]) ? "Attached to post" : "Not in current post").font(.caption).foregroundStyle(.secondary) }
                                     }
                                 }.padding(16).background(ZovaDesign.pale, in: RoundedRectangle(cornerRadius: 20))
@@ -115,19 +118,27 @@ struct NativeStudioView: View {
                         if store.busy && !store.backgroundSaving { HStack { ProgressView(); Text("Working…").font(.callout).foregroundStyle(.secondary) }.accessibilityIdentifier("studio-working") }
                         if scrollingComposer && store.draft.editable && !captionEditing { composer.id("composer") }
                         Color.clear.frame(height: 1).id("bottom")
-                    }.padding(.horizontal, 18).padding(.vertical, 16)
+                    }.padding(.horizontal, 18).padding(.vertical, 16).id("studio-start")
                 }.scrollDismissesKeyboard(.interactively)
-                    .onChange(of: store.draft.conversation.count) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
-                    .onChange(of: store.busy) { _, _ in
-                        if !focused && !captionEditing {
-                            withAnimation {
-                                if scrollingComposer && store.draft.conversation.isEmpty && store.draft.variants.object.isEmpty {
-                                    proxy.scrollTo("composer", anchor: .top)
-                                } else { proxy.scrollTo("bottom", anchor: .bottom) }
-                            }
-                        }
+                    // A busy change can be a foreground account refresh or autosave.
+                    // Neither should pan the first line behind the fixed header.
+                    .defaultScrollAnchor(.top, for: .initialOffset)
+                    .defaultScrollAnchor(scrollingComposer && newIdea && !focused ? .top : nil, for: .sizeChanges)
+                    .onChange(of: store.draft.conversation.count) { _, count in
+                        guard store.selectedTab == 0 else { return }
+                        if count == 0 { proxy.scrollTo("studio-start", anchor: .top) }
+                        else { withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
                     }
-                    .onChange(of: focused) { _, editing in if editing && scrollingComposer { proxy.scrollTo("composer", anchor: .top) } }
+                    .onChange(of: store.draft.variants.object.isEmpty) { _, empty in
+                        guard !empty, store.selectedTab == 0, !focused, !captionEditing else { return }
+                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                    }
+                    .onChange(of: scrollingComposer) { _, scrolling in
+                        if scrolling && newIdea && !focused { proxy.scrollTo("studio-start", anchor: .top) }
+                    }
+                    .onChange(of: focused) { _, editing in
+                        if editing && scrollingComposer { proxy.scrollTo("idea-input", anchor: .top) }
+                    }
             }.frame(maxHeight: emptyLanding ? 20 : .infinity)
             if store.draft.editable {
                 if captionEditing {
@@ -321,8 +332,10 @@ struct NativeStudioView: View {
                     .lineLimit(1...5).focused($focused).accessibilityLabel("Describe your post").accessibilityIdentifier("post-composer").disabled(store.busy && !store.backgroundSaving)
                     // The expanded multiline field must focus across its whole hit area,
                     // including the space around large accessibility text.
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                     .simultaneousGesture(TapGesture().onEnded { focused = true })
+                    .id("idea-input")
                 HStack(spacing: 8) {
                     ForEach(SocialPlatform.allCases) { platform in
                         Button {

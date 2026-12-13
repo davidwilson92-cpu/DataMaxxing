@@ -199,6 +199,85 @@ final class NativeProductSafetyTests: XCTestCase {
         XCTAssertLessThan(billingAfter.reduce(0,+), billingBefore.reduce(0,+)*0.7)
     }
 
+    func testPaidAccountRequiresExplicitAccessAndAnUnexpiredTier() throws {
+        var billing: JSONValue = .object(["required": .bool(true), "active": .bool(true)])
+        XCTAssertThrowsError(try NativeAccountPolicy.checkedBilling(.null, paid: true))
+        XCTAssertThrowsError(try NativeAccountPolicy.checkedBilling(.object(["required": .bool(true)]), paid: true))
+        XCTAssertThrowsError(try NativeAccountPolicy.checkedBilling(billing, paid: true))
+        billing["tier"] = .string("premium")
+        billing["expires"] = .integer(1)
+        XCTAssertFalse(try NativeAccountPolicy.checkedBilling(billing, paid: true)["active"].bool)
+        billing["expires"] = .integer(Int(Date().timeIntervalSince1970) + 3600)
+        XCTAssertEqual(try NativeAccountPolicy.checkedBilling(billing, paid: true), billing)
+        billing["required"] = .bool(false)
+        XCTAssertThrowsError(try NativeAccountPolicy.checkedBilling(billing, paid: true))
+    }
+
+    func testWrongIdentityOrFailedBrandSwitchCannotMixWorkspaces() async throws {
+        let store = ProductStore(api: try api())
+        try await store.start()
+        let original = store.account
+        var other = original
+        other["profile"]["id"] = .integer(123)
+        for invalid in [JSONValue.object([:]), other] {
+            ProductTestTransport.respond = { _ in (200, try! invalid.encoded(), [:], 0) }
+            do { try await store.reloadAccount(); XCTFail("Accepted another profile") }
+            catch ZovaFailure.invalidResponse { }
+            XCTAssertEqual(store.account, original)
+        }
+        // A proxy returning the original brand to a switch request is unsafe.
+        ProductTestTransport.respond = { _ in (200, try! original.encoded(), [:], 0) }
+        do { try await store.switchBrand(3); XCTFail("Accepted mismatched brand") }
+        catch ZovaFailure.invalidResponse { }
+        XCTAssertEqual(store.brand, 0)
+        XCTAssertEqual(NativeResumeState.brand(user: 1), 0)
+        XCTAssertEqual(store.account, original)
+    }
+
+    func testRenewalCannotResetStudioSelectionOrDraft() async throws {
+        let store = ProductStore(api: try api())
+        try await store.start()
+        store.draft.selected = ["x"]
+        store.draft.composer = "Working on this idea"
+        store.account["billing"] = .object(["native_purchases": .bool(true),
+            "account_token": .string(UUID().uuidString), "active": .bool(true)])
+        let before = store.draft
+        let purchases = try XCTUnwrap(store.applePurchases)
+        let snapshot = store.account
+        ProductTestTransport.respond = { request in
+            let value: JSONValue = request.url?.path == "/api/native/account" ? snapshot : .object([:])
+            return (200, try! value.encoded(), [:], 0)
+        }
+        try await purchases.deliver("synthetic")
+        XCTAssertEqual(store.draft, before)
+    }
+
+    func testDelayedAppleDeliveryAfterSignOutMakesNoRequest() async throws {
+        let store = ProductStore(api: try api())
+        try await store.start()
+        store.account["billing"] = .object(["native_purchases": .bool(true), "account_token": .string(UUID().uuidString)])
+        let previous = try XCTUnwrap(store.applePurchases)
+        store.clear()
+        ProductTestTransport.respond = { _ in
+            XCTFail("Stale StoreKit result reached the transport")
+            return (400, Data(), [:], 0)
+        }
+        do { try await previous.deliver("synthetic"); XCTFail("Accepted a stale transaction") }
+        catch AppleSubscriptions.PurchaseError.differentAccount { }
+        XCTAssertTrue(store.account.isNull)
+    }
+
+    func testBillingFailuresOfferRecoveryWithoutPrivateFrameworkDetails() {
+        let internalError = NSError(domain: "SKInternalErrorDomain", code: 21)
+        for stage in [AppleSubscriptions.Stage.storeSync, .purchasePresentation, .delivery] {
+            let text = PaidPlanChooser.customerMessage(for: internalError, stage: stage)
+            XCTAssertFalse(text.contains("SKInternal"))
+            XCTAssertTrue(text.contains("Restore purchases"))
+        }
+        XCTAssertTrue(PaidPlanChooser.customerMessage(for: AppleSubscriptions.PurchaseError.differentAccount,
+                                                      stage: .delivery).contains("another Zova account"))
+    }
+
     func testMalformedRefreshCannotRemovePaywallOrReplaceBilling() async throws {
         let service = try api(), store = ProductStore(api: service)
         try await store.start()
@@ -213,6 +292,20 @@ final class NativeProductSafetyTests: XCTestCase {
             catch ZovaFailure.invalidResponse { }
             XCTAssertEqual(store.account["billing"], retained)
         }
+    }
+
+    func testCampaignDowngradeCancelsQueuedBriefWrite() async throws {
+        let store = ProductStore(api: try api())
+        try await store.start()
+        ProductTestTransport.respond = { _ in
+            XCTFail("A queued campaign mutation survived the downgrade")
+            return (402, Data(), [:], 0)
+        }
+        let writer = CampaignBriefWriter()
+        writer.queue(.object(["name": .string("Unsent idea")]), store: store)
+        writer.cancelPending()
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertTrue(writer.note.isEmpty)
     }
 
     func testParallelCampaignReadRetainsHistoryForBasic() async throws {
