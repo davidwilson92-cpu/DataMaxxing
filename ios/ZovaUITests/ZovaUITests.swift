@@ -16,8 +16,15 @@ final class ZovaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab-Performance"].isEnabled)
     }
     func testSupportAnswerThenConfirmedHandoff() {
+        verifySupportHandoff(notified: true)
+    }
+    func testSavedSupportRequestSurvivesUncertainEmail() {
+        verifySupportHandoff(notified: false)
+    }
+    private func verifySupportHandoff(notified: Bool) {
         let app = XCUIApplication()
         app.launchArguments = ["--native-fixture"]
+        if !notified { app.launchArguments.append("--fixture-support-mail-uncertain") }
         app.launch()
         let tab = app.buttons["tab-Account"]
         XCTAssertTrue(tab.waitForExistence(timeout: 12))
@@ -43,6 +50,14 @@ final class ZovaUITests: XCTestCase {
         send.tap()
         XCTAssertTrue(app.staticTexts["Reference ZV-TEST"].waitForExistence(timeout: 6))
         XCTAssertFalse(send.exists)
+        if !notified {
+            XCTAssertTrue(app.staticTexts["Email notification unconfirmed."].exists)
+            XCTAssertFalse(app.staticTexts["Sent to Zova support"].exists)
+            let history = app.buttons["support-history"]
+            XCTAssertTrue(history.waitForExistence(timeout: 6))
+            history.tap()
+            XCTAssertTrue(app.buttons["Mark as resolved"].waitForExistence(timeout: 6))
+        }
     }
 
     private func expandCampaignLibrary(_ app: XCUIApplication) {

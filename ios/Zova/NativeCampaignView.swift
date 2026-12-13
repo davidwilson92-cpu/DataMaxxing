@@ -74,7 +74,10 @@ struct NativeCampaignView: View {
                     VStack(alignment:.leading,spacing:12) {
                         review
                         if working { ProgressView() }
-                        if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
+                        if !message.isEmpty {
+                            Text(message).foregroundStyle(.secondary)
+                            NativeHelpButton(title: "Get campaign help", prompt: "I need help reviewing my campaign.")
+                        }
                     }.padding(.horizontal,16).padding(.vertical,8)
                 }.buttonStyle(CampaignControlButtonStyle())
             } else {
@@ -92,9 +95,8 @@ struct NativeCampaignView: View {
                                 }) {
                                     PaidPlanChooser(store: store)
                                 }
-                        } else {
-                            Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
                         }
+                        NativeHelpButton(title: "Help with campaign access", category: "Billing", prompt: "Which plan includes Campaigns?")
                     }
                     if !campaigns.isEmpty {
                         Section("Saved campaigns") {
@@ -117,7 +119,12 @@ struct NativeCampaignView: View {
                     else { brief }
                 }
                 if working { ProgressView() }
-                if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
+                if !message.isEmpty {
+                    Text(message).foregroundStyle(.secondary)
+                    if failedFiles.isEmpty && failedPhotos.isEmpty {
+                        NativeHelpButton(title: "Get campaign help", prompt: "I need help creating my campaign.")
+                    }
+                }
                 if !ready && !working && !locked && !message.isEmpty {
                     Button("Try again") { loadAttempt += 1 }
                 }
@@ -309,6 +316,7 @@ struct NativeCampaignView: View {
         Section("Campaign media") {
             if !failedPhotos.isEmpty || !failedFiles.isEmpty {
                 Text("Some files didn’t upload. Check Saved media before retrying.").font(.callout)
+                NativeHelpButton(title: "Get upload help", prompt: "My campaign upload failed.")
             }
             ForEach(media, id: \.["id"].int) { asset in
                 HStack { CampaignMediaTile(asset:asset,height:64).frame(width:64,height:64).clipped(); Text(asset["filename"].string).font(.caption).lineLimit(2); Spacer(); Button {media.removeAll {$0["id"]==asset["id"]}} label:{Image(systemName:"xmark.circle")}.accessibilityLabel("Remove "+asset["filename"].string) }

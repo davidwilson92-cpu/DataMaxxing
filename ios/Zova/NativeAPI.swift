@@ -324,7 +324,8 @@ actor NativeAPI {
         guard epoch == sessionEpoch, brand >= 0 else { throw ZovaFailure.signInRequired }
         var request = URLRequest(url: try configuration.endpoint(path))
         request.httpMethod = method
-        request.timeoutInterval = 180; request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = path.hasPrefix("/api/support/") ? 35 : 180
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(cookie.name + "=" + cookie.value, forHTTPHeaderField: "Cookie")
         request.setValue(configuration.base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), forHTTPHeaderField: "Origin")

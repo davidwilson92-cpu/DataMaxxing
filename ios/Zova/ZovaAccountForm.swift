@@ -222,6 +222,7 @@ struct ZovaAccountForm: View {
                 }
                 if let message { Text(message).font(.callout).accessibilityAddTraits(.updatesFrequently) }
 
+                NativeSupportEmail()
             }.navigationTitle(title)
                 .toolbar { Button(finished ? "Done" : "Close") { dismiss() }.disabled(working) }
         }.interactiveDismissDisabled(working)

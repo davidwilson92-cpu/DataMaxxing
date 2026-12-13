@@ -18,8 +18,10 @@ final class NativeProductFixtures: URLProtocol {
     static var schedule: JSONValue = .null
     static var storedVoice: JSONValue = .null
     static var emptyVoiceScan = false
+    static var supportRequest: JSONValue = .null
     static func reset(tiktok: Bool = false) {
         lock.lock(); defer { lock.unlock() }
+        supportRequest = .null
         primaryPlatform = tiktok ? "tiktok" : "instagram"
         if ProcessInfo.processInfo.arguments.contains("--fixture-thread") { primaryPlatform = "x" }
         partialCampaign = .null; partialRevision = 0
@@ -83,10 +85,25 @@ final class NativeProductFixtures: URLProtocol {
         let path = request.url!.path, input = body(request)
         func ok(_ value: JSONValue) -> (Int, JSONValue, [String: String]) { (200, value, [:]) }
         if path == "/api/support/ask" {
-            return ok(.object(["answer": .string("Campaigns require Premium."), "handoff": .bool(false)]))
+            return ok(.object(["answer": .string("Campaigns require Premium."), "handoff": .bool(false), "topic": .string("plans")]))
         }
-        if path == "/api/support/requests", input["confirmed"].bool, UUID(uuidString: input["request_id"].string) != nil {
-            return ok(.object(["sent": .bool(true), "reference": .string("ZV-TEST")]))
+        if path == "/api/support/feedback" { return ok(.object(["saved": .bool(true)])) }
+        if path == "/api/support/requests", request.httpMethod == "GET" {
+            return ok(.object(["requests": .array(supportRequest.isNull ? [] : [supportRequest])]))
+        }
+        if path == "/api/support/requests/ZV-TEST/status", !supportRequest.isNull {
+            supportRequest["status"] = input["status"]
+            return ok(supportRequest)
+        }
+        if path == "/api/support/requests", input["confirmed"].bool,
+           input["ticket_version"].int == 1, input["account_id"].int == 1,
+           !input["app_version"].string.isEmpty, !input["os_version"].string.isEmpty,
+           UUID(uuidString: input["request_id"].string) != nil {
+            let notified = !ProcessInfo.processInfo.arguments.contains("--fixture-support-mail-uncertain")
+            supportRequest = .object(["reference": .string("ZV-TEST"), "category": input["category"],
+                                      "status": .string("Open"), "sent": .bool(notified),
+                                      "notice": .string(notified ? "" : "Email notification unconfirmed.")])
+            return ok(supportRequest)
         }
         if path == "/api/media/library" {
             let query=URLComponents(url:request.url!,resolvingAgainstBaseURL:false)?.queryItems ?? []

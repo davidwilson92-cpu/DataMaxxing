@@ -107,6 +107,7 @@ struct NativeStudioView: View {
                                 .font(.callout).foregroundStyle(ZovaDesign.ink)
                                 .accessibilityIdentifier("studio-generation-recovery")
                             Button("Retry this idea") { run { try await store.send(retry: true) } }.buttonStyle(.bordered)
+                            NativeHelpButton(title: "Get help with Studio", prompt: "Studio couldn’t generate my post.")
                         }
                         if !store.results.isNull {
                             ZovaCard { NativeInlineStatus(value: store.results); if store.draft.status == "published", let id = store.draft.id { ReportedPostResult(id: id).id(id) }; Button("Refresh results") { run { try await store.refreshResults() } } }

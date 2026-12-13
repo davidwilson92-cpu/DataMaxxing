@@ -238,7 +238,10 @@ struct NativeInlineStatus: View {
                     if !result["error"].string.isEmpty { Text(result["error"].string).font(.callout) }
                     if result["requires_tiktok_completion"].bool { Text("Finish publishing in TikTok. This has not been posted to your feed.").font(.callout) }
                     if let url = ProductLinks.external(result["url"].string) { Link("View post ↗", destination: url) }
-                    if !result["support_reference"].string.isEmpty { Text("Support: " + result["support_reference"].string).font(.caption).foregroundStyle(.secondary) }
+                    if !result["support_reference"].string.isEmpty { Text("Support: " + result["support_reference"].string).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                    if ["unknown", "unconfirmed", "failed"].contains(result["status"].string) {
+                        NativeHelpButton(title: "Get publishing help", prompt: "I’m not sure if my post was published.")
+                    }
                 }
             }
         }

@@ -30,7 +30,8 @@ struct NativeScheduleView: View {
                     }
                 }
                 if summary["unconfirmed"].int > 0 {
-                    Button("Check publication results before retrying →") { calendarMode = false; filter = "awaiting_results"; reload() }.font(.caption).foregroundStyle(.orange)
+                    Button("Check publication results before retrying →") { calendarMode = false; filter = "awaiting_results"; reload() }.font(.caption).foregroundStyle(ZovaDesign.purple)
+                    NativeHelpButton(title: "Get publishing help", prompt: "I’m not sure if my scheduled post was published.")
                 }
                 if summary["overdue"].int > 0 { Text("\(summary["overdue"].int) overdue deliveries. Check their status; pending does not mean published.").font(.caption).foregroundStyle(.secondary) }
                 NativeAdaptiveRow(spacing: 12) {

@@ -115,10 +115,13 @@ struct NativeProductRoot: View {
                 case .opening: ZovaDesign.dark.ignoresSafeArea().overlay(ProgressView("Opening Zova…").tint(ZovaDesign.violet).foregroundStyle(.white))
                 case .signedOut: welcome
                 case .retryConnection:
-                    VStack(spacing: 16) {
-                        Text(session.message ?? "Unable to verify your account.")
-                        Button("Try again") { Task { await session.start() } }
-                        Button("Sign out") { Task { await session.logout() } }
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            Text(session.message ?? "Unable to verify your account.")
+                            Button("Try again") { Task { await session.start() } }.frame(minHeight: 44)
+                            Button("Sign out") { Task { await session.logout() } }.frame(minHeight: 44)
+                            NativeSupportEmail()
+                        }.padding(24)
                     }
                 case .product: MembershipRoot(session: session, store: session.store)
                 }
@@ -176,6 +179,7 @@ struct NativeProductRoot: View {
                 Button("Create an account") { password = ""; session.message = nil; accountScreen = .signup }
                     .buttonStyle(.bordered).tint(ZovaDesign.violet).frame(minHeight: 44).disabled(session.working)
                 welcomeLinks
+                NativeSupportEmail()
                 if let receipt = session.deletionReceipt {
                     Link(destination: receipt) {
                         Text("View deletion status").frame(minHeight: 44).contentShape(Rectangle())
@@ -285,6 +289,7 @@ private struct NativeRecoveryForm: View {
                     }.buttonStyle(ZovaPrimary()).disabled(working || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if let error { Text(error).accessibilityAddTraits(.updatesFrequently) }
                 }
+                NativeSupportEmail()
             }.navigationTitle("Reset password")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -298,6 +303,7 @@ struct NativeProductTabs: View {
     @State private var nextMove = false
     @State private var strategy = false
     @State private var keyboard = false
+    @State private var support = false
     private let tabs = [(0,"Studio", "square.and.pencil"), (4,"Campaign", "rectangle.stack"), (1,"Schedule", "calendar"), (2,"Performance", "chart.bar"), (3,"Account", "person.crop.circle")]
     var body: some View {
         VStack(spacing: 0) {
@@ -332,7 +338,11 @@ struct NativeProductTabs: View {
             .sheet(isPresented: $store.showReview) { NativePublishView(mode: store.reviewMode, connect: { await session.connect($0) }).environmentObject(store).interactiveDismissDisabled(store.busy) }
             .sheet(isPresented: $store.needsConsent, onDismiss: { store.resumeConsentedSend = nil }) { NativeAIConsentView().environmentObject(store) }
             .sheet(isPresented: $store.showIntro) { NativeGuideView(introduction: true).environmentObject(store) }
-            .alert("Zova", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") }
+            .sheet(isPresented: $support) { NativeSupportView(store: store) }
+            .alert("Zova", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
+                Button("OK", role: .cancel) { store.error = nil }
+                Button("Get help") { store.error = nil; support = true }
+            } message: { Text(store.error ?? "") }
             .onChange(of: store.signedOut) { _, value in if value { Task { await session.reauthenticate() } } }
             .onChange(of: store.selectedTab) { _, index in
                 if index == 0 && scenePhase == .active { Task { await store.showConfirmedResultsOnReturn() } }

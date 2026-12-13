@@ -72,8 +72,10 @@ struct NativeAccountView: View {
                         }.padding(.vertical, 10)
                         Divider()
                     }
+                    NativeHelpButton(title: "Help with connections", category: "Connections")
                 }
                 group("Brands", icon: "square.stack") {
+                    NativeHelpButton(title: "Help with brands", category: "Account", prompt: "How do I switch brands?")
                     ForEach(store.account["brand"]["choices"].array, id: \.["id"].int) { item in
                         Button { run { try await store.switchBrand(item["id"].int) } } label: { HStack { Text(item["name"].string); Spacer(); if item["id"].int == store.brand { Image(systemName: "checkmark") } } }.frame(minHeight: 44)
                     }
@@ -125,7 +127,6 @@ struct NativeAccountView: View {
                         Label("Help & support", systemImage: "questionmark.bubble").frame(minHeight: 44)
                     }.accessibilityIdentifier("open-support")
                     Button("Guide") { guide = true }
-                    Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
                 }
                 Button(role: .destructive) { deleteSheet = true } label: { row("Delete account", icon: "trash", arrow: "chevron.right") }
             }.padding(22).disabled(store.busy)
@@ -203,6 +204,7 @@ struct NativeDeletionView: View {
                 } }
             }.buttonStyle(.borderedProminent).tint(.red).disabled(store.busy || confirmation != "DELETE" || password.isEmpty || proof.isEmpty)
             Link("Deletion policy", destination: try! session.configuration.endpoint("/data-deletion"))
+            NativeHelpButton(title: "Help before deleting", category: "Account", prompt: "What happens if I delete my account?")
         }.padding(22) }.preferredColorScheme(.light).task { await store.perform { proof = try await store.request("/api/native/deletion-confirmation")["proof"].string } }.onDisappear { password = "" }
     }
 }
@@ -232,8 +234,10 @@ struct NativeGuideView: View {
                 Text("Processing means the platform has not finished. Outcome unconfirmed means check the destination before retrying. TikTok inbox delivery still needs completion in TikTok. Public links appear when a provider supplies one.")
                 Text("Privacy and recovery").font(.headline)
                 Text("AI sharing is optional and can be changed in Account. Your password, voice, social connections and deletion options are also there. If a save fails, retain the screen and retry; conflicting edits must be resolved before continuing.")
-                Link("Full web Guide ↗", destination: URL(string: "https://zova-social.com/guide")!)
-                Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
+                if let guide = try? ZovaConfiguration.bundled.endpoint("/help") {
+                    Link("Full web guide", destination: guide)
+                }
+                NativeHelpButton(title: "Help & support")
             }
         }.padding(22) }.preferredColorScheme(.light)
             .onAppear { if introduction { page = max(0, min(2, NativeResumeState.intro(user: store.account["profile"]["id"].int) ?? 0)) } }

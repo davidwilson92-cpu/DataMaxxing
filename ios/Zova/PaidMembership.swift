@@ -218,8 +218,7 @@ struct PaidPlanChooser: View {
                 }.font(.footnote)
                 Button("Help & support") { support = true }
                     .frame(minHeight: 44).accessibilityIdentifier("plan-support")
-                    .sheet(isPresented: $support) { NativeSupportView(store: store) }
-                Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
+                    .sheet(isPresented: $support) { NativeSupportView(store: store, category: "Billing") }
                 if signOut != nil || deleteAccount != nil {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -258,6 +257,7 @@ struct PaidPlanChooser: View {
         }
         .alert("Subscription status", isPresented: $showingResult) {
             Button("OK", role: .cancel) {}
+            Button("Get billing help") { support = true }
         } message: { Text(message) }
     }
 
