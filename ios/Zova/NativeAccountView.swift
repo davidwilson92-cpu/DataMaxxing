@@ -14,6 +14,7 @@ struct NativeAccountView: View {
     @State private var brandName = ""
     @State private var deleteSheet = false
     @State private var guide = false
+    @State private var support = false
     @State private var saved = ""
     @State private var unlinkID: Int?
     @State private var devices: JSONValue = .null
@@ -120,6 +121,9 @@ struct NativeAccountView: View {
                         Text("Free access").font(.headline)
                         Text("No payment card or subscription is required.").font(.callout).foregroundStyle(.secondary)
                     }
+                    Button { support = true } label: {
+                        Label("Help & support", systemImage: "questionmark.bubble").frame(minHeight: 44)
+                    }.accessibilityIdentifier("open-support")
                     Button("Guide") { guide = true }
                     Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
                 }
@@ -135,6 +139,7 @@ struct NativeAccountView: View {
                 #endif
             }
             .sheet(isPresented: $timezonePicker) { NativeTimezonePicker(selection: Binding(get: { voice["timezone"] ?? store.timezone }, set: { voice["timezone"] = $0 })) }
+            .sheet(isPresented: $support) { NativeSupportView(store: store) }
             .sheet(isPresented: $guide) { NativeGuideView().environmentObject(store) }
             .sheet(isPresented: $subscriptions) {
                 if store.account["billing"]["native_purchases"].bool {

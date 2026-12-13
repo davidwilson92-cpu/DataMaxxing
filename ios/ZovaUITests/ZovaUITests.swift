@@ -15,6 +15,36 @@ final class ZovaUITests: XCTestCase {
         app.buttons["tab-Studio"].tap()
         XCTAssertTrue(app.buttons["tab-Performance"].isEnabled)
     }
+    func testSupportAnswerThenConfirmedHandoff() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-fixture"]
+        app.launch()
+        let tab = app.buttons["tab-Account"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 12))
+        tab.tap()
+        let help = app.staticTexts["Plan & help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 8))
+        reveal(help, in: app)
+        help.tap()
+        for id in ["open-support", "support-example", "support-ask"] {
+            let control = app.buttons[id]
+            XCTAssertTrue(control.waitForExistence(timeout: 6))
+            reveal(control, in: app)
+            control.tap()
+        }
+        XCTAssertTrue(app.staticTexts["support-answer"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["support-send"].exists)
+        let contact = app.buttons["support-review"]
+        reveal(contact, in: app)
+        contact.tap()
+        let send = app.buttons["support-send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        reveal(send, in: app)
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Reference ZV-TEST"].waitForExistence(timeout: 6))
+        XCTAssertFalse(send.exists)
+    }
+
     private func expandCampaignLibrary(_ app: XCUIApplication) {
         let toggle = app.buttons["campaign-library-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))

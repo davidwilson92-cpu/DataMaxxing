@@ -83,6 +83,7 @@ extension ProductStore {
 }
 
 struct PaidPlanChooser: View {
+    @State private var support = false
     @Environment(\.purchase) private var purchase
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var store: ProductStore
@@ -215,6 +216,9 @@ struct PaidPlanChooser: View {
                     Link("Terms", destination: URL(string: "https://zova-social.com/terms-of-service")!)
                     Link("Privacy", destination: URL(string: "https://zova-social.com/privacy-policy")!)
                 }.font(.footnote)
+                Button("Help & support") { support = true }
+                    .frame(minHeight: 44).accessibilityIdentifier("plan-support")
+                    .sheet(isPresented: $support) { NativeSupportView(store: store) }
                 Link("Contact support", destination: URL(string: "mailto:support@zova-social.com")!)
                 if signOut != nil || deleteAccount != nil {
                     Divider()

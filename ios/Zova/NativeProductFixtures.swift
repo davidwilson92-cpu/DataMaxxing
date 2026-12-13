@@ -82,6 +82,12 @@ final class NativeProductFixtures: URLProtocol {
         lock.lock(); defer { lock.unlock() }
         let path = request.url!.path, input = body(request)
         func ok(_ value: JSONValue) -> (Int, JSONValue, [String: String]) { (200, value, [:]) }
+        if path == "/api/support/ask" {
+            return ok(.object(["answer": .string("Campaigns require Premium."), "handoff": .bool(false)]))
+        }
+        if path == "/api/support/requests", input["confirmed"].bool, UUID(uuidString: input["request_id"].string) != nil {
+            return ok(.object(["sent": .bool(true), "reference": .string("ZV-TEST")]))
+        }
         if path == "/api/media/library" {
             let query=URLComponents(url:request.url!,resolvingAgainstBaseURL:false)?.queryItems ?? []
             let search=query.first { $0.name=="q" }?.value ?? ""
