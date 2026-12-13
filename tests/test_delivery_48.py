@@ -81,6 +81,10 @@ def test_changed_job_is_not_authority_to_dispatch(monkeypatch, change):
         assert job.status == "failed" and job.error
         if change in {"attempt","brand","missing_review"}:
             assert db.get(Publication,pid).status == "scheduled"
+        from nova.publishing_workflow import results_for
+        result = results_for(db,job.user_id,job.draft_id,stored_only=True)
+        assert result["results"]["x"]["status"] in ("unknown", "failed")
+        assert result["draft_status"] != "scheduled"
 
 
 @pytest.mark.parametrize("state", ["publishing", "published"])
@@ -107,6 +111,9 @@ def test_damaged_receipt_isolated_and_healthy_job_processed(monkeypatch, state, 
     with SessionLocal() as db:
         assert db.get(ScheduledPost,rows[0]["id"]).status == "unknown"
         assert db.get(ScheduledPost,other[0]["id"]).status == "published"
+        from nova.publishing_workflow import results_for
+        result = results_for(db,job.user_id,job.draft_id,refresh=True)
+        assert result["results"]["x"]["status"] == "unknown"
 
 
 @pytest.mark.parametrize("lost", [True,False])

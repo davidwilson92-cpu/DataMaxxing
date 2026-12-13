@@ -10,27 +10,16 @@ from sqlalchemy import select,update
 
 from .db import Activity, MediaAsset, ScheduledPost, SessionLocal, Publication, PublishReview, Draft, utcnow
 from .social import publish_platform, selected_connection
+from .publication_status import receipt, same_attempt
 from .publishing_workflow import dispatch,update_draft_status
 
 log = logging.getLogger("nova.scheduler")
 
 
-def _receipt(value):
-    try:
-        fields = json.loads(value or '{}')
-        if isinstance(fields, dict) and all(fields.get(k) is None or isinstance(fields[k], str)
-                                            for k in ('post_id', 'error', 'url')):
-            return fields
-    except (TypeError, ValueError):
-        pass
-    log.warning('Unreadable publication receipt. Manual verification required.')
-    return None
-
-
 def recover_stale_publication(db, item, stale):
     """Recover only the exact stale attempt observed; never race a new checkpoint."""
     previous=item.result_json
-    evidence = _receipt(previous) or {}
+    evidence = receipt(previous) or {}
     from .tiktok_outcomes import recover_evidence
     recovered=recover_evidence(evidence) if item.platform=='tiktok' else None
     status=recovered or 'unknown'
@@ -50,14 +39,6 @@ def recover_stale_publication(db, item, stale):
     return True
 
 
-def same_attempt(job, item, content):
-    return (item is not None and item.id == content.get('publication_id')
-            and item.user_id == job.user_id and item.brand_id == job.brand_id
-            and item.draft_id == job.draft_id and item.platform == job.platform
-            and item.connection_id == job.connection_id and bool(job.connection_id)
-            and item.review_code == content.get('review_code'))
-
-
 def reviewed_job(db, job, content):
     """Resolve immutable approval evidence before sending or altering a ledger."""
     item = db.get(Publication, content.get('publication_id')) if content.get('publication_id') else None
@@ -68,7 +49,7 @@ def reviewed_job(db, job, content):
         raise ValueError('Review does not match this schedule')
     payload = json.loads(review.payload_json)
     target = payload['targets'][job.platform]
-    if (target['connection_id'] != job.connection_id or target['posts'] != content.get('posts')
+    if (payload.get('draft_id') != job.draft_id or target['connection_id'] != job.connection_id or target['posts'] != content.get('posts')
             or payload['media_asset_ids'] != json.loads(job.media_asset_ids_json)):
         raise ValueError('Reviewed destination or content has changed')
     return item, payload
@@ -99,7 +80,7 @@ def process_due(limit: int = 25) -> dict[str, int]:
             item=db.get(Publication,content.get('publication_id')) if content.get('publication_id') else None
             if (same_attempt(job, item, content)
                     and item.status in {'pending','published','failed','unknown'}):
-                evidence = _receipt(item.result_json)
+                evidence = receipt(item.result_json)
                 if evidence is None:
                     values = {'status':'unknown', 'error':'Delivery receipt unavailable. Check the destination before retrying.'}
                 else:

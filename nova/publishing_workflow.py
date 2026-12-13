@@ -160,20 +160,44 @@ def prepare_review(db,uid,body):
 
 def results_for(db,uid,draft_id,refresh=False,stored_only=False):
     draft=owned_draft(db,uid,draft_id)
-    rows=db.scalars(select(Publication).where(Publication.user_id==uid,Publication.draft_id==draft_id)).all()
-    if not stored_only:
-        for row in rows:
+    rows=db.scalars(select(Publication).where(Publication.user_id==uid,Publication.draft_id==draft_id,
+                                               Publication.brand_id==draft.brand_id)).all()
+    from .publication_status import LABELS, guidance, receipt, same_attempt
+    results = {}
+    # Read-only reconciliation. Never move or alter an unrelated ledger
+    # entry when the job lost its binding to the original approval.
+    valid = set()
+    if any(r.status == 'scheduled' for r in rows):
+        jobs = db.scalars(select(ScheduledPost).where(ScheduledPost.user_id == uid,
+            ScheduledPost.brand_id == draft.brand_id, ScheduledPost.draft_id == draft_id,
+            ScheduledPost.status.in_(['scheduled','publishing']))).all()
+        for job in jobs:
+            try:
+                content = json.loads(job.content_json)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(content, dict):
+                valid.update(r.id for r in rows if same_attempt(job, r, content))
+    for row in rows:
+        status = row.status
+        evidence = receipt(row.result_json)
+        if evidence is None or (status == 'scheduled' and row.id not in valid):
+            status = 'unknown'
+            evidence = {'error':'The delivery record could not be verified. Check the destination and contact support before trying again.'}
+        elif not stored_only:
             reconcile_instagram(db,row)
             if refresh:
                 from .tiktok_status import reconcile
                 reconcile(db,row)
+            status = row.status
+            evidence = receipt(row.result_json) or {}
+        results[row.platform] = {**evidence, 'status':status,
+            'status_label':LABELS.get(status,'Check results'), 'recovery_note':guidance(status),
+            'support_reference':'publication-'+str(row.id)}
     db.refresh(draft)
-    from .publication_status import LABELS, guidance
-    results={r.platform:{**json.loads(r.result_json or '{}'),'status':r.status,
-        'status_label':LABELS.get(r.status,'Check results'), 'recovery_note':guidance(r.status),
-        'support_reference':'publication-'+str(r.id)} for r in rows}
     draft=owned_draft(db,uid,draft_id)
-    return {'draft_status':draft.status,'results':results,'summary':' '.join(f"{'X' if p=='x' else p.title()}: {r['status'].replace('_',' ')}." for p,r in results.items())}
+    state = 'needs_review' if any(v['status']=='unknown' for v in results.values()) else draft.status
+    return {'draft_status':state,'results':results,'summary':' '.join(f"{'X' if p=='x' else p.title()}: {r['status'].replace('_',' ')}." for p,r in results.items())}
 
 
 def reconcile_instagram(db, publication):

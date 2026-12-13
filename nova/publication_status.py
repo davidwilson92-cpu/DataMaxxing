@@ -1,5 +1,29 @@
 """Shared owner-facing states. These projections never dispatch or retry a post."""
 from collections import Counter
+import json
+import logging
+
+log = logging.getLogger(__name__)
+
+
+def receipt(value):
+    try:
+        fields = json.loads(value or '{}')
+        if isinstance(fields, dict) and all(fields.get(k) is None or isinstance(fields[k], str)
+                                            for k in ('post_id', 'error', 'url')):
+            return fields
+    except (TypeError, ValueError):
+        pass
+    log.warning('Unreadable publication receipt. Manual verification required.')
+    return None
+
+
+def same_attempt(job, item, content):
+    return (item is not None and item.id == content.get('publication_id')
+            and item.user_id == job.user_id and item.brand_id == job.brand_id
+            and item.draft_id == job.draft_id and item.platform == job.platform
+            and item.connection_id == job.connection_id and bool(job.connection_id)
+            and item.review_code == content.get('review_code'))
 
 LABELS = {'draft': 'Draft', 'review': 'Awaiting approval', 'scheduled': 'Scheduled',
           'queued': 'Preparing', 'publishing': 'Sending — outcome unconfirmed',
