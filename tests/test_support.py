@@ -16,6 +16,30 @@ SEND = '/api/support/requests'
 QUESTION = dict(question='Which plan includes Campaigns?', category='Product')
 
 
+@pytest.mark.parametrize("question,topic", [
+    ("Where is my ticket?", "requests"),
+    ("I need to reopen a support request", "requests"),
+    ("I need to reopen a saved draft", "saved"),
+    ("I got no confirmation after posting my campaign to Instagram", "publish"),
+    ("How do I know if this went live?", "publish"),
+    ("I hit send and it spun forever on Instagram", "publish"),
+    ("My friend can read my scheduled posts without a login", "security"),
+    ("I can see another company's posts", "security"),
+    ("There are drafts from a company I don't work for", "security"),
+    ("How do I change who owns my brand?", "ownership"),
+    ("Can I update my email address?", "ownership"),
+    ("I cancelled my membership but the payment still went through", "billing"),
+    ("How can I appeal a charge from Apple?", "billing"),
+    ("I have two active subscriptions", "billing"),
+    ("I want someone to help with Instagram", "human"),
+    ("No chatbot please", "human"),
+    ("What is my subscription status?", "human"),
+    ("How can I change the time of my scheduled post?", "schedule"),
+])
+def test_support_boundaries_before_remote_classification(question, topic):
+    assert support.route(question) == topic
+
+
 def ticket():
     return dict(question='Please check a duplicate charge', category='Billing',
                 request_id=str(uuid4()), confirmed=True)
