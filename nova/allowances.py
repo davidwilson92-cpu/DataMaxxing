@@ -24,7 +24,7 @@ def tier(db, uid):
     from .billing import plan_for_price, mode
     # Test billing cannot affect live access. Testing enforcement requires explicit test scope.
     scope = 'test' if mode() == 'test' and os.environ.get('PLAN_LIMITS_MODE') == 'test' else 'live'
-    row = db.get(BillingAccount, f'{uid}:{scope}')
+    row = billing.owned_account(db, uid, scope)
     if not row or row.status not in {'active','trialing'}:
         return None
     key = plan_for_price(row.price_id) or ''
@@ -54,7 +54,9 @@ def limit(db, uid, kind, current, added=1):
 
 def reserve(db, uid, kind, key, amount=1):
     lock(db, uid)
-    prior = db.get(UsageEntry, key)
+    prior = db.get(UsageEntry, key, populate_existing=True)
+    if prior and (prior.user_id != uid or prior.kind != kind or (prior.state != 'released' and prior.amount != amount)):
+        raise HTTPException(409, 'This usage record belongs to a different request. Refresh before continuing.')
     if prior and prior.state != 'released':
         return prior
     period = utcnow().strftime('%Y-%m')
@@ -70,6 +72,15 @@ def reserve(db, uid, kind, key, amount=1):
 def finish(db, key, success=True):
     row=db.get(UsageEntry, key)
     if row:
+        # Preserve the actual delivery receipt even if usage needs manual review.
+        if key.startswith('publication:'):
+            from .db import Publication
+            pid = int(key.split(':', 1)[1])
+            item = db.get(Publication, pid)
+            if not item or row.user_id != item.user_id or row.kind != 'publications':
+                import logging
+                logging.getLogger(__name__).error('Publication usage owner mismatch. Reconcile the usage ledger.')
+                return
         row.state='used' if success else 'released'
 
 

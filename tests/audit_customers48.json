@@ -1,0 +1,958 @@
+[
+  {
+    "id": 1,
+    "split": "development",
+    "name": "First-time nontechnical florist",
+    "goal": "Announce bouquets",
+    "constraint": "No prior social login",
+    "zone": "Europe/London",
+    "focus": "signup",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": []
+  },
+  {
+    "id": 2,
+    "split": "development",
+    "name": "Solo journalist",
+    "goal": "Share an event link",
+    "constraint": "Limited X copy space",
+    "zone": "America/New_York",
+    "focus": "old",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x"
+    ]
+  },
+  {
+    "id": 3,
+    "split": "development",
+    "name": "Beauty salon owner",
+    "goal": "Fill two nail slots",
+    "constraint": "Instagram only",
+    "zone": "Europe/Paris",
+    "focus": "hidden",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "instagram"
+    ]
+  },
+  {
+    "id": 4,
+    "split": "development",
+    "name": "Personal trainer",
+    "goal": "Advertise a weekend class",
+    "constraint": "Refuses AI processing",
+    "zone": "Europe/London",
+    "focus": "decline",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram"
+    ]
+  },
+  {
+    "id": 5,
+    "split": "development",
+    "name": "Neighbourhood restaurant",
+    "goal": "Open lunch reservations",
+    "constraint": "Changing opening hours",
+    "zone": "Europe/Madrid",
+    "focus": "recover",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "facebook"
+    ]
+  },
+  {
+    "id": 6,
+    "split": "development",
+    "name": "Impatient estate agent",
+    "goal": "List a studio flat",
+    "constraint": "Double taps purchase button",
+    "zone": "Europe/Dublin",
+    "focus": "rush",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "facebook"
+    ]
+  },
+  {
+    "id": 7,
+    "split": "development",
+    "name": "Ecommerce gift shop",
+    "goal": "Launch a gift box",
+    "constraint": "Two pages and corrupt photo",
+    "zone": "America/Chicago",
+    "focus": "photo",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 8,
+    "split": "development",
+    "name": "Professional bookkeeper",
+    "goal": "Explain filing deadlines",
+    "constraint": "Needs strict account separation",
+    "zone": "Europe/London",
+    "focus": "switch",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 9,
+    "split": "development",
+    "name": "Independent creator",
+    "goal": "Preview a dance workshop",
+    "constraint": "Only TikTok available",
+    "zone": "Asia/Tokyo",
+    "focus": "native",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "tiktok"
+    ]
+  },
+  {
+    "id": 10,
+    "split": "development",
+    "name": "Founder on the road",
+    "goal": "Publish product highlights",
+    "constraint": "Connection drops during checkout",
+    "zone": "Asia/Kolkata",
+    "focus": "drop",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 11,
+    "split": "development",
+    "name": "Freelance chef",
+    "goal": "Post a recipe preview",
+    "constraint": "Changing phones",
+    "zone": "Australia/Sydney",
+    "focus": "phone",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 12,
+    "split": "development",
+    "name": "Wrong-plan subscriber",
+    "goal": "Start a launch campaign",
+    "constraint": "Expects campaigns on Basic",
+    "zone": "Europe/Berlin",
+    "focus": "wrong",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 13,
+    "split": "development",
+    "name": "Dog grooming service",
+    "goal": "Recover a booking post",
+    "constraint": "Has forgotten password",
+    "zone": "America/Toronto",
+    "focus": "recover",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 14,
+    "split": "development",
+    "name": "Refund-seeking customer",
+    "goal": "Clarify two renewal charges",
+    "constraint": "Suspects double billing",
+    "zone": "America/Los_Angeles",
+    "focus": "double",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 15,
+    "split": "development",
+    "name": "Inclusive pottery tutor",
+    "goal": "Publicise an accessible class",
+    "constraint": "Uses screen reader",
+    "zone": "Europe/London",
+    "focus": "a11y",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 16,
+    "split": "development",
+    "name": "Frustrated retailer",
+    "goal": "Move a clearance sale",
+    "constraint": "Ready to cancel",
+    "zone": "America/Denver",
+    "focus": "churn",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 17,
+    "split": "development",
+    "name": "Locked-out garden centre",
+    "goal": "Draft spring planting advice",
+    "constraint": "No access to email",
+    "zone": "Europe/London",
+    "focus": "lost",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": []
+  },
+  {
+    "id": 18,
+    "split": "development",
+    "name": "Late publication manager",
+    "goal": "Publish a conference teaser",
+    "constraint": "Recent scheduled delivery failed",
+    "zone": "America/New_York",
+    "focus": "failed",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x"
+    ]
+  },
+  {
+    "id": 19,
+    "split": "development",
+    "name": "Fashion creator",
+    "goal": "Schedule a fabric showcase",
+    "constraint": "Uses Apple sign-in",
+    "zone": "Europe/Rome",
+    "focus": "apple",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "instagram"
+    ]
+  },
+  {
+    "id": 20,
+    "split": "development",
+    "name": "Security-conscious founder",
+    "goal": "Check an unfamiliar login",
+    "constraint": "Needs immediate escalation",
+    "zone": "Europe/Amsterdam",
+    "focus": "security",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "instagram"
+    ]
+  },
+  {
+    "id": 21,
+    "split": "development",
+    "name": "Volunteer coordinator",
+    "goal": "Promote a local litter pick",
+    "constraint": "Submitted a privacy request",
+    "zone": "Australia/Brisbane",
+    "focus": "erase",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "facebook"
+    ]
+  },
+  {
+    "id": 22,
+    "split": "development",
+    "name": "Experienced social manager",
+    "goal": "Coordinate two announcements",
+    "constraint": "Partial campaign publication",
+    "zone": "Europe/London",
+    "focus": "partial",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "facebook"
+    ]
+  },
+  {
+    "id": 23,
+    "split": "development",
+    "name": "Second-brand agency",
+    "goal": "Plan a retail collaboration",
+    "constraint": "Keep two brands apart",
+    "zone": "Asia/Singapore",
+    "focus": "agency",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 24,
+    "split": "development",
+    "name": "Multilingual hotel",
+    "goal": "Offer seasonal stays",
+    "constraint": "Different time zone from audience",
+    "zone": "Pacific/Auckland",
+    "focus": "zone",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 25,
+    "split": "development",
+    "name": "Video educator",
+    "goal": "Record a short tutorial",
+    "constraint": "Permission expired",
+    "zone": "America/Santiago",
+    "focus": "expired",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "tiktok"
+    ]
+  },
+  {
+    "id": 26,
+    "split": "development",
+    "name": "Bereavement charity",
+    "goal": "Share helpline hours",
+    "constraint": "No AI permission",
+    "zone": "Europe/London",
+    "focus": "decline",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 27,
+    "split": "development",
+    "name": "Small restaurant chain",
+    "goal": "Promote new tasting menu",
+    "constraint": "Repeated editing mistakes",
+    "zone": "Europe/Brussels",
+    "focus": "mistakes",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 28,
+    "split": "development",
+    "name": "Pet photographer",
+    "goal": "Share portfolio dates",
+    "constraint": "Third upload failed",
+    "zone": "Pacific/Honolulu",
+    "focus": "photo",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 29,
+    "split": "development",
+    "name": "Returning wedding planner",
+    "goal": "Recover old draft",
+    "constraint": "Expired saved work",
+    "zone": "Europe/Lisbon",
+    "focus": "lapsed",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 30,
+    "split": "development",
+    "name": "Music label coordinator",
+    "goal": "Plan releasing singles",
+    "constraint": "Cannot confirm provider outcome",
+    "zone": "America/Chicago",
+    "focus": "unknown",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 31,
+    "split": "development",
+    "name": "Skincare startup",
+    "goal": "Announce fragrance-free range",
+    "constraint": "Apple private relay",
+    "zone": "Asia/Dubai",
+    "focus": "hidden",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 32,
+    "split": "development",
+    "name": "Four-network agency",
+    "goal": "Split posts between clients",
+    "constraint": "Manages all four accounts",
+    "zone": "America/Chicago",
+    "focus": "agency",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 33,
+    "split": "development",
+    "name": "New yoga teacher",
+    "goal": "Set up a first yoga series",
+    "constraint": "Brand still unconnected",
+    "zone": "Asia/Kathmandu",
+    "focus": "signup",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": []
+  },
+  {
+    "id": 34,
+    "split": "development",
+    "name": "Travel editor",
+    "goal": "Prepare destination guide",
+    "constraint": "Old drafts from another device",
+    "zone": "Africa/Nairobi",
+    "focus": "phone",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x"
+    ]
+  },
+  {
+    "id": 35,
+    "split": "development",
+    "name": "Home baker",
+    "goal": "Open cake orders",
+    "constraint": "Single photo channel",
+    "zone": "America/Vancouver",
+    "focus": "apple",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "instagram"
+    ]
+  },
+  {
+    "id": 36,
+    "split": "development",
+    "name": "Venue publicist",
+    "goal": "Change band announcement",
+    "constraint": "Unsure if already posted",
+    "zone": "Europe/Berlin",
+    "focus": "unknown",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram"
+    ]
+  },
+  {
+    "id": 37,
+    "split": "development",
+    "name": "Tax consultant",
+    "goal": "Secure a business profile",
+    "constraint": "Lost email inbox access",
+    "zone": "Europe/London",
+    "focus": "lost",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "facebook"
+    ]
+  },
+  {
+    "id": 38,
+    "split": "development",
+    "name": "Festival organiser",
+    "goal": "Coordinate community event",
+    "constraint": "Campaign only partly delivered",
+    "zone": "America/Phoenix",
+    "focus": "partial",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "facebook"
+    ]
+  },
+  {
+    "id": 39,
+    "split": "development",
+    "name": "Ceramics store",
+    "goal": "Promote glazing workshop",
+    "constraint": "Customer wants account erasure",
+    "zone": "Europe/Paris",
+    "focus": "erase",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 40,
+    "split": "development",
+    "name": "Digital agency owner",
+    "goal": "Launch two client offers",
+    "constraint": "Switches brands constantly",
+    "zone": "America/Toronto",
+    "focus": "agency",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 41,
+    "split": "development",
+    "name": "Local musician",
+    "goal": "Save a clip description",
+    "constraint": "Worries about billing duplication",
+    "zone": "Asia/Tokyo",
+    "focus": "double",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "tiktok"
+    ]
+  },
+  {
+    "id": 42,
+    "split": "development",
+    "name": "Recruitment consultant",
+    "goal": "Publish vacancy reminders",
+    "constraint": "Recently cancelled renewal",
+    "zone": "Europe/London",
+    "focus": "churn",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 43,
+    "split": "development",
+    "name": "Craft retailer",
+    "goal": "List fabric swatches",
+    "constraint": "Broken third file",
+    "zone": "Asia/Seoul",
+    "focus": "photo",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 44,
+    "split": "development",
+    "name": "Bike rental operator",
+    "goal": "Reschedule tour places",
+    "constraint": "Worries about theft of account",
+    "zone": "Pacific/Auckland",
+    "focus": "security",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 45,
+    "split": "development",
+    "name": "Kitchen designer",
+    "goal": "Promote a showroom",
+    "constraint": "Expired subscription on saved draft",
+    "zone": "Europe/Helsinki",
+    "focus": "lapsed",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 46,
+    "split": "development",
+    "name": "Film club volunteer",
+    "goal": "Schedule a community screening",
+    "constraint": "Accidentally resubmits work",
+    "zone": "Europe/London",
+    "focus": "mistakes",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 47,
+    "split": "development",
+    "name": "Make-up artist",
+    "goal": "Draft portfolio announcement",
+    "constraint": "Refuses AI but edits manually",
+    "zone": "Africa/Johannesburg",
+    "focus": "decline",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 48,
+    "split": "development",
+    "name": "Full-service manager",
+    "goal": "Coordinate four networks",
+    "constraint": "Needs overdue post recovery",
+    "zone": "Australia/Melbourne",
+    "focus": "failed",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 49,
+    "split": "holdout",
+    "name": "Independent illustrator",
+    "goal": "Recover a portfolio from a new phone",
+    "constraint": "No connections restored",
+    "zone": "Asia/Kolkata",
+    "focus": "phone",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": []
+  },
+  {
+    "id": 50,
+    "split": "holdout",
+    "name": "Regional reporter",
+    "goal": "Restore an editorial schedule",
+    "constraint": "Subscription fails during checkout",
+    "zone": "Europe/London",
+    "focus": "drop",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "x"
+    ]
+  },
+  {
+    "id": 51,
+    "split": "holdout",
+    "name": "Low-vision artisan",
+    "goal": "Describe textured woodwork",
+    "constraint": "Requires accessible controls",
+    "zone": "Europe/Madrid",
+    "focus": "a11y",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "instagram"
+    ]
+  },
+  {
+    "id": 52,
+    "split": "holdout",
+    "name": "Public speaking coach",
+    "goal": "Cross-post course details",
+    "constraint": "New private relay address",
+    "zone": "America/Los_Angeles",
+    "focus": "hidden",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "instagram"
+    ]
+  },
+  {
+    "id": 53,
+    "split": "holdout",
+    "name": "Nonprofit organiser",
+    "goal": "Update a fundraising appeal",
+    "constraint": "Avoids AI on sensitive work",
+    "zone": "America/New_York",
+    "focus": "decline",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "facebook"
+    ]
+  },
+  {
+    "id": 54,
+    "split": "holdout",
+    "name": "Engineering consultant",
+    "goal": "Publish a tender notice",
+    "constraint": "A partial delivery must not repeat",
+    "zone": "Europe/Dublin",
+    "focus": "partial",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "facebook"
+    ]
+  },
+  {
+    "id": 55,
+    "split": "holdout",
+    "name": "Weekend caterer",
+    "goal": "Prepare food truck timetable",
+    "constraint": "Cannot recover password",
+    "zone": "Australia/Adelaide",
+    "focus": "recover",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 56,
+    "split": "holdout",
+    "name": "Events team",
+    "goal": "Announce weekend dates",
+    "constraint": "Account access potentially stolen",
+    "zone": "Europe/Paris",
+    "focus": "security",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook"
+    ]
+  },
+  {
+    "id": 57,
+    "split": "holdout",
+    "name": "Fashion videographer",
+    "goal": "Draft a short backstage post",
+    "constraint": "Wrong plan for campaigns",
+    "zone": "Asia/Bangkok",
+    "focus": "wrong",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "tiktok"
+    ]
+  },
+  {
+    "id": 58,
+    "split": "holdout",
+    "name": "Local archivist",
+    "goal": "Recover long history",
+    "constraint": "Expired plan with saved material",
+    "zone": "Europe/London",
+    "focus": "lapsed",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 59,
+    "split": "holdout",
+    "name": "Language school",
+    "goal": "Schedule a bilingual course",
+    "constraint": "Subscription may have renewed twice",
+    "zone": "America/Sao_Paulo",
+    "focus": "double",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 60,
+    "split": "holdout",
+    "name": "Craft assistant",
+    "goal": "Reuse a product description",
+    "constraint": "Frequent errors correcting times",
+    "zone": "Asia/Singapore",
+    "focus": "mistakes",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "instagram",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 61,
+    "split": "holdout",
+    "name": "Independent tutor",
+    "goal": "Post exam timetable",
+    "constraint": "Fresh registration in another zone",
+    "zone": "Pacific/Auckland",
+    "focus": "signup",
+    "tier": "basic",
+    "interval": "monthly",
+    "networks": [
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 62,
+    "split": "holdout",
+    "name": "Sports club",
+    "goal": "Rescue an old fixture result",
+    "constraint": "Failed scheduled posting",
+    "zone": "America/Denver",
+    "focus": "failed",
+    "tier": "premium",
+    "interval": "annual",
+    "networks": [
+      "x",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 63,
+    "split": "holdout",
+    "name": "Cleaning service",
+    "goal": "Prepare a service opening",
+    "constraint": "Payment cancellation anxiety",
+    "zone": "Europe/Lisbon",
+    "focus": "churn",
+    "tier": "basic",
+    "interval": "annual",
+    "networks": [
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  },
+  {
+    "id": 64,
+    "split": "holdout",
+    "name": "International agency",
+    "goal": "Protect multiple client strategies",
+    "constraint": "Full cross-brand separation",
+    "zone": "Asia/Dubai",
+    "focus": "agency",
+    "tier": "premium",
+    "interval": "monthly",
+    "networks": [
+      "x",
+      "instagram",
+      "facebook",
+      "tiktok"
+    ]
+  }
+]

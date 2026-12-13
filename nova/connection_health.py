@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select, update
 from .db import SocialConnection, get_db, utcnow
 from .security import current_user
-from .social import access_token, instagram_graph_base, json_meta
+from .social import access_token, effective_connection_health, instagram_graph_base, json_meta
 from .request_security import allowed_request
 
 router = APIRouter()
@@ -44,9 +44,13 @@ def check(request: Request, db=Depends(get_db)):
             if isinstance(checked, (int, float)) and 0 <= now - checked < 60:
                 continue
             # A proven revoked grant stays blocked until explicitly reconnected.
-            if meta.get('connection_health') == 'reconnect': continue
-            try: token = access_token(row, db)
-            except RuntimeError: continue  # Refresh failure alone isn't proof of revocation.
+            if effective_connection_health(row) == 'reconnect': continue
+            try:
+                token = access_token(row, db)
+            except (RuntimeError, httpx.HTTPError, ValueError, KeyError):
+                # Do not label an interrupted refresh as either success or revocation.
+                pending.append((row.id, row.encrypted_access_token, row.metadata_json, meta, None))
+                continue
             meta = json_meta(row)
             if row.platform == 'instagram': url, params = f'{instagram_graph_base(row)}/{row.account_id}', {'fields':'id'}
             elif row.platform == 'facebook': url, params = f"https://graph.facebook.com/{os.environ.get('META_GRAPH_VERSION','v23.0')}/{row.account_id}", {'fields':'id'}
@@ -55,7 +59,7 @@ def check(request: Request, db=Depends(get_db)):
             else: continue
             pending.append((row.id, row.encrypted_access_token, row.metadata_json, meta, pool.submit(probe, row.platform, url, token, params)))
         for cid, credential, original_meta, meta, future in pending:
-            meta.update(connection_health=future.result(), health_checked_at=now)
+            meta.update(connection_health=future.result() if future is not None else 'unavailable', health_checked_at=now)
             # Never overwrite a reconnect/unlink completed while the probe ran.
             db.execute(update(SocialConnection).where(SocialConnection.id == cid, SocialConnection.user_id == user.id,
                 SocialConnection.active.is_(True), SocialConnection.encrypted_access_token == credential,
@@ -64,4 +68,4 @@ def check(request: Request, db=Depends(get_db)):
     rows = db.scalars(select(SocialConnection).where(SocialConnection.user_id == user.id,
         SocialConnection.active.is_(True)).order_by(SocialConnection.id.desc()).limit(20)).all()
     return {'connections': [{'id': row.id, 'platform': row.platform,
-        'status': json_meta(row).get('connection_health', 'unchecked')} for row in rows]}
+        'status': effective_connection_health(row)} for row in rows]}

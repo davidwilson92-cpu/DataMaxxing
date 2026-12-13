@@ -109,10 +109,18 @@ def _url(value,host):
     return value
 
 
+def owned_account(db, uid, scope, *, refresh=False):
+    row = db.get(BillingAccount, f'{uid}:{scope}', populate_existing=refresh)
+    if row and (row.user_id != uid or row.mode != scope):
+        from fastapi import HTTPException
+        raise HTTPException(409, 'Billing ownership could not be verified. Contact support before continuing.')
+    return row
+
+
 def _locked(db,user_id):
     db.execute(update(User).where(User.id==user_id).values(updated_at=User.updated_at))
     key=f'{user_id}:{mode()}'
-    if not db.get(BillingAccount,key):
+    if not owned_account(db,user_id,mode()):
         user=db.get(User,user_id)
         legacy=mode()=='live'
         with db.begin_nested():
@@ -123,18 +131,36 @@ def _locked(db,user_id):
                 raise RuntimeError('Billing is busy. Please retry.')
     # A write lock serializes SQLite too; PostgreSQL holds the row lock until commit.
     db.execute(update(BillingAccount).where(BillingAccount.key==key).values(revision=BillingAccount.revision+1))
-    row=db.scalar(select(BillingAccount).where(BillingAccount.key==key).execution_options(populate_existing=True))
+    row=owned_account(db,user_id,mode(),refresh=True)
     return row
 
 
 def _sync(db,row):
     if not row.customer_id:return
     data=_request('GET','/subscriptions',{'customer':row.customer_id,'status':'all','limit':100})
+    if not isinstance(data, dict) or not isinstance(data.get('data'), list):
+        raise RuntimeError('Billing verification is incomplete. Please refresh before continuing.')
+    if any(not isinstance(sub, dict) or sub.get('customer') != row.customer_id or
+           sub.get('status') not in BLOCKING | {'canceled','incomplete_expired'} or
+           sub.get('livemode') is not (row.mode == 'live') or not sub.get('id') for sub in data['data']):
+        raise RuntimeError('Billing verification is incomplete. Please refresh before continuing.')
+    if row.subscription_id and not any(sub['id'] == row.subscription_id for sub in data['data']):
+        raise RuntimeError('Unable to verify the existing subscription. Please contact support.')
     if data.get('has_more'):raise RuntimeError('Billing needs a support review before continuing.')
+    for sub in data['data']:
+        items = sub.get('items')
+        prices = items.get('data') if isinstance(items, dict) else None
+        if (not isinstance(prices, list) or not prices or items.get('has_more')
+                or any(not isinstance(i, dict) or not isinstance(i.get('price'), dict)
+                       or not isinstance(i['price'].get('id'), str) or not i['price']['id'] for i in prices)):
+            raise RuntimeError('Unable to verify the existing plan. Contact support before purchasing.')
+        if sub['status'] in BLOCKING and (len(prices) != 1 or not plan_for_price(prices[0]['price']['id'])):
+            raise RuntimeError('Your billing plan needs a support review before continuing.')
     allowed=set(plans().values())
     subscriptions=[s for s in data.get('data',[]) if s.get('customer')==row.customer_id and
         (s.get('id')==row.subscription_id or any(i.get('price',{}).get('id') in allowed or plan_for_price(i.get('price',{}).get('id')) for i in s.get('items',{}).get('data',[])))]
-    if any(bool(s.get('livemode'))!=(row.mode=='live') for s in subscriptions):raise RuntimeError('Stripe mode does not match this account.')
+    if not subscriptions and row.status in BLOCKING:
+        raise RuntimeError('Your previous web billing status could not be confirmed. Contact support.')
     subscriptions.sort(key=lambda s:(s.get('status') in BLOCKING,s.get('created',0)),reverse=True)
     if subscriptions:
         sub=subscriptions[0];items=sub.get('items',{}).get('data',[])
@@ -158,6 +184,39 @@ def _check_review_billing(db, user):
         raise RuntimeError('This review account uses Apple sandbox purchases. Web billing is unavailable.')
 
 
+def unresolved_identity(row):
+    # An incomplete link must never be repaired by charging a new customer.
+    return row and not row.customer_id and (
+        row.status in BLOCKING or row.subscription_id or row.checkout_key or row.checkout_session
+    )
+
+
+def matches_checkout(row, session):
+    return (isinstance(session, dict) and bool(row.checkout_session)
+            and session.get('id') == row.checkout_session and session.get('mode') == 'subscription'
+            and session.get('customer') == row.customer_id and session.get('livemode') is (row.mode == 'live')
+            and session.get('client_reference_id') == str(row.user_id))
+
+
+def checkout_closed(row, session):
+    if not matches_checkout(row, session):
+        return False
+    if session.get('status') == 'expired':
+        return True
+    # Only a matching, independently refreshed, terminal subscription releases
+    # the purchase hold. A completed checkout alone does not establish this.
+    return (session.get('status') == 'complete' and row.status in {'canceled', 'incomplete_expired'}
+            and bool(row.subscription_id) and session.get('subscription') == row.subscription_id)
+
+
+def _check_apple_hold(db, user):
+    from .membership import apple_scope
+    apple=owned_account(db,user.id,apple_scope(db,user),refresh=True)
+    if apple and (apple.purchase_pending or apple.apple_state == 'billing_retry' or
+                  (apple.status in {'active','trialing'} and apple.period_end and apple.period_end > time.time())):
+        raise ValueError('Manage your existing subscription in your Apple account.')
+
+
 def create_checkout(db,user,base_url,plan='monthly'):
     _check_review_billing(db, user)
     if not checkout_enabled():raise RuntimeError('Checkout is disabled. Your current access is unchanged.')
@@ -167,15 +226,14 @@ def create_checkout(db,user,base_url,plan='monthly'):
     if os.environ.get('EMAIL_VERIFICATION_REQUIRED_FOR_CHECKOUT','false').lower()=='true' and not user.email_verified_at:
         raise ValueError('Verify your email in Account before starting checkout. Your saved work and current access are unchanged.')
     row=_locked(db,user.id)
-    from .membership import apple_scope, refresh_apple, has_staging_grant
+    from .membership import refresh_apple, has_staging_grant
     if has_staging_grant(db, user):
         raise ValueError('Temporary Premium access is already enabled. No purchase is needed.')
     refresh_apple(db, user)
     row=_locked(db,user.id)
-    apple=db.get(BillingAccount,f'{user.id}:{apple_scope(db,user)}')
-    if apple and (apple.purchase_pending or apple.apple_state == 'billing_retry' or
-                  (apple.status in {'active','trialing'} and apple.period_end and apple.period_end > time.time())):
-        raise ValueError('Manage your existing subscription in your Apple account.')
+    _check_apple_hold(db, user)
+    if unresolved_identity(row):
+        raise ValueError('Your existing web billing record needs review. Contact support before subscribing again.')
     if not row.customer_id:
         customer=_request('POST','/customers',{'metadata[user_id]':str(user.id)},f'zova-customer-{row.key}')
         row.customer_id=_id(customer.get('id'),'cus_')
@@ -184,11 +242,13 @@ def create_checkout(db,user,base_url,plan='monthly'):
         db.commit();raise ValueError('You already have a subscription. Manage it from Billing.')
     if row.checkout_session:
         session=fetch_checkout_session(row.checkout_session)
+        if not matches_checkout(row, session):
+            raise ValueError('Unable to confirm checkout ownership. Contact support before continuing.')
         if session.get('status')=='open':
             if json.loads(row.checkout_payload)['line_items[0][price]']!=available[plan]:
                 raise ValueError('An existing checkout is open. Complete it or wait for it to expire before changing plans.')
             url=_url(session.get('url'),'checkout.stripe.com');db.commit();return url
-        if session.get('status')!='expired' and not (session.get('status')=='complete' and row.subscription_id and row.status in {'canceled','incomplete_expired'}):
+        if not checkout_closed(row, session):
             db.commit();raise ValueError('Checkout is processing. Refresh your billing status shortly.')
         row.checkout_key=None;row.checkout_session=None;row.checkout_payload=None
     if row.checkout_key and int(time.time())-(row.checkout_started or 0)>23*3600:
@@ -214,10 +274,17 @@ def create_checkout(db,user,base_url,plan='monthly'):
         row.checkout_key='zova-checkout-'+uuid.uuid4().hex;row.checkout_started=int(time.time());row.checkout_payload=json.dumps(payload)
     elif json.loads(row.checkout_payload)['line_items[0][price]']!=available[plan]:
         raise ValueError('Retry the original plan while its checkout is being confirmed.')
+    intent = row.checkout_key
     db.commit()  # Persist the retry key and exact parameters before contacting Stripe.
     row=_locked(db,user.id)
+    _check_apple_hold(db, user)
+    if row.checkout_key != intent or row.status in BLOCKING or unresolved_identity(row):
+        raise ValueError('Your billing changed while checkout was opening. Refresh your subscription before continuing.')
     session=_request('POST','/checkout/sessions',json.loads(row.checkout_payload),row.checkout_key)
-    row.checkout_session=_id(session.get('id'),'cs_');url=_url(session.get('url'),'checkout.stripe.com')
+    row.checkout_session=_id(session.get('id'),'cs_')
+    if not matches_checkout(row, session) or session.get('status') != 'open':
+        raise ValueError('Checkout could not be confirmed. Refresh your billing status before continuing.')
+    url=_url(session.get('url'),'checkout.stripe.com')
     db.commit();return url
 
 
@@ -257,14 +324,14 @@ def trial_eligible(db, user_id, stripe_row):
     from .membership import apple_mode, is_apple_review_user
     if is_apple_review_user(db, db.get(User, user_id)):
         return False
-    apple = db.get(BillingAccount, f'{user_id}:{apple_mode()}') if apple_mode() else None
+    apple = owned_account(db,user_id,apple_mode()) if apple_mode() else None
     return not ((stripe_row and stripe_row.subscription_id) or (apple and apple.subscription_id))
 
 
 def summary(db,user):
     from .membership import account_access, refresh_legacy_stripe, is_apple_review_user, apple_scope, PRODUCTS
     refresh_legacy_stripe(db, user)
-    row=db.get(BillingAccount,f'{user.id}:{mode()}')
+    row=owned_account(db,user.id,mode())
     access = account_access(db, user)
     if access.get('provider') == 'qa-grant':
         end = datetime.fromtimestamp(access['expires'], timezone.utc).strftime('%d %b %Y, %H:%M UTC')

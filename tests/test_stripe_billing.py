@@ -227,7 +227,7 @@ def test_expired_checkout_and_cancelled_subscription_allow_new_attempt(stripe):
     first=next(iter(stripe['sessions'].values()));first['status']='expired'
     assert checkout(client).headers['location'].startswith('https://checkout.stripe.com')
     assert len(stripe['sessions'])==2
-    second=list(stripe['sessions'].values())[-1];second['status']='complete'
+    second=list(stripe['sessions'].values())[-1];second.update(status='complete', subscription='sub_synthetic')
     stripe['subscriptions']=[subscription(second['customer'],'canceled')]
     assert checkout(client).headers['location'].startswith('https://checkout.stripe.com')
     assert len(stripe['sessions'])==3
@@ -274,7 +274,7 @@ def test_tier_prices_and_seven_day_trial(stripe,monkeypatch,plan):
 
 def test_returning_subscriber_does_not_receive_repeat_trial(stripe):
     client,*_=account();checkout(client)
-    session=next(iter(stripe['sessions'].values()));session['status']='complete'
+    session=next(iter(stripe['sessions'].values()));session.update(status='complete', subscription='sub_synthetic')
     stripe['subscriptions']=[subscription(session['customer'],'canceled')]
     checkout(client)
     payload=[r[2] for r in stripe['requests'] if r[1]=='/checkout/sessions' and r[0]=='POST'][-1]

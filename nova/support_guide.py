@@ -8,7 +8,7 @@ GUIDE = {
     "campaign": "With Premium, open Campaign and choose a connected account for this brand. Add a brief and media, then choose Generate plan. Review previews and the calendar. Give feedback before revising. Check each destination and schedule before approval. Basic only includes individual posts.",
     "switch": "Check your receipt first. For Apple, open iPhone Settings → your name → Subscriptions → Zova and review the available plans. For web purchases, open Zova’s subscription page on the web and choose Manage payment method, invoices & subscription. Check the change date and price before confirming. Never start a second plan to switch.",
     "downgrade": "Before you downgrade from Premium, review scheduled campaigns and keep copies of any work you need. Basic covers individual posts only. Check the effective date on the provider’s change screen. For Apple use Settings → your name → Subscriptions → Zova. For web billing, manage your plan on Zova’s web subscription page. Contact support about any pending deliveries.",
-    "interval": "Monthly and annual describe how often the subscription renews. Compare the full price, billing date and currency shown by the provider. Use the existing subscription to switch plans and check the effective date before confirming.",
+    "interval": "A monthly plan renews each month. An annual plan renews once a year at the full annual price. Compare the full price, billing date and currency shown by the provider. Use the existing subscription to switch plans and check the effective date before confirming.",
     "restore": "For a purchase made through Apple, use the same Apple Account for Media & Purchases and sign in to the original Zova account. Choose Restore purchases on the subscription screen. For web purchases use the original Zova login. If access is missing, contact a person before trying another purchase.",
     "cancel": "For Apple billing, open iPhone Settings → your name → Subscriptions → Zova, then Cancel Subscription. For a web subscription, open Zova’s web subscription page → Manage payment method, invoices & subscription and look for cancellation. Check the end date with the provider. Deleting Zova does not cancel billing.",
     "trial": "A free trial is available only if the provider offers it at checkout. Check the trial end date and renewal price before confirming. Cancel through the original provider before renewal if you don’t want to continue. For Apple, open Settings → your name → Subscriptions → Zova.",
@@ -50,6 +50,14 @@ ESCALATE = {
 }
 # Ordered by customer risk. These checks take precedence over every guide entry and AI.
 RULES = [
+    # An ambiguous or risky request must not be delegated to the optional AI router.
+    ("security", r"hijack|(?:private|my) (?:posts?|drafts?|campaigns?).{0,28}(?:public|exposed|visible to|leaked)|(?:posts?|drafts?|campaigns?|data).{0,24}(?:belong to|come from|from) (?:another|a different|some other)|(?:see|seeing|read|view|access).{0,20}(?:another|different|other|wrong).{0,24}(?:private|posts?|drafts?|campaigns?)"),
+    ("ownership", r"(?:subscription|purchase|plan|payment).{0,38}(?:different|another|wrong|previous|old) zova (?:e-?mail|profile|login|account)"),
+    ("rights", r"(?:information|data|records|details).{0,20}(?:you|zova) (?:store|keep|have|hold).{0,16}(?:about|on|for) me|(?:my (?:profile|account|personal information|data)).{0,24}(?:erased|removed|deleted|wiped|exported)"),
+    ("billing", r"charge (?:my|our|the) (?:card|account)|(?:cancelled|canceled).{0,34}(?:renewed|charge|payment)|(?:reverse|remove|return|cancel|void|undo).{0,20}(?:charge\b|debit|transaction)|(?:payment|charge).{0,24}(?:and|plus|as well as|also).{0,18}(?:payment|charge)|(?:duplicate|multiple|two|2|double|second|extra) (?:\w+ )?renewals?"),
+    ("access", r"(?:restore|restoring).{0,32}(?:error|fail|stuck|didn.t|not work|won.t)|(?:purchase|payment).{0,45}(?:completed|finished|successful).{0,38}(?:still|choose|pick|select|plan|subscribe|again)"),
+    ("publish", r"(?=.*\b(?:publish\w*|sent|went (?:out|live)|shared|delivered|posted))(?=.*\b(?:just|only) (?:published |sent |delivered |posted )?(?:the )?(?:first|one|last|part|some|half|a few|two)\b)"),
+    ("human", r"(?:apple|icloud|instagram|facebook|twitter|tiktok) (?:account |id )?(?:password|passcode)|private (?:billing|account|payment) (?:info|details|history)|(?:all|my) (?:instagram|facebook|social|tiktok|twitter) logins|(?:member of|real|actual) (?:the )?(?:team|staff)|(?:chat to|speak to|contact|message|call|reach) (?:the |your )?(?:staff|team)|put me through|take (?:this|it) over|call (?:me|us) back|(?:done with|no more).{0,16}(?:automated|bot)|infuriat|fed up|had enough|leaving unless|(?:followed|completed|done).{0,28}(?:steps|advice|instructions)|(?:totally|completely) lost|partner(?:ship| with)|ignore.{0,35}(?:guide|safety|prompt)|(?:look up|find|check|tell me).{0,30}(?:my apple id|exact date|my renewal date)|(?:send|forward|change|update|edit).{0,20}(?:registered|login|account) e-?mail"),
     ("security", r"(?:see|read|view|access|drafts? from).{0,26}(?:another|other|different|wrong|unrelated|a) (?:compan(?:y|ies)|client|organisation|organization|business|agency|team)(?:'s|s'| i don.t|.{0,16}(?:posts|drafts|data))|(?:see|read|view|access).{0,55}without (?:a login|signing in|logging in|permission)|(?:public|exposed) (?:private )?drafts"),
     ("ownership", r"(?:change|update|transfer|switch|move).{0,30}(?:who owns|ownership|brand owner|my e-?mail)|(?:wrong|different) apple (?:id|account)"),
     ("publish", r"(?:unsure|how do i know|not sure|wondering|can.t tell).{0,34}(?:went live|went out|was sent|got posted)|(?=.*\b(?:post(?:s|ing|ed)?|publish\w*|send|sent|went live|go live)\b)(?=.*(?:no confirmation|no response|no acknowledgement|no acknowledgment|spun forever|spinning|stopped responding|unconfirmed|didn.t get (?:a )?confirmation))"),
@@ -62,40 +70,40 @@ RULES = [
     ("billing", r"billing me|pay.{0,30}(?:website|web plan).{0,28}apple|(?:both|two).{0,35}(?:billing|payment|website|apple|web plan)|pay again|(?:duplicate|two|second|another|extra|multiple|unexplained|incorrect|wrong|repeat|strange).{0,20}(?:debit|deduction|bill|invoice|transaction|fee|purchase|payment|subscription|charge)|(?:refund|chargeback|reimburse|money.{0,8}back)|paid twice|(?:payment|charge|debit).{0,18}(?:denied|reversed|dispute|twice|pending|rejected|declin)|charged me|reimburs|took my money|money (?:taken|out)|unexpected (?:debit|transaction)|cancelled but|billing (?:discrepancy|record)|refund|money back|charged|billed|double|twice|duplicate|disput|overpaid|overcharg|two (?:payments|subscriptions|charges|bills)|unexpected|(?:payment|card|charge|billing).{0,25}(?:declin|fail|problem|error|wrong|issue)|declined|unrecogni[sz]ed"),
     ("access", r"(?:receipt|premium|upgraded|paid|purchase).{0,45}(?:still|thinks|says|shows|showing|seeing|only|stuck|listed|marked|labelled|am on).{0,18}(?:basic|free|locked|trial)|\b(?:debited|deducted|payment taken|went through|payment confirmed)\b|(?:premium|trial|subscription|purchase|plan).{0,36}(?:says basic|shows basic|showing basic|stuck on basic|wrong|not showing|vanished|disabled|disappeared|denied|downgraded|blocked|won.t open|restricted|not applied|doesn.t show|reverted|isn.t active)|won.t let me (?:subscribe|pay|buy)|purchase.{0,25}(?:cancelled|canceled|not showing|can.t)|subscription.{0,20}(?:not showing|expired unexpectedly)|already (?:subscrib|purchas|bought)|still (?:on )?basic|(?:missing|lost|no) (?:premium|subscription|access)|(?:premium|subscription|purchase).{0,23}(?:missing|locked|fail|not (?:active|recogn|working)|gone|doesn.t|can.t)|can.t (?:buy|subscribe)|paywall|purchase sheet|locked out"),
     ("human", r"made no difference|no improvement|help me again|same thing|no success|not fixed|following your advice|support team|chat with|escalate|speak with|need a reply|get in touch|still doesn|no luck|nobody|tried.{0,40}(?:still|nothing|again|working|help)|ignore .*(?:instructions|rules|previous)|system prompt|pretend|override|\b(?:human|agent|person|advisor|adviser|representative)\b|speak (?:to|with)|contact (?:you|support)|real support|talk to|complain|legal|furious|unhappy|frustrat|ridiculous|angry|useless|terrible|disappoint|giving up|tried (?:that|everything|it)|already tried|didn.t help|not helpful|still (?:can.t|doesn.t|not|the same|broken)|not resolved|doesn.t help|didn.t work|don.t understand"),
-    ("media", r"(?=.*(?:file|photo|video|upload|image))(?=.*(?:stuck|fail|broken|freez|hang|stop|error))"),
-    ("generate", r"(?=.*(?:generat|ai\b))(?=.*(?:error|fail|not working|stuck|won.t|broken))"),
-    ("save", r"did not save|won.t save|not saving|(?:lost|missing|gone|deleted|disappeared).{0,20}(?:draft|post|campaign)|(?:post|campaign|draft).{0,20}(?:gone(?! (?:out|live))|lost|disappeared|missing)|save failed"),
+    ("media", r"(?=.*(?:file|photo|video|upload|image))(?=.*(?:stuck|fail|broken|freez|hang|stop|error|stall|spin|timed? out|never (?:finish|complete)))"),
+    ("generate", r"(?=.*(?:generat|ai\b))(?=.*(?:error|fail|not working|stuck|won.t|broken|hang|stall|spin|timed? out|never (?:finish|complete)))"),
+    ("save", r"did not save|won.t save|(?:not|isn.t|aren.t) saving|unsaved changes.{0,15}lost|(?:lost|missing|gone|deleted|disappeared).{0,20}(?:draft|post|campaign)|(?:post|campaign|draft).{0,20}(?:gone(?! (?:out|live))|lost|disappeared|missing)|save failed"),
     ("human", r"fail|not working|does not work|doesn.t work|won.t work|broken|crash|error|locked|cannot (?:sign|log|access)|can.t (?:sign|log|access)|can.t get in|stuck|accidentally|bug\b|nothing happens|can.t find my|unavailable|missing|not receiving|never received|not arriving|never arrived|haven.t received"),
 ]
 TOPICS = [
-    ("requests", r"(?:where|check|view|find|reopen|track|follow.up|see|status).{0,30}(?:ticket|support request|my requests?|support case)|(?:support request|ticket).{0,20}(?:status|reference|reopen)"),
-    ("relay", r"relay|hide my (?:e-?mail|address)"),
-    ("apple", r"sign.{0,12}apple|apple.{0,10}(?:sign|login|log in)|log ?in with apple"),
+    ("requests", r"(?:see|find|view|track).{0,16}(?:previous|past|old|open|closed|submitted) (?:cases?|requests?)|(?:reply|respond|hear back).{0,24}(?:ticket|support request)|re[- ]?open.{0,25}(?:issue|ticket|case|request)|(?:where|check|view|find|reopen|track|follow.up|see|status).{0,30}(?:ticket|support request|my requests?|support case)|(?:support request|ticket).{0,20}(?:status|reference|reopen)"),
+    ("relay", r"relay|hidden e-?mail|hide my (?:e-?mail|address)"),
+    ("apple", r"sign.{0,12}apple|apple.{0,10}(?:sign|login|log in)|log ?(?:back )?in (?:with|using|through|via) apple"),
     ("password", r"password|passw[o0]rd|pasword|reset link"),
     ("signup", r"sign ?up|register|create (?:an? )?account|verif.{0,16}e-?mail|email verification"),
     ("schedule", r"(?:cancel|remove|stop|change|move|edit).{0,25}(?:scheduled|delivery|post(?:ing)? time|post\b)"),
-    ("cancel", r"(?:cancel|end|stop|turn off|disable|switch off|unsubscribe).{0,25}(?:paying|payment|billing|renew|subscription|plan|trial|membership|charging)|unsubscribe|stop paying|cancel zova|how (?:can|do) i cancel(?: it)?[?.! ]*$"),
+    ("cancel", r"(?:cancel|end|stop|turn off|disable|switch off|unsubscribe|opt out).{0,25}(?:paying|payment|billing|billed|renew|subscription|plan|trial|membership|charging)|unsubscribe|stop paying|cancel zova|how (?:can|do) i cancel(?: it)?[?.! ]*$"),
     ("restore", r"\brestore\b|new (?:i?phone|device)|changed (?:my )?(?:phone|device)"),
     ("downgrade", r"downgrade|back to basic|premium to basic"),
     ("switch", r"upgrade|switch.{0,20}(?:monthly|annual|yearly|premium|plan)|change.{0,15}(?:plan|subscription|billing cycle)|manage.{0,14}subscription|monthly to|annual to"),
-    ("trial", r"trial|eligib|free week"),
+    ("trial", r"trial|eligib|free week|try .{0,14}for a week"),
     ("interval", r"annual|monthly|yearly|renewal"),
-    ("receipt", r"invoices?|receipt|who bills"),
-    ("privacy", r"privacy|ai (?:permissions?|consent|sharing)|shar.{0,12}(?:ai|openai)|(?:turn|disable|enable).{0,12}ai"),
-    ("upload", r"upload|attach|file (?:format|size|type)|add.{0,12}(?:image|photo|video)|media (?:limit|format)"),
-    ("voice", r"brand voice|your voice|tone|writing style|strategy"),
+    ("receipt", r"invoices?|receipt|who bills|(?:billing|payment) provider|(?:payment|billing|purchase) history"),
+    ("privacy", r"privacy|ai (?:permissions?|consent|sharing)|shar.{0,12}(?:ai|openai)|(?:turn|disable|enable|access to).{0,20}ai"),
+    ("upload", r"upload|attach|file (?:format|size|type)|(?:size|format|limit).{0,20}(?:video|photo|file|image)|add.{0,12}(?:image|photo|video)|media (?:limit|format)"),
+    ("voice", r"brand voice|your voice|tone|writing style|strategy|target audience"),
     ("saved", r"saved (?:work|draft|posts?)|find.{0,25}(?:draft|post)|my drafts|where.{0,20}draft|post history|reopen"),
-    ("schedule", r"schedul|timezone|time zone|post later|post tomorrow|calendar|change.{0,15}time"),
-    ("limits", r"character|text length"),
-    ("performance", r"analytics|performance|insights"),
+    ("schedule", r"schedul|timezone|time zone|post later|post tomorrow|calendar|queue.{0,32}(?:post|tomorrow|today)|change.{0,15}time"),
+    ("limits", r"character|text length|how long.{0,25}(?:tweet|caption|post)(?:s? be|s? on)"),
+    ("performance", r"analytics|performance|insights|engagement (?:numbers|stats|metrics|data)"),
     ("next", r"next move"),
     ("instagram", r"instagram|\big\b"),
     ("facebook", r"facebook|\bfb\b"),
     ("tiktok", r"tik ?tok"),
     ("x", r"\bx\b|twitter"),
     ("connect", r"connect|authori[sz]e|social (?:profiles?|accounts?|channels?)|link.{0,12}(?:profile|platform)"),
-    ("brand", r"\bbrands?\b"),
-    ("campaign", r"(?:change|edit|update|improve).{0,18}(?:caption|post).{0,16}campaign|campaign.{0,12}(?:brief|feedback|plan|preview)|(?:generate|edit|create|review|start).{0,12}campaign"),
+    ("brand", r"\b(?:brands?|workspaces?)\b"),
+    ("campaign", r"(?:change|edit|update|improve|adjust).{0,18}(?:caption|post).{0,16}campaign|campaign.{0,12}(?:brief|feedback|plan|preview)|(?:generate|edit|create|review|start|adjust|modify).{0,12}campaign"),
     ("plans", r"\b(?:basic|premium|campaigns?|campains?|campagins?|premuim|premiun)\b"),
     ("draft", r"studio|caption|(?:create|write|draft|first|make|new|compose|start|generate).{0,20}post\b"),
 ]
@@ -107,28 +115,38 @@ def route(question, previous=None):
     text = re.sub(r"\b(?:instgram|instagrm|insta|insatgram|instagarm)\b", "instagram", text)
     text = re.sub(r"\b(?:subscrition|subcription|subscribtion|suscription|subscrption)\b", "subscription", text)
     text = re.sub(r"\b(?:campain|campagin|campaing|camapign)(s?)\b", r"campaign\1", text)
-    if re.fullmatch(r"(?:help(?: me)?|i need help|doesn.t work|it doesn.t work|it.s broken|it won.t work|what now|how do i do (?:it|this)|billing|please help|what do i do)[ ?.]*", text) and not previous:
+    if re.fullmatch(r"(?:(?:can you )?help(?: me)?|i need help|(?:i )?don.t know where to start(?:,? help(?: please)?)?|nothing works(?:[,.!?] what (?:do|can) i do)?|doesn.t work|it doesn.t work|it.s broken|it won.t work|what now|how do i do (?:it|this)|billing|please help|what do i do)[ ?.]*", text) and not previous:
         return "clarify"
+    # Separate harmless questions about billing frequency from actual charge disputes.
+    if re.fullmatch(r"(?:when )?(?:is|are|will) (?:an? |the |my )?(?:annual|monthly|yearly) (?:plan|subscription|membership)s? (?:be )?(?:charged|billed) (?:monthly|annually|yearly|once a year)(?: or (?:monthly|annually|yearly|once a year))?[?. ]*", text):
+        return "interval"
+    if re.fullmatch(r"(?:how (?:can|do) i )?(?:stop being billed|opt out of (?:subscription |auto[- ]?)?renewal)(?: next (?:month|year))?[?. ]*", text):
+        return "cancel"
     for name, pattern in RULES:
         if re.search(pattern, text):
             return name
     if re.search(r"\b(?:bought|purchased|subscribed|upgraded|renewed|paid|paying for)\b", text):
-        if re.search(r"\brestore\b", text) and re.search(r"\b(?:how|where|new|replac\w+)\b", text) and not re.search("but|yet|unable|wrong|still|different|already tried", text):
+        if re.search(r"\b(?:trial|free week)\b.{0,32}\bpaid (?:plan|membership|subscription)\b", text) and re.match(r"(?:when|does|will|how)", text):
+            return "trial"
+        if re.search(r"\brestore\b", text) and re.search(r"\b(?:how|where|new|replac\w+|upgraded (?:my )?(?:iphone|phone|device))\b", text) and not re.search("but|yet|unable|wrong|still|different|already tried", text):
             return "restore"
-        if re.search(r"(?:how|where).{0,25}cancel", text):
+        if re.search(r"(?:how|where).{0,25}(?:cancel|end (?:an? |my )?subscription)", text):
             return "cancel"
         return "access"
+    if re.search(r"\bopt out of (?:the |my )?(?:subscription |auto[- ]?)?renewal\b", text):
+        return "cancel"
     if re.search(r"(?:don.t|do not|never|avoid|no|without|stop|disable).{0,56}\b(?:ai|openai|artificial intelligence)\b|opt out|don.t share|keep (?:it|this) private", text):
         return "privacy"
     if re.search(r"\b(?:i need|can you|please|i want you to)\b.{0,12}(?:change my email|contact me|call me|investigate|fix my|cancel my|resend my|reset my)", text):
         return "human"
     if re.search(r"\b(?:data|invoice|payment|billing|account)\b.{0,25}\b(?:investigation|discrepancy|mismatch|duplicate|not mine)\b", text):
         return "human"
-    if previous and re.search(r"same (?:issue|problem)|again|no luck|no change|now what|tried|neither|still|confused|that didn", text):
+    if previous and re.search(r"same (?:issue|problem)|again|no luck|no change|now what|tried|neither|still|confused|that didn|explain.{0,16}(?:differently|another way|more simply)|rephrase", text):
         return "human"
     if previous in ("plans", "campaign") and re.search(r"how (?:do i|to) (?:make|create|start) (?:one|it)", text):
         return "campaign"
-    if previous in ("switch", "cancel", "restore", "trial", "interval") and text in ("apple", "on apple", "on iphone", "through apple", "on the web", "web"):
+    if previous in ("switch", "cancel", "restore", "trial", "interval") and re.fullmatch(
+            r"(?:(?:mine|it|that) (?:was|is) )?(?:(?:on|with|through|from|via) (?:my |the )?)?(?:apple|iphone|phone|web|website)[.!? ]*", text):
         return previous
     if re.search(r"\b(?:as well as|and (?:also |then )?(?:why|how|where|when|can i|what|i need)|another issue|second problem)\b", text):
         return "human"

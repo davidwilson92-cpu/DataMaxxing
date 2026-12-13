@@ -1,7 +1,11 @@
 (() => {
   const element = key => document.getElementById('support-' + key);
   const form = element('form');
-  if (!form || !window.crypto?.randomUUID) return;
+  if (!form) return;
+  if (!window.crypto?.randomUUID) {
+    element('limited').hidden = false;
+    return;
+  }
   const owner = Number(form.dataset.owner);
   const question = element('question');
   const category = element('category');
@@ -135,6 +139,7 @@
         lastTopic = result.handoff ? '' : result.topic || '';
         element('heading').textContent = result.handoff ? 'A person can help' : 'Zova guide';
         element('answer').textContent = result.answer;
+        element('unsent').hidden = result.handoff !== true || result.topic === 'human';
         element('rating').hidden = element('follow').hidden = !lastTopic;
         element('result').hidden = element('new').hidden = false;
         element('ask').hidden = true;
@@ -182,7 +187,9 @@
           await loadHistory('Status updated. This does not send another email. To add details, follow up by email.');
         }
       } catch (error) {
-        historyState.textContent = error instanceof SupportError ? error.message : 'Update unconfirmed. Refresh to check the status.';
+        if (version === historyVersion) {
+          historyState.textContent = error instanceof SupportError ? error.message : 'Update unconfirmed. Refresh to check the status.';
+        }
       } finally { change.disabled = false; }
     };
     actions.className = 'support-actions';

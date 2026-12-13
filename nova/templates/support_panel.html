@@ -1,6 +1,7 @@
 <section class="support-panel" aria-labelledby="support-title">
   <h1 id="support-title">Help &amp; support</h1>
   {% if user %}
+  <p id="support-limited" hidden>Interactive help is unavailable in this browser. You can still read the guide or email support directly.</p>
   <form id="support-form" method="post" action="/api/support/ask" hidden data-owner="{{ user.id }}" data-ai="{{ 'yes' if support_ai else 'no' }}" autocomplete="off">
     <fieldset>
       <div id="support-compose">
@@ -20,6 +21,7 @@
         <div id="support-result" tabindex="-1" role="region" aria-labelledby="support-heading" hidden>
           <h2 id="support-heading"></h2>
           <p id="support-answer"></p>
+          <p id="support-unsent" hidden>Support hasn’t received this question. Choose Contact a person to review your message before sending.</p>
           <div id="support-rating" hidden>
             <div class="support-actions" role="group" aria-label="Was this helpful?">
               <span>Was this helpful?</span>
@@ -40,7 +42,7 @@
         <h2 id="support-review-heading" tabindex="-1">Review your request</h2>
         <strong id="support-review-category"></strong>
         <p id="support-review-text"></p>
-        <p>We’ll save your message and notify Zova support by email. We’ll include your account email ({{ user.email }}), plan, billing provider, subscription status and relevant guide topic if available.</p>
+        <p>When you send, we’ll save your message and try to notify Zova support by email. We’ll include your account email ({{ user.email }}), plan, billing provider, subscription status and relevant guide topic if available.</p>
         <p>Replies go to this email. If you cannot access it, email us directly instead. <a href="/privacy-policy#support-data" target="_blank" rel="noopener">Privacy details (new tab)</a></p>
         <div class="support-actions">
           <button type="button" class="support-main" id="support-send">Send to support</button>

@@ -302,8 +302,26 @@ def _tiktok_refresh(conn: SocialConnection, db: Session) -> str:
     return payload["access_token"]
 
 
+def effective_connection_health(conn: SocialConnection) -> str:
+    """Resolve local expiry without a provider call or writing stale health data.
+
+    X and TikTok may renew expired access tokens. Instagram's refresh window
+    ends at expiry, and the Facebook Page path has no automatic renewal here.
+    """
+    status = json_meta(conn).get('connection_health', 'unchecked')
+    if status in ('reconnect', 'expired', 'revoked'):
+        return 'reconnect'
+    expires = conn.expires_at
+    if expires and expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires and expires <= utcnow():
+        if conn.platform not in ('x', 'tiktok') or not conn.encrypted_refresh_token:
+            return 'reconnect'
+    return status
+
+
 def access_token(conn: SocialConnection, db: Session) -> str:
-    if json_meta(conn).get('connection_health') == 'reconnect':
+    if effective_connection_health(conn) == 'reconnect':
         raise RuntimeError('Access was revoked or expired. Reconnect this social account.')
     expires = conn.expires_at
     if expires and expires.tzinfo is None:
@@ -322,7 +340,7 @@ def access_token(conn: SocialConnection, db: Session) -> str:
                 old_enough = False
             if meta.get('long_lived') and old_enough:
                 return _instagram_refresh(conn, db)
-    if expires and expires <= utcnow() + timedelta(minutes=2):
+    if expires and expires <= utcnow() + timedelta(minutes=2) and conn.encrypted_refresh_token:
         if conn.platform == "x":
             return _x_refresh(conn, db)
         if conn.platform == "tiktok":
@@ -368,7 +386,7 @@ def selected_connection(db, user_id, platform, connection_id=None):
     conn = db.get(SocialConnection,connection_id) if connection_id else connection_for(db,user_id,platform)
     if not conn or conn.user_id!=user_id or conn.platform!=platform or not conn.active:
         raise RuntimeError('The reviewed account is no longer connected. Review the destination again.')
-    if json_meta(conn).get('connection_health') == 'reconnect':
+    if effective_connection_health(conn) == 'reconnect':
         raise RuntimeError('Access was revoked or expired. Reconnect this social account.')
     return conn
 
@@ -414,8 +432,8 @@ def upsert_connection(
     conn.encrypted_access_token = encrypt(access)
     if refresh:
         conn.encrypted_refresh_token = encrypt(refresh)
-    if expires_in:
-        conn.expires_at = utcnow() + timedelta(seconds=max(int(expires_in) - 60, 60))
+    # A replacement grant without an expiry must not inherit the old timestamp.
+    conn.expires_at = utcnow() + timedelta(seconds=max(int(expires_in) - 60, 60)) if expires_in else None
     # Reconnection must not retain permissions the new direct token did not grant.
     conn.scope = scope if conn.platform in {'x', 'facebook', 'tiktok'} or (metadata or {}).get('auth_provider') == 'instagram_login' else (scope or conn.scope)
     conn.active = True

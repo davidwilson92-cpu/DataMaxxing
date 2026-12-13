@@ -47,12 +47,12 @@ class RevisionNote(Revision):
 
 def campaign_platforms(db, uid):
     """A saved connection on another brand must never enable this workspace."""
-    from .social import json_meta
+    from .social import effective_connection_health
     rows = db.scalars(select(SocialConnection).where(
         SocialConnection.user_id == uid, SocialConnection.brand_id == db.info.get('brand_id', 0),
         SocialConnection.active.is_(True)))
     return {row.platform for row in rows if row.encrypted_access_token and
-            json_meta(row).get('connection_health') not in {'reconnect', 'unavailable', 'expired', 'revoked'}}
+            effective_connection_health(row) not in {'reconnect', 'unavailable'}}
 
 
 def require_platforms(db, uid, platforms):

@@ -35,12 +35,23 @@ def read_accounts(db, uid, *, kind, quick=False, refresh=False, deferred=False):
     activity = db.scalar(select(func.max(Activity.updated_at)).where(
         Activity.user_id == uid, Activity.brand_id == brand)) if db is not None else None
     deadline = time.monotonic() + (8 if quick else 35)
+    # One scoped query replaces four round trips for each read type. Keep
+    # the highest active id per platform, as connection_for does. Still check
+    # current grants after the futures finish, including on a cache hit.
+    active = None if db is None else {
+        row.platform: row for row in db.scalars(select(SocialConnection).where(
+            SocialConnection.user_id == uid, SocialConnection.brand_id == brand,
+            SocialConnection.active.is_(True)
+        ).order_by(SocialConnection.id).execution_options(populate_existing=True))
+    }
     pending = []
     unavailable = []
     for platform in ('x', 'instagram', 'facebook', 'tiktok'):
         conn = None
         try:
-            conn = connection_for(db, uid, platform)
+            conn = connection_for(db, uid, platform) if active is None else active.get(platform)
+            if conn is None:
+                continue
             if quick:
                 if json_meta(conn).get('connection_health') == 'reconnect' or (
                     conn.expires_at and conn.expires_at.replace(tzinfo=None) <= utcnow().replace(tzinfo=None)

@@ -16,7 +16,7 @@
 <label for="voiceTopics">Topics</label><input id="voiceTopics" name="topics" value="{{ prefs.topics }}">
 <label for="voiceAvoid">Things to avoid</label><textarea id="voiceAvoid" name="things_to_avoid">{{ prefs.things_to_avoid }}</textarea>
 <label for="voiceExamples">Writing examples</label><textarea id="voiceExamples" name="example_posts">{{ prefs.example_posts }}</textarea>
-<label for="voiceZone">Account timezone</label><input id="voiceZone" name="timezone" value="{{ prefs.timezone }}">
+<label for="voiceZone">Account timezone</label><input id="voiceZone" name="timezone" value="{{ prefs.timezone }}" required aria-describedby="zoneHelp"><small id="zoneHelp">Use a city time zone, for example Europe/London or America/New_York.</small>
 <input type="hidden" name="preferred_post_length" value="{{ prefs.preferred_post_length }}">
 <p id="voiceSavedAt">Saved {{ prefs.updated_at.strftime('%d %b %Y %H:%M') }} UTC.</p><button class="button primary">Save voice</button></form>
 {% if voice_memory.get('approved_examples') %}<details class="voice-examples"><summary>Recent approved captions · {{ voice_memory.approved_examples|length }}</summary><p>These examples inform future drafts. Your writing preferences above take priority.</p>{% for example in voice_memory.approved_examples %}<blockquote>{{ example }}</blockquote>{% endfor %}<form method="post" action="/account/voice/clear-examples"><button class="button ghost" type="submit">Clear remembered captions</button></form></details>{% endif %}

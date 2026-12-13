@@ -56,6 +56,38 @@ def file_digest(path):
     return result.hexdigest()
 
 
+def media_inventory(source):
+    """Keep all rows in the database digest. Exclude only completed erasures from file I/O."""
+    completed = {row[0] for row in source.execute("""
+        SELECT subject_hash FROM zova_deletion_requests
+        WHERE status = 'active_store_erased' AND completed_at IS NOT NULL
+    """)}
+    files = []
+    erased = 0
+    # Match nova.data_lifecycle.erase_local_account without importing the app
+    # or exposing names, addresses, media contents or receipts in drill output.
+    for key, size, uid, tombstone in source.execute("""
+        SELECT m.storage_key, m.size_bytes, u.id,
+               (u.active IS FALSE AND u.display_name = 'Deleted account'
+                AND u.email = 'erased-' || CAST(u.id AS TEXT) || '@deleted.invalid'
+                AND m.filename = 'erased' AND m.public_url IS NULL
+                AND m.mime_type = 'application/octet-stream' AND m.analysis_json = '{}')
+        FROM nova_media_assets m LEFT JOIN nova_users u ON u.id = m.user_id
+        ORDER BY m.id
+    """):
+        if uid is None:
+            raise ValueError('Upload owner missing')
+        if key == '' and size == 0 and tombstone:
+            subject = hashlib.sha256(f'account:{uid}'.encode()).hexdigest()
+            if subject in completed:
+                erased += 1
+                continue
+        if not key or not size or size < 0:
+            raise ValueError('Invalid upload record or incomplete erasure')
+        files.append((key, size))
+    return files, erased
+
+
 def backup_media(upload_root, media, destination):
     """Keep missing historical records visible while still testing the database."""
     receipts=[];total=0;missing=0
@@ -185,7 +217,7 @@ def run(pg_bin):
             pg_env.clear()
             os.chown(dump,uid,gid);os.chmod(dump,0o600)
             stage='media_backup'
-            media=source.execute('SELECT storage_key,size_bytes FROM nova_media_assets ORDER BY id').fetchall()
+            media,receipt['erased_media_records']=media_inventory(source)
             media_receipts,total,missing=backup_media(upload_root,media,root/'media')
             receipt['missing_media_records']=missing
         # The source read transaction is closed before starting the scratch server.

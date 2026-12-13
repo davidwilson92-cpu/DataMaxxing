@@ -166,6 +166,19 @@ def _legacy_x_token(connection: OAuth2Connection, db: Session) -> str:
 
 
 def publish_legacy_creator(text: str, creator: Creator, db: Session) -> dict[str, str]:
+    # The legacy action has no client request ID. Serialize equal content per
+    # creator and retain unknown attempts until they can be reconciled.
+    locked = db.execute(update(Creator).where(Creator.id==creator.id, Creator.active.is_(True),
+        Creator.api_key_hash==creator.api_key_hash).values(active=True).execution_options(synchronize_session=False))
+    if locked.rowcount != 1:
+        raise HTTPException(403, "This account is no longer available.")
+    duplicate = db.scalar(select(PostLog.id).where(
+        PostLog.creator_id == creator.id, PostLog.text == text,
+        or_(PostLog.status.in_(["attempted","unknown"]),
+            PostLog.error == "X could not confirm this request. Check the destination before retrying.",
+            (PostLog.status == "published") & (PostLog.created_at >= utcnow()-timedelta(days=1)))))
+    if duplicate:
+        raise HTTPException(409, "This post was already sent or its delivery is unconfirmed. Check X before taking further action. No new post was sent.")
     row = PostLog(creator_id=creator.id, text=text, status="attempted"); db.add(row); db.commit(); db.refresh(row)
     try:
         oauth = db.scalar(select(OAuth2Connection).where(OAuth2Connection.creator_id == creator.id))
@@ -183,7 +196,7 @@ def publish_legacy_creator(text: str, creator: Creator, db: Session) -> dict[str
         row.status="published"; row.x_post_id=pid; db.commit()
         return {"post_id": pid, "url": f"https://x.com/{creator.x_username}/status/{pid}"}
     except Exception as exc:
-        row.status="failed"; row.error="X could not confirm this request. Check the destination before retrying."; db.commit()
+        row.status="unknown"; row.error="X could not confirm this request. Check the destination before retrying."; db.commit()
         raise HTTPException(502,row.error) from None
 
 
@@ -787,11 +800,21 @@ def admin_users(request: Request, q: str = "", subscription: str = "", country: 
     return templates.TemplateResponse(request, "admin_users.html", template_context(request, admin, users=users, summary=summary, statuses=statuses, countries=countries, total=total, page=page, page_size=page_size, q=search, subscription=subscription, country=country_code))
 
 @app.post("/account/preferences")
-def save_preferences(request:Request,writing_tone:Annotated[str,Form()]="",audience:Annotated[str,Form()]="",topics:Annotated[str,Form()]="",things_to_avoid:Annotated[str,Form()]="",example_posts:Annotated[str,Form()]="",preferred_post_length:Annotated[int,Form()]=220,timezone_name:Annotated[str,Form(alias="timezone")]="Europe/London",next_url:Annotated[str,Form(alias="next")]="",db:Session=Depends(get_db)):
+def save_preferences(request:Request,writing_tone:Annotated[str,Form()]="",audience:Annotated[str,Form()]="",topics:Annotated[str,Form()]="",things_to_avoid:Annotated[str,Form()]="",example_posts:Annotated[str,Form()]="",preferred_post_length:Annotated[int,Form()]=220,timezone_name:Annotated[str | None,Form(alias="timezone")]=None,next_url:Annotated[str,Form(alias="next")]="",db:Session=Depends(get_db)):
     from .voice_memory import mark_edits, lock_active_owner
     user=current_user(request); lock_active_owner(db,user.id); prefs=get_preferences(db,user.id)
-    try:ZoneInfo(timezone_name)
-    except Exception:timezone_name="Europe/London"
+    if timezone_name is None:
+        timezone_name = prefs.timezone or "Europe/London"
+    timezone_name = timezone_name.strip()
+    try:
+        ZoneInfo(timezone_name)
+    except (ValueError, KeyError, OSError):
+        if 'text/html' in request.headers.get('accept', '') and 'application/json' not in request.headers.get('accept', ''):
+            return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+                                '<title>Check your time zone | Zova</title><main><h1>Check your time zone</h1>'
+                                '<p>Your changes were not saved. Go back and enter a city time zone such as Europe/London or Asia/Kolkata.</p>'
+                                '<a href="/account#voice">Return to saved settings</a></main></html>', status_code=422)
+        raise HTTPException(422, "Choose a valid time zone such as Europe/London. Your settings haven’t changed.") from None
     mark_edits(prefs,dict(writing_tone=writing_tone[:5000],audience=audience[:5000],topics=topics[:5000],things_to_avoid=things_to_avoid[:5000],example_posts=example_posts[:12000],preferred_post_length=max(30,min(preferred_post_length,4000)),timezone=timezone_name))
     db.commit()
     if 'application/json' in request.headers.get('accept', ''):

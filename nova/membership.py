@@ -53,8 +53,8 @@ def is_apple_review_user(db, user):
     # access or hide their real billing portal. Use a dedicated review account.
     if user.stripe_customer_id or user.stripe_subscription_id:
         return False
-    stripe = db.get(BillingAccount, f'{user.id}:live')
-    apple = db.get(BillingAccount, f'{user.id}:apple-prod')
+    stripe = billing.owned_account(db, user.id, 'live')
+    apple = billing.owned_account(db, user.id, 'apple-prod')
     if stripe and (stripe.customer_id or stripe.subscription_id or stripe.status in billing.BLOCKING):
         return False
     if apple and (apple.subscription_id or apple.status in billing.BLOCKING):
@@ -121,9 +121,9 @@ def _staging_premium_end(db, user, apple, stripe, now):
 def account_access(db, user):
     sandbox = apple_mode() == 'apple-test'
     review = is_apple_review_user(db, user)
-    stripe = None if review else db.get(BillingAccount, f"{user.id}:{'test' if sandbox else 'live'}")
+    stripe = None if review else billing.owned_account(db, user.id, 'test' if sandbox else 'live')
     scope = 'apple-test' if review else apple_mode()
-    apple = db.get(BillingAccount, f'{user.id}:{scope}') if scope else None
+    apple = billing.owned_account(db, user.id, scope) if scope else None
     now = time.time()
     choices = []
     for row, provider in ((stripe, 'stripe'), (apple, 'apple')):
@@ -151,7 +151,7 @@ def account_access(db, user):
 def apple_account(db, user, scope):
     db.execute(update(User).where(User.id == user.id).values(updated_at=User.updated_at))
     key = f'{user.id}:{scope}'
-    row = db.get(BillingAccount, key)
+    row = billing.owned_account(db, user.id, scope, refresh=True)
     if row is None:
         row = BillingAccount(key=key, user_id=user.id, mode=scope, customer_id=str(uuid.uuid4()))
         db.add(row)
@@ -176,7 +176,7 @@ def presentation(db, user):
     scope = apple_scope(db, user)
     info.update(required=billing.require_subscription(), native_purchases=apple_purchases_ready(scope))
     if scope:
-        row = db.get(BillingAccount, f'{user.id}:{scope}')
+        row = billing.owned_account(db, user.id, scope)
         if row is None:
             row = apple_account(db, user, scope)
             db.commit()
@@ -220,15 +220,28 @@ def prepare_purchase(body: PurchaseIntent, request: Request, db=Depends(get_db))
     if has_staging_grant(db, user):
         raise HTTPException(409, 'Temporary Premium access is already enabled. No purchase is needed.')
     if not is_apple_review_user(db, user):
-        stripe = db.get(BillingAccount, f'{user.id}:{billing.mode()}')
-        if user.stripe_customer_id and not stripe:
+        # Turning off new web checkout must not hide outstanding web billing.
+        web_scope = 'live' if scope == 'apple-prod' else 'test'
+        stripe = billing.owned_account(db, user.id, web_scope, refresh=True)
+        if web_scope == 'live' and not stripe and (user.stripe_customer_id or user.stripe_subscription_id
+                                                    or user.subscription_status in billing.BLOCKING):
+            if billing.mode() != web_scope:
+                raise HTTPException(409, 'Contact support to verify your web subscription before purchasing.')
             stripe = billing._locked(db, user.id)
+        if stripe and billing.mode() != web_scope and (stripe.customer_id or billing.unresolved_identity(stripe)):
+            raise HTTPException(409, 'Refresh your web billing status before purchasing.')
+        if billing.unresolved_identity(stripe):
+            raise HTTPException(409, 'Contact support to verify your existing web subscription before purchasing.')
         if stripe and stripe.customer_id:
+            # The checkout key is committed before Stripe is contacted. No
+            # saved session ID yet can also mean a lost provider response.
+            if stripe.checkout_key and not stripe.checkout_session:
+                raise HTTPException(409, 'Your web checkout is unconfirmed. Resume the same plan on the web or contact support before purchasing.')
             try:
                 billing._sync(db, stripe)
                 if stripe.status in billing.BLOCKING:
                     raise HTTPException(409, 'Your subscription is managed on the web. Manage it in Billing before starting an Apple subscription.')
-                if stripe.checkout_session and billing.fetch_checkout_session(stripe.checkout_session).get('status') != 'expired':
+                if stripe.checkout_session and not billing.checkout_closed(stripe, billing.fetch_checkout_session(stripe.checkout_session)):
                     raise HTTPException(409, 'A web checkout is open or processing. Finish or close that billing journey before subscribing with Apple.')
             except RuntimeError as error:
                 raise HTTPException(503, 'Unable to verify web billing. Please retry before purchasing.') from error
@@ -270,7 +283,7 @@ def refresh_legacy_stripe(db, user):
         return
     if not billing.require_subscription() or billing.mode() != 'live' or not user.stripe_customer_id:
         return
-    row = db.get(BillingAccount, f'{user.id}:live')
+    row = billing.owned_account(db, user.id, 'live')
     if row and row.synced_at:
         return
     if not billing.configured():
@@ -326,6 +339,8 @@ def reconcile_in_scope(db, signed, scope, verifier, client, expected_user=None):
                     and not is_apple_review_user(db, user)):
         raise HTTPException(409, 'This sandbox purchase is not enabled for this account.')
     row = apple_account(db, user, scope)
+    if row.customer_id != token:
+        raise HTTPException(409, 'Restore using the Zova account used to subscribe.')
     sync_apple(db, row, original.originalTransactionId, verifier, client)
     if row.status in {'active', 'trialing'} and row.period_end and row.period_end > time.time():
         row.purchase_pending = False

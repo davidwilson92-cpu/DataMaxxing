@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import re
+import unicodedata
 from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
@@ -71,12 +72,12 @@ def _extract_text(payload: dict[str, Any]) -> str:
     return "\n".join(chunks).strip()
 
 
-def _parse_json(text: str) -> Any:
+def _parse_json(text: str, *, object_pairs_hook=None) -> Any:
     text = text.strip()
     fenced = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, flags=re.I | re.S)
     if fenced:
         text = fenced.group(1)
-    return json.loads(text)
+    return json.loads(text, object_pairs_hook=object_pairs_hook)
 
 
 def _responses(prompt: str, *, max_output_tokens: int = 2500, response_schema: dict | None = None, timeout: float = 75.0) -> str:
@@ -97,6 +98,11 @@ def _responses(prompt: str, *, max_output_tokens: int = 2500, response_schema: d
                     max_output_tokens = min(max_output_tokens * 2, 8000)
                     continue
                 raise RuntimeError('OpenAI returned an incomplete response')
+            if (payload.get('status', 'completed') != 'completed' or payload.get('error')
+                    or any(part.get('type') == 'refusal' for item in payload.get('output', [])
+                           if isinstance(item, dict) for part in (item.get('content') or []) if isinstance(part, dict))):
+                outcome = 'rejected_output'
+                raise RuntimeError('The writing service did not complete your request.')
             if not text:
                 outcome = 'empty_output'
                 raise RuntimeError('OpenAI returned an empty response')
@@ -140,6 +146,8 @@ Use the creator's vocabulary and rhythm rather than generic marketing filler.
 Separate private planning from public copy: production notes, measurement plans, tests,
 missing assets and warnings about claims NOT to make are constraints, not caption text.
 Do not announce tracking, experiments, unknown rain performance or unavailable evidence.
+Use only prices and URLs in the user's own brief, source link or instructions.
+If supplied, preserve an opening #ad on each platform's first post. Never invent one.
 Keep required advertising/affiliate disclosures clear; never remove them to sound natural.
 Use one call to action aligned with the requested goal. Do not add a save/comment request
 when the goal is clicks. Read the draft once against these constraints before returning it.'''
@@ -169,6 +177,77 @@ CREATOR WRITING SAMPLE:
         length = 220
     data["preferred_post_length"] = max(30, min(length, 4000))
     return data
+
+
+def strict_object(pairs):
+    # Reject key collisions before json.loads can silently select a different draft.
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate field in model output')
+        result[key] = value
+    return result
+
+
+def _caption_response(prompt: str, schema: dict) -> dict:
+    try:
+        raw = editorial_response(prompt, response_schema=schema)
+        data = _parse_json(raw, object_pairs_hook=strict_object)
+        if not isinstance(data, dict) or set(data) != set(schema['required']):
+            raise ValueError('Incorrect caption fields')
+        return data
+    except (ValueError, TypeError, AttributeError, RuntimeError, OSError, httpx.HTTPError) as exc:
+        # Rewrite errors cross the API boundary. Keep provider details and request data private.
+        log.warning("Unusable caption response (%s)", type(exc).__name__)
+        raise RuntimeError('Could not produce a usable caption. Your previous text is unchanged. Try again.') from None
+
+
+_URL = re.compile(r'\b(?:https?://|www\.)[^\s<>"\u200b]+', re.I)
+_PRICE = re.compile(r'([£$€])\s*(\d+(?:[.,]\d+)*)')
+_PRODUCTION_NOTE = re.compile(r'^\s*(?:shot list|scene direction|production notes?|editing directions?|instructions? to (?:the )?creator)\s*:', re.I | re.M)
+
+
+def _links(text):
+    return {url.rstrip('.,!?;:)]}\'”’') for url in _URL.findall(text)}
+
+
+def _prices(text):
+    return {(currency, amount.removesuffix('.00')) for currency, amount in _PRICE.findall(_URL.sub('', text))}
+
+
+def _author_input(instruction):
+    # Server-added context can include OCR and historical brand examples.
+    return instruction.partition('\nATTACHMENT OBSERVATIONS (')[0].partition('\nConfirmed brand strategy (')[0]
+
+
+def _check_posts(platform, obj, expected, source, link_url=""):
+    """Revalidate before saving or returning text, even on a nominally successful response."""
+    posts = obj.get('posts') if isinstance(obj, dict) and set(obj) == {'posts'} else None
+    if not isinstance(posts, list) or len(posts) != expected or not posts:
+        raise RuntimeError('The number of captions was incorrect. Try again.')
+    clean = []
+    for value in posts:
+        if (not isinstance(value, str) or re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]', value)
+                or not any(unicodedata.category(c)[0] in 'LNPS' for c in value)):
+            raise RuntimeError('A caption was empty or unreadable. Try again.')
+        text = value.strip()
+        if _PRODUCTION_NOTE.search(text):
+            raise RuntimeError('The draft contained production notes. Try again.')
+        rendered = text
+        if not clean and platform in ('instagram', 'tiktok', 'x') and link_url and link_url not in text:
+            rendered += ('\n\n' if platform == 'instagram' else ' ') + link_url
+        length = len(rendered.encode('utf-16-le')) // 2 if platform == 'tiktok' else len(rendered)
+        if platform in ('instagram', 'tiktok', 'x') and length > (280 if platform == 'x' else 2200):
+            raise RuntimeError('The caption and link are too long. Try a shorter version.')
+        clean.append(text)
+    if len({' '.join(post.casefold().split()) for post in clean}) != len(clean):
+        raise RuntimeError('The thread repeated the same post. Try again.')
+    content = '\n'.join(clean)
+    if _links(content) - _links(source + '\n' + link_url) or _prices(content) - _prices(source):
+        raise RuntimeError('The draft introduced a new price or link. Include the correct details in your request.')
+    if re.search(r'^\s*#ad\b', source, re.I | re.M) and not re.match(r'#ad\b', clean[0], re.I):
+        raise RuntimeError('The draft lost its opening #ad disclosure. Try again.')
+    return clean
 
 
 def generate_variants(
@@ -221,31 +300,12 @@ X thread length requested: {thread_length}. For non-X platforms always return on
 Do not invent facts, figures, quotes, links, names or events not present in the brief or instructions. Omit any class time, price, included materials, booking method or scarcity claim unless the user supplied it. A request for a fictional example does not grant permission to invent offer terms. Preserve the user's substantive claims. Adapt format and wording to each platform rather than copying one version four times.
 {EDITORIAL_RULES}
 """
-    schema = {'type': 'object', 'properties': {p: _posts_schema(thread_length if p == 'x' and thread_length in {3, 5} else 1) for p in selected}, 'required': selected, 'additionalProperties': False}
-    raw = editorial_response(prompt, response_schema=schema)
-    data = _parse_json(raw)
-    if not isinstance(data, dict):
-        raise RuntimeError("AI response was not a JSON object")
-    result: dict[str, Any] = {}
-    for platform in selected:
-        obj = data.get(platform, {})
-        posts = obj.get("posts") if isinstance(obj, dict) else None
-        if not isinstance(posts, list) or not posts:
-            raise RuntimeError(f"AI did not return a {platform} draft")
-        if any(not isinstance(value,str) or not value.strip() for value in posts):
-            raise RuntimeError('AI returned an empty or invalid caption; your saved draft is unchanged')
-        posts = [value.strip() for value in posts]
-        if platform == "x":
-            expected = thread_length if thread_length in {3, 5} else 1
-            if len(posts) != expected:
-                raise RuntimeError('AI returned an incomplete thread; your saved draft is unchanged')
-            for text in posts:
-                if len(text) > 280:
-                    raise RuntimeError("AI returned an X post over 280 characters; rewrite and try again")
-        else:
-            posts = posts[:1]
-        result[platform] = {"posts": posts}
-    return result
+    counts = {p: thread_length if p == 'x' and thread_length in {3, 5} else 1 for p in selected}
+    schema = {'type': 'object', 'properties': {p: _posts_schema(count) for p, count in counts.items()},
+              'required': selected, 'additionalProperties': False}
+    data = _caption_response(prompt, schema)
+    source = brief + '\n' + _author_input(instruction)
+    return {p: {"posts": _check_posts(p, data[p], count, source, link_url)} for p, count in counts.items()}
 
 
 def rewrite_variant(*, platform: str, posts: list[str], action: str, preferences: Any, instruction: str = "") -> list[str]:
@@ -274,16 +334,9 @@ both/all captions are applied separately to each platform by Zova. Never return 
 or another platform's caption in this list.
 {EDITORIAL_RULES}
 """
-    data = _parse_json(editorial_response(prompt, max_output_tokens=2500, response_schema=_posts_schema(len(posts))))
-    new_posts = data.get("posts") if isinstance(data, dict) else None
-    if not isinstance(new_posts, list) or len(new_posts) != len(posts):
-        raise RuntimeError("AI returned an invalid rewrite")
-    if any(not isinstance(value,str) or not value.strip() for value in new_posts):
-        raise RuntimeError('AI returned an empty or invalid rewrite')
-    clean = [value.strip() for value in new_posts]
-    if platform == "x" and any(len(x) > 280 for x in clean):
-        raise RuntimeError("AI rewrite exceeded the X character limit")
-    return clean
+    data = _caption_response(prompt, _posts_schema(len(posts)))
+    source = '\n'.join([*posts, _author_input(instruction)])
+    return _check_posts(platform, data, len(posts), source)
 
 
 def propose_schedule(*, platforms: list[str], timezone_name: str, context: str = "") -> dict[str, list[dict[str, str]]]:

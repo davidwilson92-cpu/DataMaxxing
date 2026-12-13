@@ -9,16 +9,28 @@ from datetime import timezone,timedelta
 from sqlalchemy import select,update
 
 from .db import Activity, MediaAsset, ScheduledPost, SessionLocal, Publication, PublishReview, Draft, utcnow
-from .social import publish_platform
+from .social import publish_platform, selected_connection
 from .publishing_workflow import dispatch,update_draft_status
 
 log = logging.getLogger("nova.scheduler")
 
 
+def _receipt(value):
+    try:
+        fields = json.loads(value or '{}')
+        if isinstance(fields, dict) and all(fields.get(k) is None or isinstance(fields[k], str)
+                                            for k in ('post_id', 'error', 'url')):
+            return fields
+    except (TypeError, ValueError):
+        pass
+    log.warning('Unreadable publication receipt. Manual verification required.')
+    return None
+
+
 def recover_stale_publication(db, item, stale):
     """Recover only the exact stale attempt observed; never race a new checkpoint."""
     previous=item.result_json
-    evidence=json.loads(previous or '{}')
+    evidence = _receipt(previous) or {}
     from .tiktok_outcomes import recover_evidence
     recovered=recover_evidence(evidence) if item.platform=='tiktok' else None
     status=recovered or 'unknown'
@@ -38,12 +50,36 @@ def recover_stale_publication(db, item, stale):
     return True
 
 
+def same_attempt(job, item, content):
+    return (item is not None and item.id == content.get('publication_id')
+            and item.user_id == job.user_id and item.brand_id == job.brand_id
+            and item.draft_id == job.draft_id and item.platform == job.platform
+            and item.connection_id == job.connection_id and bool(job.connection_id)
+            and item.review_code == content.get('review_code'))
+
+
+def reviewed_job(db, job, content):
+    """Resolve immutable approval evidence before sending or altering a ledger."""
+    item = db.get(Publication, content.get('publication_id')) if content.get('publication_id') else None
+    review = db.get(PublishReview, content.get('review_code')) if content.get('review_code') else None
+    if (not same_attempt(job, item, content) or item.status != 'scheduled'
+            or not review or review.status != 'submitted' or review.user_id != job.user_id
+            or review.brand_id != job.brand_id or review.draft_id != job.draft_id):
+        raise ValueError('Review does not match this schedule')
+    payload = json.loads(review.payload_json)
+    target = payload['targets'][job.platform]
+    if (target['connection_id'] != job.connection_id or target['posts'] != content.get('posts')
+            or payload['media_asset_ids'] != json.loads(job.media_asset_ids_json)):
+        raise ValueError('Reviewed destination or content has changed')
+    return item, payload
+
+
 def process_due(limit: int = 25) -> dict[str, int]:
     from .runtime import scheduler_mode
     if scheduler_mode() == 'disabled':
         return {'published':0, 'failed':0}
     from . import trial_reminders
-    trial_reminders.poll()
+    trial_reminders.poll_in_background()
     published = failed = 0
     with SessionLocal() as db:
         from .db import PendingConnection
@@ -54,14 +90,20 @@ def process_due(limit: int = 25) -> dict[str, int]:
         candidates=db.scalars(select(Publication).where(Publication.status.in_(['publishing','queued']),Publication.updated_at<stale)).all()
         stuck=[item for item in candidates if recover_stale_publication(db,item,stale)]
         for job in db.scalars(select(ScheduledPost).where(ScheduledPost.status=='publishing',ScheduledPost.updated_at<stale)).all():
-            content=json.loads(job.content_json or '{}')
+            try:
+                content = json.loads(job.content_json or '{}')
+                if not isinstance(content, dict) or type(content.get('publication_id')) is not int:
+                    content = {}
+            except (ValueError, TypeError):
+                content = {}
             item=db.get(Publication,content.get('publication_id')) if content.get('publication_id') else None
-            if (item and item.user_id==job.user_id and item.draft_id==job.draft_id
-                    and item.platform==job.platform and item.connection_id==job.connection_id
-                    and item.review_code==content.get('review_code')
+            if (same_attempt(job, item, content)
                     and item.status in {'pending','published','failed','unknown'}):
-                evidence=json.loads(item.result_json or '{}')
-                values={'status':item.status,'error':evidence.get('error'),'platform_post_id':evidence.get('post_id'),'post_url':evidence.get('url')}
+                evidence = _receipt(item.result_json)
+                if evidence is None:
+                    values = {'status':'unknown', 'error':'Delivery receipt unavailable. Check the destination before retrying.'}
+                else:
+                    values={'status':item.status,'error':evidence.get('error'),'platform_post_id':evidence.get('post_id'),'post_url':evidence.get('url')}
             else:
                 values={'status':'unknown','error':'Worker interrupted; verify destination.'}
             db.execute(update(ScheduledPost).where(
@@ -99,17 +141,35 @@ def process_due(limit: int = 25) -> dict[str, int]:
             if claimed.rowcount!=1:db.rollback();continue
             db.commit();db.refresh(row)
             try:
-                content = json.loads(row.content_json)
+                try:
+                    content = json.loads(row.content_json)
+                    if not isinstance(content, dict):
+                        raise ValueError()
+                    if 'publication_id' in content or 'review_code' in content:
+                        item, payload = reviewed_job(db, row, content)
+                    else:
+                        item = None
+                        if row.draft_id and db.scalar(select(Publication.id).where(
+                                Publication.draft_id == row.draft_id, Publication.platform == row.platform)):
+                            raise ValueError()
+                except (KeyError, ValueError, TypeError, AttributeError):
+                    row.status = 'failed'
+                    row.error = 'We could not match this schedule to its approval. Nothing was sent. Review the draft and destination again.'
+                    db.commit()
+                    failed += 1
+                    continue
                 from . import billing
                 from .db import User
                 from .membership import account_access
                 from .series import draft_access_error
                 blocked = draft_access_error(db, row.user_id, row.draft_id)
-                if blocked or (billing.require_subscription() and not account_access(db, db.get(User, row.user_id))['active']):
+                owner = db.get(User, row.user_id, populate_existing=True)
+                if not owner or not owner.active:
+                    blocked = 'Account unavailable. This post was not sent.'
+                if blocked or (billing.require_subscription() and not account_access(db, owner)['active']):
                     row.status = 'failed'
                     row.error = blocked or 'Subscription ended before publication. Resubscribe and reschedule your draft.'
-                    item = db.get(Publication, content['publication_id']) if content.get('publication_id') else None
-                    if item and item.user_id == row.user_id and item.status == 'scheduled':
+                    if item:
                         item.status = 'failed'
                         item.result_json = json.dumps({'error': row.error})
                         from .allowances import finish
@@ -118,10 +178,8 @@ def process_due(limit: int = 25) -> dict[str, int]:
                     if item: update_draft_status(db, row.draft_id)
                     failed += 1
                     continue
-                if content.get('publication_id'):
-                    item=db.get(Publication,content['publication_id']);review=db.get(PublishReview,content['review_code'])
-                    if not item or not review:raise RuntimeError('Missing reviewed publication')
-                    dispatch(db,item,json.loads(review.payload_json),publish_platform)
+                if item:
+                    dispatch(db,item,payload,publish_platform)
                     db.refresh(item);row.status=item.status
                     result=json.loads(item.result_json or '{}');row.platform_post_id=result.get('post_id');row.post_url=result.get('url');row.error=result.get('error');db.commit()
                     update_draft_status(db,row.draft_id)
@@ -132,8 +190,10 @@ def process_due(limit: int = 25) -> dict[str, int]:
                 publish_options = content.get("publish_options") or {}
                 media_ids = json.loads(row.media_asset_ids_json or "[]")
                 assets = [db.get(MediaAsset, int(mid)) for mid in media_ids]
-                if any(not a or a.user_id!=row.user_id for a in assets):raise RuntimeError("Scheduled media unavailable")
+                if any(not a or a.user_id!=row.user_id or a.brand_id!=row.brand_id for a in assets):raise RuntimeError("Scheduled media unavailable")
                 if not row.connection_id:raise RuntimeError("Scheduled account unavailable; manual review required")
+                if selected_connection(db,row.user_id,row.platform,row.connection_id).brand_id != row.brand_id:
+                    raise RuntimeError("Scheduled destination changed")
                 result = publish_platform(db, user_id=row.user_id, platform=row.platform, posts=posts, assets=assets, link_url=link_url, options=publish_options,connection_id=row.connection_id)
                 row.status = "pending" if result.get("pending") else "published"
                 row.platform_post_id = result.get("post_id")

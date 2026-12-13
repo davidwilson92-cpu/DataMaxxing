@@ -230,9 +230,12 @@ def dispatch(db,publication,payload,publisher=publish_platform):
         db.commit(); db.refresh(publication); return
     try:
         conn=selected_connection(db,publication.user_id,publication.platform,target['connection_id'])
-        if conn.account_id!=target['account_id']:raise RuntimeError('Account changed')
+        owner = db.get(User, publication.user_id, populate_existing=True)
+        if (not owner or not owner.active or conn.account_id != target['account_id']
+                or conn.id != publication.connection_id or conn.brand_id != publication.brand_id):
+            raise RuntimeError('Account changed')
         media=[db.get(MediaAsset,i) for i in payload['media_asset_ids']]
-        if any(not a or a.user_id!=publication.user_id for a in media):raise RuntimeError('Media unavailable')
+        if any(not a or a.user_id!=publication.user_id or a.brand_id!=publication.brand_id for a in media):raise RuntimeError('Media unavailable')
         for asset in media:verify_available(asset.storage_key,asset.size_bytes)
         if capability_error(conn,media):raise RuntimeError('Permission changed')
     except RuntimeError:

@@ -1,5 +1,7 @@
 """Send one advance notice per verified trial end, using the existing mail transport."""
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 import os
 import time
 from datetime import datetime, timezone
@@ -12,6 +14,29 @@ from .db import BillingAccount, BillingEvent, SessionLocal, User
 
 log = logging.getLogger(__name__)
 next_check = 0.0
+_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="trial-notice")
+_guard = Lock()
+_pending = None
+
+
+def poll_in_background():
+    """Never put provider verification or outbound mail ahead of due posts."""
+    global _pending
+    if not billing.require_subscription() or not recovery.recovery_ready():
+        return
+    with _guard:
+        if _pending is not None and not _pending.done():
+            return
+        if time.monotonic() >= next_check:
+            _pending = _pool.submit(_run_poll)
+
+
+def _run_poll():
+    try:
+        poll()
+    except Exception:
+        log.error("Trial reminder verification unavailable. Check billing and email health.")
+
 
 
 def poll():
@@ -33,7 +58,7 @@ def poll():
         try:
             send_if_due(key)
         except Exception:
-            log.exception('Trial reminder requires another verification attempt')
+            log.warning('Trial reminder requires another verification attempt')
 
 
 def send_if_due(key):

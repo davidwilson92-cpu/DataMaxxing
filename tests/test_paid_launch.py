@@ -95,9 +95,11 @@ def test_web_subscription_and_open_checkout_block_apple(monkeypatch):
     assert client.post('/api/native/subscription/prepare',json=body).status_code == 409
     with SessionLocal() as db:
         row=db.get(BillingAccount,f'{uid}:live');row.status='none';row.checkout_session='cs_synthetic';db.commit()
-    monkeypatch.setattr(billing,'fetch_checkout_session',lambda _: {'status':'open'})
+    session = dict(id='cs_synthetic', mode='subscription', customer='cus_synthetic',
+                   livemode=True, client_reference_id=str(uid))
+    monkeypatch.setattr(billing,'fetch_checkout_session',lambda _: dict(session, status='open'))
     assert client.post('/api/native/subscription/prepare',json=body).status_code == 409
-    monkeypatch.setattr(billing,'fetch_checkout_session',lambda _: {'status':'expired'})
+    monkeypatch.setattr(billing,'fetch_checkout_session',lambda _: dict(session, status='expired'))
     assert client.post('/api/native/subscription/prepare',json=body).status_code == 200
 
 

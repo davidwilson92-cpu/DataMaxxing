@@ -24,7 +24,7 @@ def account(request: Request, db=Depends(get_db)):
     from .voice_memory import FIELDS, snapshot, memory
     from .ai_consent import permitted, required, VERSION
     from .connections import connection_options
-    from .social import json_meta
+    from .social import effective_connection_health
     user = current_user(request)
     prefs = get_preferences(db, user.id)
     connections = db.scalars(select(SocialConnection).where(
@@ -41,7 +41,7 @@ def account(request: Request, db=Depends(get_db)):
         'connections': [{'id': row.id, 'platform': row.platform,
                          'name': row.display_name or row.username or 'Connected account',
                          'username': row.username or '',
-                         'status': json_meta(row).get('connection_health', 'unchecked')} for row in connections],
+                         'status': effective_connection_health(row)} for row in connections],
         'connection_options': {key: {'available': bool(value.get('ready', False)),
                                      'label': value.get('name', key),
                                      # A Meta app-role tester can exercise Page consent on the
