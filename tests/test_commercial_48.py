@@ -67,6 +67,21 @@ def test_incomplete_billing_items_cannot_authorize_new_purchase(stripe,items):
         billing._sync(db,row)
 
 
+@pytest.mark.parametrize("field,value",[("current_period_end",None), ("current_period_end",False),
+    ("current_period_end","unknown"), ("current_period_end",10**12), ("cancel_at","unknown"),
+    ("created",[]), ("status",[]), ("id",{}), ("cancel_at_period_end","false")])
+def test_malformed_renewal_leaves_verified_record_intact(stripe,field,value):
+    old = int(time.time())+3600
+    row = BillingAccount(customer_id="cus_synthetic",subscription_id="sub_previous",status="active",mode="test",period_end=old)
+    record = dict(customer=row.customer_id,livemode=False,id="sub_previous",status="active",current_period_end=old+1,
+                  items={"data":[{"price":{"id":"price_monthly"}}]})
+    record[field] = value
+    stripe["subscriptions"] = [record]
+    with SessionLocal() as db, pytest.raises(RuntimeError):
+        billing._sync(db,row)
+    assert (row.subscription_id,row.status,row.period_end) == ("sub_previous","active",old)
+
+
 def test_social_reads_batch_all_missing_accounts_without_fabricating_data():
     from sqlalchemy import event
     from nova import social_reads

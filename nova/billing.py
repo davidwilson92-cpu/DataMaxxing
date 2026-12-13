@@ -141,7 +141,8 @@ def _sync(db,row):
     if not isinstance(data, dict) or not isinstance(data.get('data'), list):
         raise RuntimeError('Billing verification is incomplete. Please refresh before continuing.')
     if any(not isinstance(sub, dict) or sub.get('customer') != row.customer_id or
-           sub.get('status') not in BLOCKING | {'canceled','incomplete_expired'} or
+           not isinstance(sub.get('id'), str) or not sub['id'].startswith('sub_') or
+           not isinstance(sub.get('status'), str) or sub.get('status') not in BLOCKING | {'canceled','incomplete_expired'} or
            sub.get('livemode') is not (row.mode == 'live') or not sub.get('id') for sub in data['data']):
         raise RuntimeError('Billing verification is incomplete. Please refresh before continuing.')
     if row.subscription_id and not any(sub['id'] == row.subscription_id for sub in data['data']):
@@ -154,6 +155,20 @@ def _sync(db,row):
                 or any(not isinstance(i, dict) or not isinstance(i.get('price'), dict)
                        or not isinstance(i['price'].get('id'), str) or not i['price']['id'] for i in prices)):
             raise RuntimeError('Unable to verify the existing plan. Contact support before purchasing.')
+        # PostgreSQL stores period_end in a signed INTEGER column. Validate
+        # all provider timestamps before sorting or changing a verified record.
+        dates = [sub.get(field) for field in ('current_period_end', 'trial_end', 'cancel_at')]
+        dates.extend(i.get('current_period_end') for i in prices)
+        if (any(value is not None and (type(value) is not int or not 0 < value <= 2147483647)
+                for value in dates)
+                or type(sub.get('created', 0)) is not int
+                or not 0 <= sub.get('created', 0) <= 2147483647
+                or type(sub.get('cancel_at_period_end', False)) is not bool):
+            raise RuntimeError('Billing dates could not be confirmed. Refresh your plan before continuing.')
+        if (sub['status'] in {'active', 'trialing'} and not sub.get('current_period_end')
+                and not prices[0].get('current_period_end')
+                and not (sub['status'] == 'trialing' and sub.get('trial_end'))):
+            raise RuntimeError('Your current billing period could not be confirmed. Please contact support.')
         if sub['status'] in BLOCKING and (len(prices) != 1 or not plan_for_price(prices[0]['price']['id'])):
             raise RuntimeError('Your billing plan needs a support review before continuing.')
     allowed=set(plans().values())

@@ -180,6 +180,7 @@ def publish_legacy_creator(text: str, creator: Creator, db: Session) -> dict[str
     if duplicate:
         raise HTTPException(409, "This post was already sent or its delivery is unconfirmed. Check X before taking further action. No new post was sent.")
     row = PostLog(creator_id=creator.id, text=text, status="attempted"); db.add(row); db.commit(); db.refresh(row)
+    r = None
     try:
         oauth = db.scalar(select(OAuth2Connection).where(OAuth2Connection.creator_id == creator.id))
         if oauth:
@@ -196,7 +197,13 @@ def publish_legacy_creator(text: str, creator: Creator, db: Session) -> dict[str
         row.status="published"; row.x_post_id=pid; db.commit()
         return {"post_id": pid, "url": f"https://x.com/{creator.x_username}/status/{pid}"}
     except Exception as exc:
-        row.status="unknown"; row.error="X could not confirm this request. Check the destination before retrying."; db.commit()
+        if r is not None and r.status_code in {400, 401, 403, 404, 413, 422, 429}:
+            row.status = "failed"
+            row.error = "X rejected the post. Check the destination and connection before trying again."
+        else:
+            row.status = "unknown"
+            row.error = "X could not confirm this request. Check the destination before retrying."
+        db.commit()
         raise HTTPException(502,row.error) from None
 
 
