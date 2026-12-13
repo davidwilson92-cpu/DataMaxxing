@@ -194,6 +194,8 @@ async def lifespan(app: FastAPI):
     bootstrap_legacy_account()
     task = asyncio.create_task(scheduler_loop()) if mode == 'embedded' else None
     from .discovery_jobs import loop as discovery_loop
+    from .support_cases import maintain_loop
+    support_task = asyncio.create_task(maintain_loop()) if mode != 'disabled' else None
     discovery_task = asyncio.create_task(discovery_loop()) if mode != 'disabled' else None
     try:
         yield
@@ -201,6 +203,10 @@ async def lifespan(app: FastAPI):
         if task is not None:
             task.cancel()
             try: await task
+            except asyncio.CancelledError: pass
+        if support_task is not None:
+            support_task.cancel()
+            try: await support_task
             except asyncio.CancelledError: pass
         if discovery_task is not None:
             discovery_task.cancel()

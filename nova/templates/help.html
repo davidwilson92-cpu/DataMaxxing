@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Guide | Zova{% endblock %}
+{% block title %}Help &amp; support | Zova{% endblock %}
 {% block body_class %}app-body{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset_url('account-access.css') }}"><link rel="stylesheet" href="{{ asset_url('support.css') }}"><script defer src="{{ asset_url('support.js') }}"></script>{% endblock %}
 {% block site_header %}{% endblock %}{% block site_footer %}{% endblock %}
@@ -7,10 +7,10 @@
 <div class="{% if user %}app-shell{% endif %}">{% if user %}{% include "app_nav.html" %}{% endif %}
 <main class="{% if user %}app-workspace help-guide{% else %}guest-help{% endif %}">
 {% if not user %}<a class="brand" href="/">{% include "logo_mark.html" %}<span>Zova</span></a>{% endif %}
-<div class="eyebrow">ZOVA GUIDE</div><h1>From idea to post</h1>
+{% include "support_panel.html" %}
+<div id="product-guide" class="eyebrow">ZOVA GUIDE</div><h2>From idea to post</h2>
 <p>Describe your idea. Zova drafts the caption. You edit, review and choose when it goes live.</p>
 <p><a class="button primary" href="/studio?intro=1">Show me around Studio</a> <a class="quiet-button" href="/studio">Open Studio</a></p>
-{% include "support_panel.html" %}
 <ol class="help-steps">
 <li><strong>Create in Studio.</strong> Choose your platforms and add an idea or media. Connecting an account can wait until publishing.</li>
 <li><strong>Make it yours.</strong> Edit the caption or ask Zova to refine it. Wait for “Saved”.</li>
@@ -22,5 +22,8 @@
 <details><summary>Images, video and music</summary><p>With your permission, AI checks images and sampled video frames. It does not listen to audio. Review the proposed caption.</p><p>Choose Instagram Post or Story below the platform buttons. Story planning notes are not overlaid on the media. To add Instagram’s music or stickers to a Story or photo, save your media and finish in Instagram. Zova does not mark that handoff as published.</p></details>
 <details><summary>Your voice and privacy</summary><p><a href="/account#voice">Your voice</a> saves the writing guidance Zova uses. You can edit it, learn from recent posts or clear learned examples. Your edits take priority.</p><p><a href="/account#security">Account</a> contains AI-sharing and security controls, plus Delete account. Turning off AI sharing stops new AI requests; saved work remains editable.</p></details>
 <details><summary>Sign-in and saving problems</summary><p><a href="/forgot-password">Reset your password</a> if you cannot sign in. Check Spam for the email.</p><p>If saving fails, keep Studio open and use Retry save or Download your work. Opening another saved version requires resolving unsaved changes first.</p></details>
-<details><summary>Access and support</summary>{% include "offer_summary.html" %}{% include "support_link.html" %}</details>
+<details><summary>Plans and billing</summary>
+<p>Basic includes individual posts. Premium also includes Campaigns. Your price and renewal terms depend on where you subscribed. Check your receipt before switching or subscribing again.</p>
+<p>On iPhone, open Settings → your name → Subscriptions to manage an Apple subscription. For an App Store refund request, visit <a href="https://reportaproblem.apple.com/">Apple’s Report a Problem</a>. For a Zova web subscription, use <a href="/subscribe">Manage billing</a> when available or email support.</p>
+<h3>Web plans</h3>{% include "offer_summary.html" %}{% include "support_link.html" %}</details>
 </main></div>{% endblock %}

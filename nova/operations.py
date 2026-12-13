@@ -81,8 +81,10 @@ def status(authorization: str | None = Header(default=None)):
         mail_stuck=db.scalar(select(func.count()).select_from(MailDelivery).where(MailDelivery.status=='sending',MailDelivery.created_at<utcnow()-timedelta(minutes=5)))
         ai_failures=db.scalar(select(func.count()).select_from(AICall).where(~AICall.status.in_(('returned','success')),AICall.created_at>utcnow()-timedelta(days=1)))
         deletion=deletion_summary(db)
-        attention=bool(deletion['pending_deletion_requests'] or ai_failures or overdue or uncertain or stuck or spend['threshold_exceeded'] or spend['unpriced_calls'] or stale_billing or reservations or mail_failures or mail_stuck or not mail_configured or worker['status'] not in {'running','idle'})
-        return {'status':'attention' if attention else 'ok','database':'reachable','overdue_jobs':overdue,'uncertain_publications':uncertain,'stuck_publications':stuck,
+        from .support_cases import summary
+        queue = summary(db)
+        attention=bool(queue["urgent"] or queue["mail_attention"] or queue["overdue"] or deletion['pending_deletion_requests'] or ai_failures or overdue or uncertain or stuck or spend['threshold_exceeded'] or spend['unpriced_calls'] or stale_billing or reservations or mail_failures or mail_stuck or not mail_configured or worker['status'] not in {'running','idle'})
+        return {'status':'attention' if attention else 'ok','database':'reachable','support':queue,'overdue_jobs':overdue,'uncertain_publications':uncertain,'stuck_publications':stuck,
                 'stale_billing_accounts':stale_billing,'last_billing_event':latest.isoformat() if latest else None,
                 'ai_failures_24h':ai_failures,'old_usage_reservations':reservations,'mail_failures_24h':mail_failures,'stuck_mail':mail_stuck,'recovery_email_configured':mail_configured,'ai_spend':spend,'worker':worker,'checked_at':utcnow().isoformat(),**deletion}
 

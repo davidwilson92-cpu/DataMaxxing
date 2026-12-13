@@ -330,7 +330,15 @@
     const proposal=element('campaign-suggestion');
     const target=!controlForm.hidden ? controlForm : !proposal.hidden ? proposal : current ? element('campaign-review').querySelector('.campaign-control-bar') : form;
     target.append(status);status.textContent=message;
-    if(failed)status.scrollIntoView({block:'nearest'});
+    if (failed) {
+      const help = document.createElement('a');
+      help.href = '/help?topic=Product&issue=campaign#support-title';
+      help.target = '_blank';
+      help.rel = 'noopener';
+      help.textContent = 'Get campaign help (new tab)';
+      status.append(' ', help);
+      status.scrollIntoView({block:'nearest'});
+    }
   }
   async function run(action, successMessage='') {
     if (busy) return;

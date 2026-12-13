@@ -46,7 +46,7 @@
 {% block body %}{% endblock %}
 {% if user and request.url.path in ["/studio","/campaigns","/drafts","/analytics","/account"] %}{% include "mobile_workspace_tabs.html" %}{% endif %}
 {% block site_footer %}
-<footer class="footer"><span>Zova · Operated by {{ operator_name }}</span><span>Because content is the fun part.</span><nav class="legal-links" aria-label="Legal"><a href="/privacy-policy">Privacy</a><a href="/terms-of-service">Terms</a><a href="/refund-policy">Refunds</a><a href="/data-deletion">Delete data</a><a href="/security">Security</a></nav></footer>
+<footer class="footer"><span>Zova · Operated by {{ operator_name }}</span><span>Because content is the fun part.</span><nav class="legal-links" aria-label="Legal"><a href="/help">Help &amp; support</a><a href="/privacy-policy">Privacy</a><a href="/terms-of-service">Terms</a><a href="/refund-policy">Refunds</a><a href="/data-deletion">Delete data</a><a href="/security">Security</a></nav></footer>
 {% endblock %}
 </body>
 </html>

@@ -1,34 +1,70 @@
 <section class="support-panel" aria-labelledby="support-title">
-  <h2 id="support-title">Help &amp; support</h2>
+  <h1 id="support-title">Help &amp; support</h1>
   {% if user %}
-  <form id="support-form" hidden data-owner="{{ user.id }}" data-ai="{{ 'yes' if support_ai else 'no' }}">
+  <form id="support-form" method="post" action="/api/support/ask" hidden data-owner="{{ user.id }}" data-ai="{{ 'yes' if support_ai else 'no' }}" autocomplete="off">
     <fieldset>
-      <label>Topic
-        <select name="category">
+      <div id="support-compose">
+        <label for="support-category">Topic</label>
+        <select name="category" id="support-category">
           {% for topic in ['Product','Billing','Connections','Account','Other'] %}<option>{{ topic }}</option>{% endfor %}
         </select>
-      </label>
-      <label>What do you need help with?
-        <textarea name="question" rows="3" minlength="4" maxlength="1200" required placeholder="Which plan includes Campaigns?" aria-describedby="support-privacy"></textarea>
-      </label>
-      <p id="support-privacy">Leave out passwords, codes and payment details.
-        {% if support_ai %}Ask Zova can share your question with OpenAI to find an answer. Contact a person directly to skip AI.
-        {% else %}AI sharing is off. You can still search the guide and contact a person.{% endif %}</p>
-      <div id="support-result" role="status" hidden></div>
-      <div class="support-actions" id="support-start">
-        <button type="submit" class="button primary">{{ 'Ask Zova' if support_ai else 'Search guide' }}</button>
-        <button type="button" id="support-person" class="quiet-button">Contact a person</button>
+        <label for="support-question">What do you need help with?</label>
+        <textarea name="question" id="support-question" rows="3" minlength="4" maxlength="1200" required aria-describedby="support-privacy" placeholder="Describe what happened or ask a question"></textarea>
+        <p id="support-privacy">Leave out passwords, codes and payment details.
+          {% if support_ai %}Ask Zova may share your question with OpenAI to find a guide answer. Choose Contact a person to skip AI.
+          {% else %}AI sharing is off. You can still search the guide and contact a person.{% endif %}</p>
+        <div id="support-examples" class="support-actions" role="group" aria-label="Suggested questions">
+          <button type="button" data-category="Product">Which plan includes Campaigns?</button>
+          <button type="button" data-category="Billing">How do I restore a purchase?</button>
+        </div>
+        <div id="support-result" tabindex="-1" role="region" aria-labelledby="support-heading" hidden>
+          <h2 id="support-heading"></h2>
+          <p id="support-answer"></p>
+          <div id="support-rating" hidden>
+            <div class="support-actions" role="group" aria-label="Was this helpful?">
+              <span>Was this helpful?</span>
+              <button type="button" id="support-yes">Yes</button>
+              <button type="button" id="support-no">No</button>
+            </div>
+          </div>
+          <p role="status" id="support-feedback"></p>
+        </div>
+        <div class="support-actions">
+          <button type="submit" class="support-main" id="support-ask">{{ 'Ask Zova' if support_ai else 'Search guide' }}</button>
+          <button type="button" id="support-person">Contact a person</button>
+          <button type="button" id="support-follow" hidden>Ask a follow-up</button>
+          <button type="button" id="support-new" hidden>Start over</button>
+        </div>
       </div>
       <div id="support-review" hidden>
-        <p>Zova support will receive the message above and your account email ({{ user.email }}) so we can reply. No posts or receipts are attached.</p>
+        <h2 id="support-review-heading" tabindex="-1">Review your request</h2>
+        <strong id="support-review-category"></strong>
+        <p id="support-review-text"></p>
+        <p>We’ll save your message and notify Zova support by email. We’ll include your account email ({{ user.email }}), plan, billing provider, subscription status and relevant guide topic if available.</p>
+        <p>Replies go to this email. If you cannot access it, email us directly instead. <a href="/privacy-policy#support-data" target="_blank" rel="noopener">Privacy details (new tab)</a></p>
         <div class="support-actions">
-          <button type="button" class="button primary" id="support-send">Send to support</button>
-          <button type="button" id="support-edit" class="quiet-button">Edit message</button>
+          <button type="button" class="support-main" id="support-send">Send to support</button>
+          <button type="button" id="support-edit">Edit message</button>
         </div>
       </div>
     </fieldset>
-    <p id="support-status" role="status" aria-live="polite"></p>
+    <p id="support-status" role="status" tabindex="-1" aria-atomic="true"></p>
+    <button type="button" id="support-another" hidden>New question</button>
   </form>
-  {% else %}<p><a href="/login">Sign in</a> to ask about a feature or send a request. Locked out? <a href="/forgot-password">Reset your password</a> or email us.</p>{% endif %}
-  <a href="mailto:support@zova-social.com">Email support directly</a>
+  <details id="support-history" hidden>
+    <summary>My requests</summary>
+    <p id="support-history-state" role="status"></p>
+    <ul id="support-list"></ul>
+    <button type="button" id="support-refresh">Refresh requests</button>
+  </details>
+  <noscript><p>Enable JavaScript to ask a question or check your requests. You can also use the guide or email us directly.</p></noscript>
+  {% else %}
+  <p><a href="/login">Sign in</a> to ask about a feature or check your support requests. You can read the guide or email us without signing in.</p>
+  <h2>Can’t sign in?</h2>
+  <p><a href="/forgot-password">Reset your Zova password</a> or use Sign in with Apple if you joined that way. Never send passwords, private codes or payment details.</p>
+  {% endif %}
+  <div class="support-direct">
+    <a href="mailto:support@zova-social.com">Email support directly</a>
+    <span>support@zova-social.com</span>
+  </div>
 </section>

@@ -61,7 +61,10 @@ def test_guide_requires_both_permissions(monkeypatch, outbox):
     assert 'Ask Zova' in client.get('/help').text
     assert 'Basic' in client.post(ASK, json=QUESTION).json()['answer']
     assert not prompts
-    assert client.post(ASK, json=ask).json() == dict(answer=support.GUIDE['plans'], handoff=False)
+    assert client.post(ASK, json=ask).json() == dict(answer=support.GUIDE['plans'], handoff=False, topic='plans')
+    assert not prompts  # local matches never leave Zova, even after opt-in
+    ask['question'] = 'Which tier includes multi-day sequences? me@example.test https://invalid.example'
+    assert client.post(ASK, json=ask).json() == dict(answer=support.GUIDE['plans'], handoff=False, topic='plans')
     assert len(prompts) == 1 and 'me@example.test' not in prompts[0] and 'invalid.example' not in prompts[0]
     for message in ['I was charged twice', 'My account is compromised', 'a real person please', 'My upload failed']:
         assert client.post(ASK, json=dict(ask, question=message)).json()['handoff']
@@ -80,8 +83,8 @@ def test_unknown_unavailable_or_unsafe_answer(monkeypatch, outbox):
                 raise TimeoutError()
             return raw
         monkeypatch.setattr(ai, '_responses', classify)
-        result = client.post(ASK, json=dict(QUESTION, use_ai=True)).json()
-        assert result == dict(answer=support.HANDOFF, handoff=True)
+        result = client.post(ASK, json=dict(QUESTION, use_ai=True, question='Which tier covers multi-day sequences?')).json()
+        assert result == dict(answer=support.HANDOFF, handoff=True, topic='human')
     assert not outbox
 
 
@@ -118,8 +121,8 @@ def test_confirmed_once_per_customer_and_verified_reply(outbox):
     other, *_ = account()
     assert other.post(SEND, json=data).json()['reference'] != sent['reference']
     assert len(outbox) == 2 and outbox[1][1]['reply_to'] is None
-    for _ in range(3):
-        assert client.post(SEND, json=ticket()).is_success
+    for n in range(3):
+        assert client.post(SEND, json=dict(ticket(), question=f"Another issue {n}")).is_success
     assert client.post(SEND, json=ticket()).status_code == 429
     assert client.post(SEND, json=data).json() == sent and len(outbox) == 5
 
@@ -135,9 +138,10 @@ def test_mail_unavailable_or_uncertain(monkeypatch):
 
     monkeypatch.setattr(recovery, 'smtp_message', uncertain)
     monkeypatch.setattr(recovery, 'recovery_ready', lambda: False)
-    assert client.post(SEND, json=data).status_code == 503 and not calls
+    assert client.post(SEND, json=ticket()).status_code == 503 and not calls
+    data['question'] = 'Different synthetic problem'
     monkeypatch.setattr(recovery, 'recovery_ready', lambda: True)
-    for code in [503, 409]:
+    for code in [503, 503]:
         result = client.post(SEND, json=data)
         assert result.status_code == code and 'ZV-' in result.text and 'private' not in result.text
     assert calls == [1]
@@ -158,7 +162,7 @@ def test_concurrent_retry(monkeypatch):
         first = pool.submit(client.post, SEND, json=data)
         try:
             assert start.wait(10)
-            assert client.post(SEND, json=data).status_code == 409
+            assert client.post(SEND, json=data).status_code == 503
         finally:
             done.set()
         assert first.result().json()['sent']

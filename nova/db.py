@@ -387,6 +387,25 @@ class ProductEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class SupportCase(Base):
+    """Account-wide, deliberately independent of the selected brand."""
+    __tablename__ = 'zova_support_cases'
+    reference: Mapped[str] = mapped_column(String(24), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('nova_users.id'), index=True)
+    category: Mapped[str] = mapped_column(String(20))
+    priority: Mapped[str] = mapped_column(String(12))
+    status: Mapped[str] = mapped_column(String(24), default='Open')
+    delivery: Mapped[str] = mapped_column(String(16), default='queued', index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    fingerprint: Mapped[str] = mapped_column(String(64), index=True)
+    encrypted_body: Mapped[str] = mapped_column(Text)
+    # Controlled event names and timestamps only, no customer text.
+    events: Mapped[str] = mapped_column(Text, default='[]')
+
+
 class MailDelivery(Base):
     __tablename__ = 'zova_mail_deliveries'
     id: Mapped[str] = mapped_column(String(40), primary_key=True)

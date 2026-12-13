@@ -19,4 +19,4 @@
 {% elif connection.ready %}<a class="button primary" href="{{ connection.start }}">Continue to {{ connection.provider }}</a>
 {% else %}<div class="account-notice" role="status">{{ connection.name }} connection is not available yet. Zova's platform setup needs to be completed. You do not need to change your password or use another social login.</div>{% endif %}
 <div class="onboarding-actions"><a class="button quiet" href="{% if request.cookies.get('zova_onboarding') %}/onboarding/socials{% else %}/account#socials{% endif %}">Back to connections</a><a class="button quiet" href="/studio">Continue to Studio</a></div>
-</section></main>{% endblock %}
+<p><a href="/help?topic=Connections#support-title">Get connection help</a></p></section></main>{% endblock %}
