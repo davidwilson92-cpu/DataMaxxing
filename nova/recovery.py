@@ -44,10 +44,12 @@ def send_message(email, subject, body):
             db.get(MailDelivery,delivery_id).status=outcome;db.commit()
 
 
-def smtp_message(email, subject, body):
+def smtp_message(email, subject, body, *, reply_to=None):
     message=EmailMessage()
     message['From']=os.environ['SMTP_FROM']; message['To']=email
     message['Subject']=subject
+    if reply_to:
+        message['Reply-To'] = reply_to
     message.set_content(body)
     with smtplib.SMTP(os.environ['SMTP_HOST'],int(os.environ.get('SMTP_PORT','587')),timeout=10) as smtp:
         smtp.starttls(context=ssl.create_default_context())

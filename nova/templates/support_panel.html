@@ -1,0 +1,34 @@
+<section class="support-panel" aria-labelledby="support-title">
+  <h2 id="support-title">Help &amp; support</h2>
+  {% if user %}
+  <form id="support-form" hidden data-owner="{{ user.id }}" data-ai="{{ 'yes' if support_ai else 'no' }}">
+    <fieldset>
+      <label>Topic
+        <select name="category">
+          {% for topic in ['Product','Billing','Connections','Account','Other'] %}<option>{{ topic }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>What do you need help with?
+        <textarea name="question" rows="3" minlength="4" maxlength="1200" required placeholder="Which plan includes Campaigns?" aria-describedby="support-privacy"></textarea>
+      </label>
+      <p id="support-privacy">Leave out passwords, codes and payment details.
+        {% if support_ai %}Ask Zova can share your question with OpenAI to find an answer. Contact a person directly to skip AI.
+        {% else %}AI sharing is off. You can still search the guide and contact a person.{% endif %}</p>
+      <div id="support-result" role="status" hidden></div>
+      <div class="support-actions" id="support-start">
+        <button type="submit" class="button primary">{{ 'Ask Zova' if support_ai else 'Search guide' }}</button>
+        <button type="button" id="support-person" class="quiet-button">Contact a person</button>
+      </div>
+      <div id="support-review" hidden>
+        <p>Zova support will receive the message above and your account email ({{ user.email }}) so we can reply. No posts or receipts are attached.</p>
+        <div class="support-actions">
+          <button type="button" class="button primary" id="support-send">Send to support</button>
+          <button type="button" id="support-edit" class="quiet-button">Edit message</button>
+        </div>
+      </div>
+    </fieldset>
+    <p id="support-status" role="status" aria-live="polite"></p>
+  </form>
+  {% else %}<p><a href="/login">Sign in</a> to ask about a feature or send a request. Locked out? <a href="/forgot-password">Reset your password</a> or email us.</p>{% endif %}
+  <a href="mailto:support@zova-social.com">Email support directly</a>
+</section>

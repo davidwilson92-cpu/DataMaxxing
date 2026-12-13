@@ -1,0 +1,14 @@
+.support-panel {margin:1.5rem 0; padding:clamp(1rem,3vw,1.6rem); border:1px solid #594678; border-radius:20px; background:#171223; color:#faf8ff; color-scheme:dark;}
+.support-panel [hidden] {display:none !important;}
+.support-panel h2 {margin:0 0 .8rem;color:white;}
+.support-panel fieldset {border:0;min-width:0;margin:0;padding:0;}
+.support-panel label {display:block;font-weight:600;color:#f0e9ff;margin-bottom:.8rem;}
+.support-panel textarea,.support-panel select {box-sizing:border-box;display:block;width:100%;min-height:44px;padding:.7rem;margin-top:.35rem;background:#0d0a15;color:white;border:1px solid #756493;border-radius:10px;font:inherit;font-weight:400;}
+.support-panel textarea {resize:vertical;}
+.support-panel p {color:#ddd5ee;line-height:1.55;}
+.support-panel a {color:#d7baff;text-decoration:underline;}
+.support-panel :focus-visible {outline:3px solid #d7baff;outline-offset:3px;}
+.support-actions {display:flex;flex-wrap:wrap;gap:.75rem;}
+.support-actions button {min-height:44px;cursor:pointer;}
+.support-panel #support-result {padding:1rem;margin:1rem 0;border-left:3px solid #b68aff;background:#261d38;line-height:1.55;}
+.support-panel #support-status {overflow-wrap:anywhere;}

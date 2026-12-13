@@ -137,6 +137,7 @@ def current_user(request: Request) -> User:
         path = request.url.path.rstrip('/')
         accessible = (path in {'/account', '/account/profile', '/account/password', '/account/deletion',
                                '/subscribe', '/verify-email', '/api/native/account',
+                               '/api/support/ask', '/api/support/requests',
                                '/api/native/deletion-confirmation', '/api/native/subscription/transaction',
                                '/api/native/subscription/prepare', '/api/native/subscription/cancel-intent',
                                '/api/native/subscription/refresh'}

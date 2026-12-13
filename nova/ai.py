@@ -79,7 +79,7 @@ def _parse_json(text: str) -> Any:
     return json.loads(text)
 
 
-def _responses(prompt: str, *, max_output_tokens: int = 2500, response_schema: dict | None = None) -> str:
+def _responses(prompt: str, *, max_output_tokens: int = 2500, response_schema: dict | None = None, timeout: float = 75.0) -> str:
     from .readiness import record_ai
     model = _model()
     # Retry only an explicit output-budget exhaustion, never a provider error.
@@ -88,6 +88,8 @@ def _responses(prompt: str, *, max_output_tokens: int = 2500, response_schema: d
         outcome = 'unconfirmed'
         try:
             options = {'response_schema': response_schema} if response_schema else {}
+            if timeout != 75.0:
+                options['timeout'] = timeout
             text, payload = _request_response(prompt, max_output_tokens=max_output_tokens, **options)
             if payload.get('status') == 'incomplete':
                 outcome = 'incomplete_output'
@@ -104,7 +106,7 @@ def _responses(prompt: str, *, max_output_tokens: int = 2500, response_schema: d
             record_ai(model, outcome, payload)
 
 
-def _request_response(prompt: str, *, max_output_tokens: int, response_schema: dict | None = None):
+def _request_response(prompt: str, *, max_output_tokens: int, response_schema: dict | None = None, timeout: float = 75.0):
     body = {"model": _model(), "input": prompt, "max_output_tokens": max_output_tokens, "store": False}
     if response_schema:
         body['text'] = {'format': {'type': 'json_schema', 'name': 'zova_caption', 'strict': True, 'schema': response_schema}}
@@ -114,7 +116,7 @@ def _request_response(prompt: str, *, max_output_tokens: int, response_schema: d
         "https://api.openai.com/v1/responses",
         headers={"Authorization": f"Bearer {_api_key()}", "Content-Type": "application/json"},
         json=body,
-        timeout=75.0,
+        timeout=timeout,
     )
     if response.status_code >= 400:
         log.error("OpenAI request failed with status %s", response.status_code)

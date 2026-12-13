@@ -214,6 +214,8 @@ from .recovery import router as recovery_router
 from .body_limit import BodyLimitMiddleware
 app.add_middleware(BodyLimitMiddleware)
 app.include_router(recovery_router)
+from .support import router as support_router
+app.include_router(support_router)
 from .ai_consent import router as ai_consent_router
 app.include_router(ai_consent_router)
 from .native_presentation import router as native_presentation_router
@@ -245,6 +247,8 @@ app.mount("/static", GZipMiddleware(PublicAssets(directory=str(HERE / "static"))
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/support/"):
+        return JSONResponse({"detail": "Check the topic and enter 4 to 1,200 characters."}, status_code=422)
     if request.url.path.startswith("/api/v1/auth/"):
         return JSONResponse({"detail": "Invalid sign-in request."}, status_code=422)
     return await request_validation_exception_handler(request, exc)
@@ -1483,7 +1487,9 @@ def help_page(request:Request):
     # Help is also linked from the native welcome screen, before authentication.
     from .security import user_from_session
     user = user_from_session(request.cookies.get('nova_session'))
-    return templates.TemplateResponse(request, "help.html", template_context(request, user))
+    from .ai_consent import permitted
+    return templates.TemplateResponse(request, "help.html", template_context(
+        request, user, support_ai=bool(user and permitted(user.id))))
 
 from .operations import router as operations_router
 app.include_router(operations_router)
