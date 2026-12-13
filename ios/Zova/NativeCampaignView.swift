@@ -68,6 +68,11 @@ struct NativeCampaignView: View {
 
     var body: some View {
         NavigationStack {
+            campaignScreen
+        }
+    }
+
+    private var campaignContent: some View {
             Group {
             if !current.isNull && ready && !locked {
                 ScrollView {
@@ -132,6 +137,10 @@ struct NativeCampaignView: View {
             .scrollContentBackground(.hidden)
             }
             }
+    }
+
+    private var campaignPresentation: some View {
+        campaignContent
             .background(Color.white).preferredColorScheme(.light).tint(ZovaDesign.purple)
             .buttonStyle(.borderless)
             .disabled(working || uploadTask != nil)
@@ -201,6 +210,10 @@ struct NativeCampaignView: View {
                 } label: { Image(systemName:"xmark").frame(minWidth:44,minHeight:44) }.accessibilityLabel("Close campaign").accessibilityIdentifier("close-campaign") }
             }
             .interactiveDismissDisabled(working && !embedded)
+    }
+
+    private var campaignScreen: some View {
+        campaignPresentation
             .task(id: loadAttempt) { await perform {
                 let overview = try await store.campaignOverview()
                 campaigns = overview.campaigns
@@ -247,7 +260,6 @@ struct NativeCampaignView: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: [.image, .movie], allowsMultipleSelection: true) { result in
                 if case .success(let files) = result { startUpload { await uploadFiles(files) } }
             }
-        }
     }
     private var campaignLibrary: some View {
         Section {

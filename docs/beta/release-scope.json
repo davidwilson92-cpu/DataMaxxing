@@ -47,7 +47,7 @@
     "ios/Zova/KeychainVault.swift": "a4e42df1c47f88bb7f079cdc5d4a8d5501c9407c7b37be3131433c0358a82abd",
     "ios/Zova/NativeAPI.swift": "5029ebf46363ab500d19239f5dcafc79cc5ab80504ef8bf35e75caa94f24fd0f",
     "ios/Zova/NativeAccountView.swift": "90e716430bb4a7063f62658fb2a2d86b07ad0609e3ce715b9d33dee848c1b12a",
-    "ios/Zova/NativeCampaignView.swift": "1587a8801ba0602a8b6b0cab2ecc462da03c2396a30d14694207de96eafbf888",
+    "ios/Zova/NativeCampaignView.swift": "a4769f71c48f6cf163057ae16e5e346c638e533db31861c225697ce99da08e3b",
     "ios/Zova/NativeDraftPreview.swift": "e391575757f7609df40db4255a13a47889687c48bcc8420be9c08dc5d95fcf49",
     "ios/Zova/NativeMediaLibrary.swift": "900a3f0f52ceac08bc0ee49cf3be2eec1e9a248beee0600ae27b13571befea4e",
     "ios/Zova/NativeNextMoveView.swift": "a92b6b3fd2ddfddf610d65dd03c28f79a5895b7091ed435db6d13d98b0402368",
