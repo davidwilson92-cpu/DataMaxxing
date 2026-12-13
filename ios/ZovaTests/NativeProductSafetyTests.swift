@@ -4,6 +4,44 @@ import UIKit
 
 @MainActor
 final class NativeProductSafetyTests: XCTestCase {
+    func testOnlyRecognisedCurrentAppleSubscriptionsCanManage() {
+        let now = Date(timeIntervalSince1970: 1000)
+        var plan: JSONValue = .object([
+            "active": .bool(true), "provider": .string("apple"), "status": .string("active"),
+            "billing_state": .string("active"), "expires": .integer(1001), "renewing": .bool(false)
+        ])
+        for id in AppleSubscriptions.productIDs {
+            plan["tier"] = .string(id.contains(".basic.") ? "basic" : "premium")
+            plan["product_id"] = .string(id)
+            XCTAssertEqual(PlanActions(plan, now: now), .manageApple)
+            let invalid: [(String, JSONValue)] = [
+                ("provider", .string("stripe")), ("provider", .string("qa-grant")),
+                ("provider", .null), ("provider", .string("unknown")), ("active", .bool(false)),
+                ("status", .string("temporary_access")), ("billing_state", .string("revoked")),
+                ("billing_state", .string("expired")), ("billing_state", .string("billing_retry")),
+                ("product_id", .string("unlisted")), ("expires", .integer(1000)), ("tier", .null)
+            ]
+            for (key, value) in invalid {
+                var changed = plan
+                changed[key] = value
+                let actions = PlanActions(changed, now: now)
+                XCTAssertFalse(actions.showsPrices, "\(key) on \(id) should not offer billing")
+            }
+        }
+        plan["status"] = .string("trialing")
+        XCTAssertEqual(PlanActions(plan, now: now), .manageApple)
+        plan["status"] = .string("active")
+        plan["billing_state"] = .string("grace_period")
+        XCTAssertEqual(PlanActions(plan, now: now), .manageApple)
+        plan = .object(["active": .bool(false), "status": .string("expired")])
+        XCTAssertEqual(PlanActions(plan), .subscribe)
+        plan["purchase_pending"] = .bool(true)
+        XCTAssertEqual(PlanActions(plan), .recover)
+        plan["purchase_pending"] = .bool(false)
+        plan["status"] = .string("billing_retry")
+        XCTAssertEqual(PlanActions(plan), .recover)
+    }
+
     func testComparisonSharesOneProtectedVideoUntilItsLastPlayerCloses() async throws {
         let pool = ComparisonVideoDownloads()
         var calls = 0

@@ -40,6 +40,8 @@ final class PurchasePresentationUITests: XCTestCase {
 
     func testLaunchPaywallExplainsPlansWithoutDiagnostics() {
         XCTAssertTrue(app.staticTexts["Choose your plan"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["Manage subscription"].exists)
+        XCTAssertTrue(app.buttons["Restore purchases"].exists)
         XCTAssertTrue(app.staticTexts["Single posts only. One brand. Up to 100 posts a month. Campaigns require Premium."].exists)
         XCTAssertTrue(app.staticTexts["Single posts and Campaigns. Two brands. Up to 250 posts a month."].exists)
         XCTAssertFalse(app.buttons["Purchase checks"].exists)
@@ -47,6 +49,45 @@ final class PurchasePresentationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Apple-only purchase test"].exists)
         let capture = XCTAttachment(screenshot: app.screenshot())
         capture.name = "Clean launch paywall"; capture.lifetime = .keepAlways; add(capture)
+    }
+
+    func testActiveApplePlanHasOneManagementActionAndNoSecondCheckout() {
+        openAccountPlan("--fixture-active-apple")
+        XCTAssertTrue(app.buttons["Manage subscription"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Monthly"].exists)
+        XCTAssertTrue(app.staticTexts["Premium"].waitForExistence(timeout: 12))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Manage subscription")).count, 1)
+        XCTAssertTrue(app.buttons["Restore purchases"].exists)
+        assertNoExtraBillingButtons()
+    }
+
+    func testTemporaryPremiumShowsAccessWithoutAppleActions() {
+        openAccountPlan("--fixture-temporary-premium")
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Temporary Premium access through")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Manage subscription"].exists)
+        XCTAssertFalse(app.buttons["Monthly"].exists)
+        assertNoExtraBillingButtons()
+    }
+
+    private func assertNoExtraBillingButtons() {
+        for name in ["Subscribe", "Start 7-day free trial", "Change plan with Apple", "Manage Apple subscription"] {
+            XCTAssertFalse(app.buttons[name].exists, name)
+        }
+    }
+
+    private func openAccountPlan(_ scenario: String) {
+        app.terminate()
+        app.launchArguments.append(scenario)
+        app.launch()
+        let tab = app.buttons["tab-Account"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15))
+        tab.tap()
+        for target in [app.staticTexts["Plan & help"], app.buttons["Subscriptions"]] {
+            XCTAssertTrue(target.waitForExistence(timeout: 8))
+            for _ in 0..<5 where !target.isHittable { app.swipeUp() }
+            target.tap()
+        }
     }
 
     private func cancelAppleConfirmation(name: String) {

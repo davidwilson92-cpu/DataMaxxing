@@ -114,7 +114,7 @@ struct NativeAccountView: View {
                         if plan["provider"].string == "stripe" {
                             Text("Your subscription is managed through your Zova web account.")
                         } else {
-                            Button(plan["tier"].string == "basic" ? "Upgrade to Premium" : "Subscriptions") { subscriptions = true }
+                            Button("Subscriptions") { subscriptions = true }
                         }
                     } else if canTestSubscriptions {
                         Button("Subscriptions") { subscriptions = true }

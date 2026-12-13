@@ -1,3 +1,9 @@
+## 13 December 2026 — internal iPhone subscription controls
+
+The owner reported an Apple Media Services sign-in and an unusable downgrade on an older build with temporary access. Paid staging rejected both purchase preparations at 21:48 UTC. Build 48 still included a general Apple management link and duplicated the change action on alternative plans. The new iOS candidate uses Account > Plan & help > Subscriptions and one Manage subscription action for a current, recognised Apple product. Temporary access, web billing, expiry, pending purchases and missing provider data must never offer that action. Preserve Restore for Apple recovery and first purchases, current provider checks and scheduled plan changes. No backend, billing authority or commercial terms changed.
+
+Validate the Apple and temporary simulator screens and the full release checks. Recheck the installed phone with its actual subscription owner. No purchase, social post or external support email required to check visibility. Keep all 79 deferred records, the staging database deadline, historical media gaps and physical billing checks open. Internal TestFlight only. No public release, production enforcement or live charges.
+
 ## 13 December 2026 — build 48 follow-up on paid staging
 
 The internal binary remains ffb475c. The audit shown with that archive is a baseline. A fresh test using a signed Apple sandbox response matched the one previously bound Zova account, Premium Annual product, expiry and renewal off. Stale callback, wrong owner and expiry replay passed against isolated candidate code. There were 14 linked sandbox notifications including nine delivery timeouts. The separate unbound diagnostic remains excluded. Fresh Apple TEST delivery succeeded. Require physical restore and new purchase acceptance. Do not buy again to fix access.
