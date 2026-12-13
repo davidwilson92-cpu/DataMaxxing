@@ -23,13 +23,17 @@ def account(request: Request, db=Depends(get_db)):
     from .brands import context
     from .voice_memory import FIELDS, snapshot, memory
     from .ai_consent import permitted, required, VERSION
-    from .connections import connection_options
+    from .connections import connection_options, reviewed_page_connection
     from .social import effective_connection_health
     user = current_user(request)
     prefs = get_preferences(db, user.id)
     connections = db.scalars(select(SocialConnection).where(
         SocialConnection.user_id == user.id, SocialConnection.active.is_(True)
     ).order_by(SocialConnection.id.desc())).all()
+    plan = (membership.presentation(db, user) if billing.require_subscription() or membership.apple_mode()
+            else {'native_purchases': False, 'label': 'Testing access'})
+    # The previous QA path remains available. A Page still requires its own OAuth consent.
+    pages = plan.get('provider') == 'qa-grant' or (plan.get('active') is True and reviewed_page_connection())
     return {
         'presentation_version': 1,
         'profile': {'id': user.id, 'name': user.display_name, 'email': user.email,
@@ -44,14 +48,11 @@ def account(request: Request, db=Depends(get_db)):
                          'status': effective_connection_health(row)} for row in connections],
         'connection_options': {key: {'available': bool(value.get('ready', False)),
                                      'label': value.get('name', key),
-                                     # A Meta app-role tester can exercise Page consent on the
-                                     # isolated QA account. Public onboarding remains gated.
-                                     **({'customer_access': bool(value.get('ready') and membership.has_staging_grant(db, user))}
+                                     **({'customer_access': bool(value.get('ready') and pages)}
                                         if key == 'facebook' else {})}
                                for key, value in connection_options().items()},
         'ai': {'allowed': permitted(user.id), 'required': required(), 'version': VERSION},
-        'billing': membership.presentation(db, user) if billing.require_subscription() or membership.apple_mode()
-                   else {'native_purchases': False, 'label': 'Testing access'},
+        'billing': plan,
     }
 
 

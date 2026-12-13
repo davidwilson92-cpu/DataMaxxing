@@ -20,6 +20,17 @@ def connection_options():
     return options
 
 
+def reviewed_page_connection():
+    """Only the reviewed Meta app, scopes and exact redirect qualify for paid beta."""
+    from .membership import _paid_staging
+    from .social import META_SCOPES
+    if not _paid_staging() or os.getenv("META_APP_ID") != "1034305066042973":
+        return False
+    redirect = os.getenv("META_REDIRECT_URI") or os.environ["PUBLIC_BASE_URL"] + "/oauth/meta/callback"
+    return (redirect == "https://zova-social-paid-staging.onrender.com/oauth/meta/callback"
+            and set(META_SCOPES.split(",")) == {"pages_show_list", "pages_read_engagement", "pages_manage_posts"})
+
+
 def safe_login_next(value):
     import re
     if isinstance(value, str) and re.fullmatch(r"/mobile/authorize/[A-Za-z0-9_-]{43}", value):
