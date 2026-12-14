@@ -1,6 +1,6 @@
 {
   "authorised_on": "2026-10-10",
-  "candidate_review": "Internal paid TestFlight only. Reviewed single Apple management action and provider, expiry, tier and product checks, retained recovery, fixture and native tests. No change to billing authority or staging backend. Preserve all 79 findings and release gates. Public release manual, no production activation.",
+  "candidate_review": "14 Dec 2026. Owner requested a production archive and App Review with the first four subscriptions and manual public release. Only the paid-app-review workflow changed since 826f341. Upload without automatic submission so the app, group and plans can be reviewed together. No iOS or server source changed. Preserve all 79 findings and validation checks. Separate commercial release assessment remains necessary.",
   "commercial_ready": false,
   "external_beta_authorised_on": "2026-10-20",
   "files": {
@@ -12,7 +12,7 @@
     "AGENTS.md": "8d238a8ffd7a11b1b00b8ff3e196a171d5316d646ec0653c2fa83d3d196817ae",
     "Dockerfile": "a6dd9804623f276ea6fd63e625f3b2dff319859293c79a977d88ed67958ef00a",
     "app.py": "da8ca0fb649af377ecfa1cec44ee559897beb8afcd1180d2c79f3aca9d198d51",
-    "codemagic.yaml": "9c3bbacb51aa2e605cb0c81f01a0537b9938ae49a290656b50643d5d371cca0f",
+    "codemagic.yaml": "393e7950e710225f7fca697e0ed50e797033d0b9c47787283c2a957bce0afe7a",
     "custom-gpt-instructions.txt": "33a0f64e891d3ce33772a55ff5d84c3eab069290bca07840900497b246d64776",
     "docs/beta/KNOWN_GAPS.md": "ea05a16730e7b0d2abbc9a91894d2c46a5f51b9296f1c21244518bb9c4d05777",
     "docs/beta/deferred-register.json": "add8c037389059d00db0e520bcc65e9625a7daa0a7cb875c235c9de48e186455",

@@ -97,9 +97,10 @@ workflows:
         submit_to_app_store: false
         submit_to_testflight: false
 
-  # App Review remains a separate, manually triggered production workflow.
+  # Upload the production archive first. Attach the four subscriptions and
+  # their group to the version in App Store Connect before manual submission.
   paid-app-review:
-    name: Zova paid subscriptions - manual App Store review
+    name: Zova paid subscriptions - production upload for manual review
     max_build_duration: 50
     instance_type: mac_mini_m2
     integrations:
@@ -134,6 +135,5 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_app_store: true
-        release_type: MANUAL
+        submit_to_app_store: false
         submit_to_testflight: false
