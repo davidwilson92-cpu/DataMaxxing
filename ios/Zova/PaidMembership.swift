@@ -134,6 +134,18 @@ enum PlanActions: Equatable {
     }
 
     var showsPrices: Bool { self == .subscribe || self == .manageApple }
+
+    static func changeTitle(for target: String, billing: JSONValue, now: Date = Date()) -> String? {
+        guard PlanActions(billing, now: now) == .manageApple,
+              !billing["purchase_pending"].bool,
+              billing["billing_state"].string == "active",
+              AppleSubscriptions.productIDs.contains(target),
+              target != billing["product_id"].string,
+              target != billing["next_product_id"].string else { return nil }
+        if billing["tier"].string == "basic" && target.contains(".premium.") { return "Upgrade to Premium" }
+        if billing["tier"].string == "premium" && target.contains(".basic.") { return "Switch to Basic" }
+        return target.hasSuffix(".annual") ? "Switch to annual billing" : "Switch to monthly billing"
+    }
 }
 
 struct PaidPlanChooser: View {
@@ -187,18 +199,11 @@ struct PaidPlanChooser: View {
                             if !billing["next_product_id"].string.isEmpty {
                                 Text("Scheduled: " + planName(billing["next_product_id"].string) + " from " + membershipDate(billing["renewal_at"].int))
                             }
-                            Text(billing["tier"].string == "basic"
-                                 ? "To upgrade to Premium, tap Manage subscription, then See All Plans."
-                                 : "To switch to Basic or change billing frequency, tap Manage subscription, then See All Plans.")
-                                .fixedSize(horizontal: false, vertical: true)
                             if billing["status"].string == "trialing" {
                                 Text("Changing plans can end your free trial. Check Apple’s price and start date before confirming.")
                                     .font(.footnote).fixedSize(horizontal: false, vertical: true)
                             }
-                            Button("Manage subscription") {
-                                guard actions == .manageApple else { return }
-                                showingManagement = true
-                            }
+                            Button("Manage subscription") { openManagement() }
                             .buttonStyle(ZovaPrimary()).disabled(busy)
                             .accessibilityHint("Opens Apple to change your plan or cancel renewal.")
                         }
@@ -213,7 +218,7 @@ struct PaidPlanChooser: View {
                     Text("We couldn’t confirm your plan details. Restore purchases or contact support before starting another payment.")
                 }
                 if actions.showsPrices { planPrices }
-                if busy { ProgressView("Please wait…").tint(ZovaDesign.violet) }
+                if busy { ProgressView(actions == .manageApple ? "Checking your subscription with Apple…" : "Please wait…").tint(ZovaDesign.violet) }
                 if !message.isEmpty && !showingResult { Text(message).accessibilityAddTraits(.updatesFrequently) }
                 if actions != .temporary && actions != .web {
                     VStack(alignment: .leading, spacing: 4) {
@@ -291,6 +296,16 @@ struct PaidPlanChooser: View {
         } message: { Text(message) }
     }
 
+    // A switch can only manage the existing group. Never prepare another purchase.
+    private func openManagement(for target: String? = nil) {
+        guard actions == .manageApple, !busy, !showingManagement else { return }
+        if let target {
+            guard PlanActions.changeTitle(for: target, billing: billing) != nil,
+                  catalogue.canPurchase, products.contains(where: { $0.id == target }) else { return }
+        }
+        showingManagement = true
+    }
+
     @ViewBuilder private var planPrices: some View {
         Picker("Billing interval", selection: $annual) {
             Text("Annual").tag(true)
@@ -307,6 +322,15 @@ struct PaidPlanChooser: View {
                 Text("\(product.displayPrice) / \(unit)").font(.title.bold())
                 if current {
                     Label("Current plan", systemImage: "checkmark.circle")
+                } else if actions == .manageApple && product.id == billing["next_product_id"].string {
+                    Label("Scheduled change", systemImage: "calendar")
+                } else if let title = PlanActions.changeTitle(for: product.id, billing: billing) {
+                    Button(title) { openManagement(for: product.id) }
+                        .buttonStyle(ZovaPrimary())
+                        .disabled(busy || showingManagement || !catalogue.canPurchase)
+                        .accessibilityHint("Opens your existing Apple subscription. Choose the plan in See All Plans.")
+                    Text("In Apple’s sheet, choose See All Plans, then " + planName(product.id) + ". Check the price and date before confirming.")
+                        .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else if actions == .subscribe {
                     Text(trial ? "7 days free, then \(product.displayPrice)/\(unit). Auto-renews until cancelled."
                                : "Auto-renews at \(product.displayPrice)/\(unit) until cancelled.")

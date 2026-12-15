@@ -4,6 +4,38 @@ import UIKit
 
 @MainActor
 final class NativeProductSafetyTests: XCTestCase {
+    func testPlanCardTargetsRequireAnEligibleDifferentApplePlan() {
+        let now = Date(timeIntervalSince1970: 1000)
+        for current in AppleSubscriptions.productIDs {
+            let basic = current.contains(".basic.")
+            for target in AppleSubscriptions.productIDs {
+                let plan: JSONValue = .object([
+                    "tier": .string(basic ? "basic" : "premium"), "provider": .string("apple"),
+                    "status": .string("trialing"), "active": .bool(true), "expires": .integer(1001),
+                    "product_id": .string(current), "billing_state": .string("active")
+                ])
+                let title = PlanActions.changeTitle(for: target, billing: plan, now: now)
+                if target == current { XCTAssertNil(title) }
+                else if basic != target.contains(".basic.") {
+                    XCTAssertEqual(title, basic ? "Upgrade to Premium" : "Switch to Basic")
+                } else {
+                    XCTAssertEqual(title, target.hasSuffix(".annual") ? "Switch to annual billing" : "Switch to monthly billing")
+                }
+                let invalid: [(String, JSONValue)] = [
+                    ("provider", .string("stripe")), ("provider", .string("qa-grant")),
+                    ("billing_state", .string("grace_period")), ("purchase_pending", .bool(true)),
+                    ("next_product_id", .string(target)), ("expires", .integer(1000)), ("active", .bool(false))
+                ]
+                for (key, value) in invalid {
+                    var changed = plan
+                    changed[key] = value
+                    XCTAssertNil(PlanActions.changeTitle(for: target, billing: changed, now: now))
+                }
+                XCTAssertNil(PlanActions.changeTitle(for: "other", billing: plan, now: now))
+            }
+        }
+    }
+
     func testOnlyRecognisedCurrentAppleSubscriptionsCanManage() {
         let now = Date(timeIntervalSince1970: 1000)
         var plan: JSONValue = .object([

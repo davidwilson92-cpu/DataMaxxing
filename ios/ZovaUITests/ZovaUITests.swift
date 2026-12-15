@@ -405,6 +405,8 @@ final class ZovaUITests: XCTestCase {
         let notice = app.staticTexts["facebook-coming-soon"]
         reveal(notice, in: app)
         XCTAssertTrue(notice.exists)
+        XCTAssertTrue(app.buttons["Refresh Facebook availability"].exists)
+        XCTAssertFalse(notice.label.contains("coming soon"))
         XCTAssertFalse(app.buttons["Connect Facebook"].exists)
         XCTAssertTrue(app.buttons["Connection options"].exists, "Existing Instagram connection remains available")
         capture(app, "Native Facebook availability before Meta customer approval")

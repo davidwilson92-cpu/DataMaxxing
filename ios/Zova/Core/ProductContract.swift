@@ -56,7 +56,7 @@ enum ProductConnections {
         })
     }
 
-    static let facebookNotice = "Facebook connections are coming soon. You can still prepare and save Facebook captions."
+    static let facebookNotice = "Facebook Page connection is unavailable right now. Refresh to check again or get help below."
 
     static func unavailableMessage(_ platform: String) -> String {
         if platform == "facebook" { return facebookNotice }

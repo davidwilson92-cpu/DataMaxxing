@@ -60,9 +60,16 @@ final class PurchasePresentationUITests: XCTestCase {
         XCTAssertTrue(manage.waitForExistence(timeout: 10))
         XCTAssertTrue(manage.isEnabled)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Manage subscription")).count, 1)
-        XCTAssertTrue(app.staticTexts["To upgrade to Premium, tap Manage subscription, then See All Plans."].exists)
+        let upgrade = app.buttons["Upgrade to Premium"]
+        XCTAssertTrue(upgrade.waitForExistence(timeout: 12))
+        XCTAssertTrue(upgrade.isEnabled)
+        XCTAssertFalse(app.buttons["Switch to Basic"].exists)
         XCTAssertTrue(app.staticTexts["Changing plans can end your free trial. Check Apple’s price and start date before confirming."].exists)
         XCTAssertTrue(app.staticTexts["Premium"].waitForExistence(timeout: 12))
+        for _ in 0..<4 where !upgrade.isHittable { app.swipeUp() }
+        XCTAssertTrue(upgrade.isHittable)
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Basic trial to Premium"; capture.lifetime = .keepAlways; add(capture)
         assertNoExtraBillingButtons()
     }
 
@@ -71,6 +78,8 @@ final class PurchasePresentationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Manage subscription"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Monthly"].exists)
         XCTAssertTrue(app.staticTexts["Premium"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["Switch to Basic"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["Upgrade to Premium"].exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Manage subscription")).count, 1)
         XCTAssertTrue(app.buttons["Restore purchases"].exists)
         assertNoExtraBillingButtons()
@@ -82,6 +91,8 @@ final class PurchasePresentationUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Manage subscription"].exists)
         XCTAssertFalse(app.buttons["Monthly"].exists)
+        XCTAssertFalse(app.buttons["Upgrade to Premium"].exists)
+        XCTAssertFalse(app.buttons["Switch to Basic"].exists)
         assertNoExtraBillingButtons()
     }
 
