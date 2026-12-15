@@ -1,6 +1,6 @@
 {
   "authorised_on": "2026-10-10",
-  "candidate_review": "15 Dec. 1.0.2 explicit switch buttons on eligible Apple plan cards route only to group management. Facebook availability refresh. Native tests. No backend, billing authority, release criteria or deferred register changes.",
+  "candidate_review": "15 Dec. 1.0.2 explicit switch buttons on eligible Apple plan cards route only to group management. Facebook availability refresh. Native tests verify the welcome screen after the cover disappears within the original deadline. No backend, billing authority, release criteria or deferred register changes.",
   "commercial_ready": false,
   "external_beta_authorised_on": "2026-10-20",
   "files": {
@@ -80,7 +80,7 @@
     "ios/ZovaTests/SubscriptionReviewTests.swift": "3aaf3ab05e7ada08eb6dab089b265b2d535279229802f92cdf7c850a70b97a3a",
     "ios/ZovaTests/ZovaPlans.storekit": "7264bbe7851e9aef9e1fab9e50cc55a80fa21745e350716785d124fef1b0e230",
     "ios/ZovaUITests/PurchasePresentationUITests.swift": "940e844156a2ba39f848df4df422b6eaa97c7aeb9a038ddc4e2efe241d7fbf06",
-    "ios/ZovaUITests/ZovaUITests.swift": "ea465f48af9bc4254b022cb5a29c599c8a4785e3b942f15a03b860c6cd041c9c",
+    "ios/ZovaUITests/ZovaUITests.swift": "6df017f6bd087e387f57da8529c7d57281dbd6fc1dfa5a3d86cae32417050273",
     "ios/project.yml": "8f4d6f0271de4aa696e1832a9ee843632344e9642698d57866abd22a55733407",
     "nova/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "nova/access_logging.py": "ca1b8af68d41766694a253d780b48c78838384d985d3e7bcf7c7266696e102fd",

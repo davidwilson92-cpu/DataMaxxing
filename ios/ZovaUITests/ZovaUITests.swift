@@ -806,7 +806,12 @@ final class ZovaUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--test-fresh-install"]
         app.launch()
+        // Sign-in is mounted behind the launch animation. Both conditions must
+        // be true within the original readiness window, before taking evidence.
+        let deadline = ProcessInfo.processInfo.systemUptime + 12
         XCTAssertTrue(app.buttons["continue-zova"].waitForExistence(timeout: 12))
+        let remaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+        XCTAssertTrue(app.otherElements["zova-launch"].waitForNonExistence(timeout: remaining))
         XCTAssertTrue(app.staticTexts["Sign in"].exists)
         XCTAssertTrue(app.textFields["Email address"].exists)
         XCTAssertTrue(app.buttons["Create an account"].exists)
