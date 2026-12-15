@@ -4,6 +4,8 @@ import StoreKit
 /// The signed-in account supplies its server-issued token. The delivery callback
 /// returns only after the server has durably reconciled the signed transaction.
 struct AppleSubscriptions {
+    // App Store Connect group shared by Basic and Premium, including both intervals.
+    static let groupID = "22646733"
     static let productIDs = ["basic.monthly", "basic.annual", "premium.monthly", "premium.annual"]
         .map { "com.zovasocial.app." + $0 }
 

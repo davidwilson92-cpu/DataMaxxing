@@ -187,6 +187,14 @@ struct PaidPlanChooser: View {
                             if !billing["next_product_id"].string.isEmpty {
                                 Text("Scheduled: " + planName(billing["next_product_id"].string) + " from " + membershipDate(billing["renewal_at"].int))
                             }
+                            Text(billing["tier"].string == "basic"
+                                 ? "To upgrade to Premium, tap Manage subscription, then See All Plans."
+                                 : "To switch to Basic or change billing frequency, tap Manage subscription, then See All Plans.")
+                                .fixedSize(horizontal: false, vertical: true)
+                            if billing["status"].string == "trialing" {
+                                Text("Changing plans can end your free trial. Check Apple’s price and start date before confirming.")
+                                    .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                            }
                             Button("Manage subscription") {
                                 guard actions == .manageApple else { return }
                                 showingManagement = true
@@ -270,7 +278,7 @@ struct PaidPlanChooser: View {
             if actions.showsPrices { catalogue.refreshIfIdle() }
             if !busy { run { try await refreshSubscription() } }
         }
-        .manageSubscriptionsSheet(isPresented: $showingManagement)
+        .manageSubscriptionsSheet(isPresented: $showingManagement, subscriptionGroupID: AppleSubscriptions.groupID)
         .onChange(of: actions) { _, value in
             if value != .manageApple { showingManagement = false }
         }
@@ -335,6 +343,8 @@ struct PaidPlanChooser: View {
         if actions == .manageApple {
             Text("Apple confirms the price and date. Upgrades take effect immediately. Downgrades and changes between monthly and annual billing on the same plan take effect at renewal. Your campaigns stay saved. Using them requires Premium.")
                 .font(.footnote).foregroundStyle(.secondary)
+            Text("If Apple’s options don’t appear, open iPhone Settings → your name → Subscriptions → Zova Social → See All Plans.")
+                .font(.footnote).fixedSize(horizontal: false, vertical: true)
         }
         if catalogue.loading { ProgressView("Refreshing Apple plans…") }
         if !catalogue.loading && !catalogue.stale && catalogue.message.isEmpty {

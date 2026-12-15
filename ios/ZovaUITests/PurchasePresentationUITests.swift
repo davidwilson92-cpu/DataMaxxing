@@ -51,6 +51,18 @@ final class PurchasePresentationUITests: XCTestCase {
         capture.name = "Clean launch paywall"; capture.lifetime = .keepAlways; add(capture)
     }
 
+    func testBasicTrialExplainsUpgradeWithoutAnotherCheckout() {
+        openAccountPlan("--fixture-basic-trial")
+        let manage = app.buttons["Manage subscription"]
+        XCTAssertTrue(manage.waitForExistence(timeout: 10))
+        XCTAssertTrue(manage.isEnabled)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Manage subscription")).count, 1)
+        XCTAssertTrue(app.staticTexts["To upgrade to Premium, tap Manage subscription, then See All Plans."].exists)
+        XCTAssertTrue(app.staticTexts["Changing plans can end your free trial. Check Apple’s price and start date before confirming."].exists)
+        XCTAssertTrue(app.staticTexts["Premium"].waitForExistence(timeout: 12))
+        assertNoExtraBillingButtons()
+    }
+
     func testActiveApplePlanHasOneManagementActionAndNoSecondCheckout() {
         openAccountPlan("--fixture-active-apple")
         XCTAssertTrue(app.buttons["Manage subscription"].waitForExistence(timeout: 10))

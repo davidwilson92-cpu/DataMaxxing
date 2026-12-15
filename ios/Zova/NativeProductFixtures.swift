@@ -127,16 +127,21 @@ final class NativeProductFixtures: URLProtocol {
         var membershipBilling: JSONValue = .object(["required": .bool(true), "active": .bool(false), "native_purchases": .bool(storeKit),
             "account_token": .string("F0B1B7A2-0AA3-49F6-8DF2-41B9137A1138")])
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("--fixture-temporary-premium") || args.contains("--fixture-active-apple") {
-            let apple = args.contains("--fixture-active-apple")
+        let basicTrial = args.contains("--fixture-basic-trial")
+        if basicTrial || args.contains("--fixture-temporary-premium") || args.contains("--fixture-active-apple") {
+            let apple = basicTrial || args.contains("--fixture-active-apple")
             membershipBilling["provider"] = .string(apple ? "apple" : "qa-grant")
-            membershipBilling["tier"] = .string("premium")
+            membershipBilling["tier"] = .string(basicTrial ? "basic" : "premium")
             membershipBilling["active"] = .bool(true)
             membershipBilling["expires"] = .integer(Int(Date().timeIntervalSince1970) + 86400)
             membershipBilling["status"] = .string(apple ? "active" : "temporary_access")
             membershipBilling["billing_state"] = membershipBilling["status"]
             membershipBilling["product_id"] = apple ? .string("com.zovasocial.app.premium.monthly") : .null
-            membershipBilling["renewing"] = .bool(false)
+            if basicTrial {
+                membershipBilling["product_id"] = .string("com.zovasocial.app.basic.monthly")
+                membershipBilling["status"] = .string("trialing")
+            }
+            membershipBilling["renewing"] = .bool(basicTrial)
         }
         if path == "/api/native/subscription/refresh" { return ok(membershipBilling) }
         if path.hasPrefix("/api/native/subscription/"), ["prepare", "cancel-intent"].contains(path.components(separatedBy: "/").last ?? "") { return ok(.object(["ready": .bool(true)])) }
