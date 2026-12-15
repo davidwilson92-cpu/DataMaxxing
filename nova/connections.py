@@ -21,13 +21,18 @@ def connection_options():
 
 
 def reviewed_page_connection():
-    """Only the reviewed Meta app, scopes and exact redirect qualify for paid beta."""
-    from .membership import _paid_staging
+    """Only offer Page consent on a reviewed app, service and callback combination."""
+    from .membership import _paid_staging, apple_mode
     from .social import META_SCOPES
-    if not _paid_staging() or os.getenv("META_APP_ID") != "1034305066042973":
+    if os.getenv("META_APP_ID") != "1034305066042973":
         return False
-    redirect = os.getenv("META_REDIRECT_URI") or os.environ["PUBLIC_BASE_URL"] + "/oauth/meta/callback"
-    return (redirect == "https://zova-social-paid-staging.onrender.com/oauth/meta/callback"
+    base = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+    production = (os.getenv("RENDER_SERVICE_ID") == "srv-d9rqg6navr4c739thoeg"
+                  and base == "https://zova-social.com" and apple_mode() == "apple-prod")
+    if not (production or _paid_staging()):
+        return False
+    callback = base + "/oauth/meta/callback"
+    return ((os.getenv("META_REDIRECT_URI") or callback) == callback
             and set(META_SCOPES.split(",")) == {"pages_show_list", "pages_read_engagement", "pages_manage_posts"})
 
 
