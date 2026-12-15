@@ -1,6 +1,6 @@
 {
   "authorised_on": "2026-10-10",
-  "candidate_review": "15 Dec. 1.0.2 iOS Apple plan management opens the verified Zova group directly. Add Basic trial guidance and UI regression case. No billing authority, migration, release gates or 79 deferred findings changed.",
+  "candidate_review": "15 Dec. 1.0.2 iOS Apple plan management opens the verified Zova group directly. Add Basic trial guidance and UI regression case with one simulator launch for each test. No billing authority, migration, release gates or 79 deferred findings changed.",
   "commercial_ready": false,
   "external_beta_authorised_on": "2026-10-20",
   "files": {
@@ -79,7 +79,7 @@
     "ios/ZovaTests/PurchaseRecoveryTests.swift": "47bcd46a391dbd08509173dfc2bee5a548da3e2d8528d3fb365b9a63db3712bb",
     "ios/ZovaTests/SubscriptionReviewTests.swift": "3aaf3ab05e7ada08eb6dab089b265b2d535279229802f92cdf7c850a70b97a3a",
     "ios/ZovaTests/ZovaPlans.storekit": "7264bbe7851e9aef9e1fab9e50cc55a80fa21745e350716785d124fef1b0e230",
-    "ios/ZovaUITests/PurchasePresentationUITests.swift": "69fc5aa069fd2b0819041686e95170a239d4d4a94ac2fd95a0968424abbb2491",
+    "ios/ZovaUITests/PurchasePresentationUITests.swift": "b446a007b300bdffd811bfa395ba590347328bad548327df749d2e72e4b3a796",
     "ios/ZovaUITests/ZovaUITests.swift": "34d24a2c728462ebb7ca77c7132b21dff5c741dcf470b69a9c651368d677af11",
     "ios/project.yml": "8f4d6f0271de4aa696e1832a9ee843632344e9642698d57866abd22a55733407",
     "nova/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

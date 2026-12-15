@@ -20,7 +20,8 @@ final class PurchasePresentationUITests: XCTestCase {
         session.locale = Locale(identifier: "en_GB")
         app = XCUIApplication()
         app.launchArguments = ["--native-fixture", "--fixture-membership", "--fixture-storekit"]
-        app.launch()
+        // Each test selects its account before launching. Avoid starting a second
+        // StoreKit catalogue just to terminate the first one mid-load.
     }
 
     override func tearDownWithError() throws {
@@ -29,6 +30,7 @@ final class PurchasePresentationUITests: XCTestCase {
     }
 
     func testBrandedButtonShowsAppleConfirmationBeforeCancellation() {
+        app.launch()
         let monthly = app.buttons["Monthly"]
         XCTAssertTrue(monthly.waitForExistence(timeout: 15)); monthly.tap()
         let buy = app.buttons["Start 7-day free trial"].firstMatch
@@ -39,6 +41,7 @@ final class PurchasePresentationUITests: XCTestCase {
     }
 
     func testLaunchPaywallExplainsPlansWithoutDiagnostics() {
+        app.launch()
         XCTAssertTrue(app.staticTexts["Choose your plan"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["Manage subscription"].exists)
         XCTAssertTrue(app.buttons["Restore purchases"].exists)
@@ -89,7 +92,6 @@ final class PurchasePresentationUITests: XCTestCase {
     }
 
     private func openAccountPlan(_ scenario: String) {
-        app.terminate()
         app.launchArguments.append(scenario)
         app.launch()
         let tab = app.buttons["tab-Account"]
