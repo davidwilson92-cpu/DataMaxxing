@@ -199,6 +199,17 @@ final class NativeProductFixtures: URLProtocol {
             return ok(value)
         }
         if path == "/api/conversation/plan" { return ok(.object(["action": .string(input["message"].string.lowercased().contains("shorter") ? "rewrite" : "create"), "platforms": input["selected_platforms"], "brief": input["message"]])) }
+        if path == "/api/inbox" {
+            let sample = request.url?.query == "sample=true"
+            let comment: JSONValue = .object(["id": .string("example"), "sample": .bool(true), "time": .integer(1797000000),
+                "name": .string("Ceramics"), "author": .string("Jamie"), "platform": .string("instagram"),
+                "text": .string("Can I book?"), "delivery": .string("ready"), "ref": .string("sample-comment")])
+            return ok(.object(["samples": .bool(true), "premium": .bool(true), "items": .array(sample ? [comment] : [])]))
+        }
+        if path == "/api/ai/inbox" { return ok(.object(["draft": .string("Which date works for you?")])) }
+        if path == "/api/inbox/reply", input["sample"].bool, input["confirm_public"] == .bool(false) {
+            return ok(.object(["delivery": .string("simulated")]))
+        }
         if path == "/api/ai/rewrite" { return ok(.object(["posts": .strings(["A little clay. A fresh start."])])) }
         if path == "/api/ai/generate" {
             let fresh = input["source_draft_id"].int > 0

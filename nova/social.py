@@ -122,13 +122,15 @@ def _x_refresh(conn: SocialConnection, db: Session) -> str:
 
 # ---------- Meta OAuth (Facebook + Instagram) ----------
 
-def meta_authorize_url(state: str, *, include_instagram: bool = False) -> str:
+def meta_authorize_url(state: str, *, include_instagram: bool = False, comments: bool = False) -> str:
     app_id = os.environ.get("META_APP_ID")
     if not app_id:
         raise RuntimeError("Meta OAuth is not configured")
     version = os.environ.get("META_GRAPH_VERSION", "v23.0")
     redirect = os.environ.get("META_REDIRECT_URI") or f"{public_base()}/oauth/meta/callback"
     scopes = INSTAGRAM_FACEBOOK_SCOPES if include_instagram else META_SCOPES
+    if comments:
+        scopes += ",instagram_manage_comments" if include_instagram else ",pages_read_user_content,pages_manage_engagement"
     params = {"client_id": app_id, "redirect_uri": redirect, "state": state, "scope": scopes, "response_type": "code"}
     return f"https://www.facebook.com/{version}/dialog/oauth?{urlencode(params)}"
 
@@ -177,12 +179,14 @@ def meta_exchange(code: str, *, include_instagram: bool = False) -> list[dict[st
 
 # ---------- Instagram OAuth (direct Instagram Login) ----------
 
-def instagram_authorize_url(state: str) -> str:
+def instagram_authorize_url(state: str, *, comments: bool = False) -> str:
     app_id = os.environ.get("INSTAGRAM_APP_ID")
     if not app_id:
         raise RuntimeError("Direct Instagram Login is not configured")
     redirect = os.environ.get("INSTAGRAM_REDIRECT_URI") or f"{public_base()}/oauth/instagram/callback"
     scopes = os.environ.get("INSTAGRAM_SCOPES", INSTAGRAM_SCOPES)
+    if comments:
+        scopes += ",instagram_business_manage_comments"
     params = {
         "client_id": app_id,
         "redirect_uri": redirect,

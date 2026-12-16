@@ -385,7 +385,7 @@ private struct NativeProductPages: View {
     }
     @ViewBuilder private func page(_ index: Int) -> some View {
         switch index {
-        case 0: NativeStudioView(nextMove: $nextMove, strategy: $strategy)
+        case 0: NativeStudioView(nextMove: $nextMove, strategy: $strategy, connectInbox: { await session.connect($0) })
         case 4: NativeCampaignView(embedded: true)
         case 1: NativeScheduleView()
         case 2: NativePerformanceView()

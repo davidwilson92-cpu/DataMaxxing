@@ -258,6 +258,8 @@ from .campaigns import router as campaign_router
 app.include_router(campaign_router)
 from .campaign_controls import router as campaign_controls_router
 app.include_router(campaign_controls_router)
+from .inbox import router as inbox_router, allow_comment_login
+app.include_router(inbox_router)
 
 @app.get('/campaigns', response_class=HTMLResponse)
 def campaign_page(request:Request, db:Session=Depends(get_db)):
@@ -898,7 +900,7 @@ def connect_platform(platform: str, request: Request):
     options = connection_options()
     if platform not in options:
         raise HTTPException(404, "Unknown social platform")
-    return templates.TemplateResponse(request, "connect.html", template_context(request, user, platform=platform, connection=options[platform]))
+    return templates.TemplateResponse(request, "connect.html", template_context(request, user, platform=platform, connection=options[platform], comment_login=allow_comment_login()))
 
 
 def connection_return(request: Request, platform: str, outcome: str = "connected"):
@@ -944,11 +946,19 @@ def oauth_x_callback(request:Request,code:str|None=None,state:str|None=None,erro
     from .connection_review import stage
     return stage(db,request,row,'x',[dict(platform="x",account_id=str(user_info["id"]),username=user_info.get("username","") or "",display_name=user_info.get("name","") or "",access=token["access_token"],refresh=token.get("refresh_token"),expires_in=token.get("expires_in"),scope=token.get("scope", ""),metadata={"profile_image_url":user_info.get("profile_image_url")})])
 
+def comment_options(request):
+    if request.query_params.get("comments") == "1":
+        if not allow_comment_login():
+            raise HTTPException(403, "Comment access is unavailable.")
+        return {"comments": True}
+    return {}
+
+
 @app.get("/oauth/meta/start")
 def oauth_meta_start(request:Request,db:Session=Depends(get_db)):
     user=current_user(request)
     if unavailable := ensure_connection_ready(request,"facebook"): return unavailable
-    state=_new_state(db,user.id,"meta"); return RedirectResponse(meta_authorize_url(state),302)
+    state=_new_state(db,user.id,"meta"); return RedirectResponse(meta_authorize_url(state, **comment_options(request)),302)
 
 @app.get("/oauth/instagram/facebook/start")
 def oauth_instagram_facebook_start(request:Request,db:Session=Depends(get_db)):
@@ -956,7 +966,7 @@ def oauth_instagram_facebook_start(request:Request,db:Session=Depends(get_db)):
     if not connection_options()["instagram"]["facebook_ready"]:
         return RedirectResponse("/connect/instagram?error=facebook_unavailable",303)
     state=_new_state(db,user.id,"instagram_facebook")
-    return RedirectResponse(meta_authorize_url(state,include_instagram=True),302)
+    return RedirectResponse(meta_authorize_url(state,include_instagram=True, **comment_options(request)),302)
 
 @app.get("/oauth/meta/callback")
 def oauth_meta_callback(request:Request,code:str|None=None,state:str|None=None,error:str|None=None,db:Session=Depends(get_db)):
@@ -990,7 +1000,7 @@ def oauth_instagram_start(request:Request,db:Session=Depends(get_db)):
     user=current_user(request)
     if not connection_options()["instagram"]["direct_ready"]:
         return RedirectResponse("/connect/instagram?error=unavailable",303)
-    try:url=instagram_authorize_url(_new_state(db,user.id,"instagram"))
+    try:url=instagram_authorize_url(_new_state(db,user.id,"instagram"), **comment_options(request))
     except RuntimeError: return RedirectResponse("/connect/instagram?error=unavailable",303)
     return RedirectResponse(url,302)
 

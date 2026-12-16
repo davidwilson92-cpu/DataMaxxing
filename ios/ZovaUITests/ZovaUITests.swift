@@ -604,6 +604,23 @@ final class ZovaUITests: XCTestCase {
         }
         assertTarget(day, app: app)
     }
+    func testInboxExampleCanBeOpenedWithoutSending() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-fixture"]
+        app.launch()
+        let inbox = app.buttons["studio-inbox"]
+        XCTAssertTrue(inbox.waitForExistence(timeout: 12))
+        inbox.tap()
+        let samples = app.buttons["inbox-samples"]
+        XCTAssertTrue(samples.waitForExistence(timeout: 8))
+        samples.tap()
+        let comment = app.buttons["inbox-comment"].firstMatch
+        XCTAssertTrue(comment.waitForExistence(timeout: 8))
+        if !comment.isHittable { app.swipeUp() }
+        comment.tap()
+        XCTAssertTrue(app.navigationBars["Sample reply"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["Post reply"].exists)
+    }
     func testThreadExplanationAndSecondaryTargets() {
         let app = XCUIApplication(); app.launchArguments = ["--native-fixture"]; app.launch()
         XCTAssertTrue(app.buttons["brand-selector"].waitForExistence(timeout: 12))

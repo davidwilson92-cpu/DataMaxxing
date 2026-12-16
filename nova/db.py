@@ -220,6 +220,17 @@ class SocialConnection(BrandScoped, Base):
     user: Mapped[User] = relationship(back_populates='social_connections')
 
 
+class InboxState(BrandScoped, Base):
+    """Opaque identity and disposition only. Comment text stays at the provider."""
+    __tablename__ = "zova_inbox_states"
+    __table_args__ = (UniqueConstraint("user_id", "brand_id", "fingerprint"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+    delivery: Mapped[str] = mapped_column(String(16), default="ready")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class OAuthState(Base):
     __tablename__ = 'nova_oauth_states'
     brand_id: Mapped[int] = mapped_column(Integer, default=0, server_default='0')

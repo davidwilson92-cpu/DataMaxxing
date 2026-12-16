@@ -25,6 +25,7 @@ struct NativeStudioView: View {
     @Binding var strategy: Bool
     @FocusState private var focused: Bool
     @State private var chooseDraftPlatform = false
+    let connectInbox: (String) async -> Void
     @State private var history = false
     @State private var options = false
     @State private var importer = false
@@ -258,6 +259,7 @@ struct NativeStudioView: View {
                     }
                 } label: { HStack(spacing: 5) { Text(store.account["brand"]["name"].string); Image(systemName: "chevron.down").font(.caption2) }.font(.caption).foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.disabled(store.busy).accessibilityIdentifier("brand-selector")
                 Spacer()
+                InboxLauncher(connect: connectInbox).id(store.brand)
                 Button { history = true } label: { Image(systemName: "clock.arrow.circlepath").frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("Your posts").disabled(store.busy)
             }
         }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 4)

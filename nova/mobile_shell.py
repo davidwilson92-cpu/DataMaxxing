@@ -290,6 +290,14 @@ def browser_prompt(ticket: str, request: Request):
                     choices += '<details><summary>Connect through Facebook instead</summary><p>For Instagram linked to a Facebook Page.</p>' + button('Continue with Facebook', 'facebook') + '</details>'
             elif option['ready']:
                 choices = button('Continue to ' + option['name'])
+            from .inbox import allow_comment_login
+            if option['ready'] and platform in ('instagram', 'facebook') and allow_comment_login():
+                choices += '<details><summary>Connect with comment access</summary><p>Allow Inbox to read public comments and send replies you approve. Meta may restrict access to app testers.</p>'
+                if platform == 'facebook' or option.get('direct_ready'):
+                    choices += button('Connect ' + option['name'] + ' with comments', 'comments')
+                if platform == 'instagram' and option.get('facebook_ready'):
+                    choices += button('Connect Instagram with comments via Facebook', 'facebook_comments')
+                choices += '</details>'
             if not choices or not option['ready']:
                 choices += '<p>Connection setup is not available yet. Your saved work is unchanged.</p>'
             return HTMLResponse(f'''<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect {option['name']} | Zova</title><link rel="stylesheet" href="/static/mobile-auth.css?v=20261025-connect"><script defer src="/static/mobile-connect.js?v=20261025"></script></head><body><main><h1>Connect {option['name']}</h1><p>Zova account: {html.escape(user.email)}</p>{choices}<p>Sign in, check the profile, then confirm. Nothing publishes during setup.</p><form method="post" data-connection-form><input type="hidden" name="proof" value="{proof}"><button name="decision" value="cancel">This isn’t my Zova account</button></form></main></body></html>''')
@@ -297,7 +305,7 @@ def browser_prompt(ticket: str, request: Request):
 
 
 @router.post('/mobile/browser/{ticket}', include_in_schema=False)
-def browser_accept(ticket: str, request: Request, proof: str = Form(...), decision: Literal['continue', 'cancel'] = Form('continue'), method: Literal['direct', 'facebook'] | None = Form(None)):
+def browser_accept(ticket: str, request: Request, proof: str = Form(...), decision: Literal['continue', 'cancel'] = Form('continue'), method: Literal['direct', 'facebook', 'comments', 'facebook_comments'] | None = Form(None)):
     require_enabled()
     if decision == 'continue' and (resumed := resume_browser(ticket, request)):
         return resumed
@@ -326,10 +334,12 @@ def browser_accept(ticket: str, request: Request, proof: str = Form(...), decisi
             if request.query_params.get('return_to_app') == '1':
                 response.set_cookie('zova_social_return', social_return_cookie(ticket), max_age=1200,
                                     httponly=True, secure=os.environ.get('PUBLIC_BASE_URL', '').startswith('https://'), samesite='lax')
-            start = ('/oauth/instagram/facebook/start' if method == 'facebook' and platform == 'instagram'
+            start = ('/oauth/instagram/facebook/start' if method in ('facebook', 'facebook_comments') and platform == 'instagram'
                      else options[platform]['start'])
             if method and options[platform]['ready']:
                 start += ('?' + target.query if target.query else '')
+                if method in ('comments', 'facebook_comments') and platform in ('instagram', 'facebook'):
+                    start += ('&' if target.query else '?') + 'comments=1'
                 if request.query_params.get('return_to_app') == '1':
                     return provider_bridge(response, start)
                 response.headers['location'] = start

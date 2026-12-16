@@ -8,7 +8,8 @@ import hmac
 from datetime import timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from .db import InboxState
 
 from . import allowances
 from .db import (ContentSeries, DeletionRequest, DiscoveryJob, MobileSession, OAuthState,
@@ -59,6 +60,7 @@ def initiate(db, uid, password):
     db.execute(update(SeriesOccurrence).where(SeriesOccurrence.user_id==uid,SeriesOccurrence.status=='planned').values(status='cancelled'))
     db.execute(update(DiscoveryJob).where(DiscoveryJob.user_id==uid).values(
         status='cancelled', lease=None, lease_expires_at=None, result_json='{}', completed_at=None))
+    db.execute(delete(InboxState).where(InboxState.user_id == uid).execution_options(all_brands=True))
     db.execute(update(SocialConnection).where(SocialConnection.user_id==uid).values(active=False))
     db.execute(update(MobileSession).where(MobileSession.user_id==uid).values(revoked=True))
     db.execute(update(RecoveryToken).where(RecoveryToken.user_id==uid).values(used=True))

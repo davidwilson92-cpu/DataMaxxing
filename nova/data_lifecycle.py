@@ -154,6 +154,7 @@ def erase_local_account(db, uid, verified_case, *, writes_paused=False):
     for receipt in receipts:
         receipt.status='erasing';receipt.scope=plan['retained'];receipt.completed_at=None
     request.status='erasing';request.completed_at=None;db.commit()  # Revoke access before storage operations.
+    db.execute(delete(models.InboxState).where(models.InboxState.user_id == uid).execution_options(all_brands=True))
     removed_paths=[]
     for asset in rows(db,models.MediaAsset,uid):
         if asset.storage_key:
