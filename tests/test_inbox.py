@@ -22,7 +22,7 @@ def sample(monkeypatch):
     client, uid, *_ = account()
     result = client.post("/api/inbox?sample=true")
     assert result.status_code == 200, result.text[:100]
-    assert len(result.json()["items"]) == 4
+    assert len(result.json()["items"]) == 8
     return client, uid, result.json()["items"][0]["ref"]
 
 

@@ -38,6 +38,11 @@ struct InboxThread: View {
                     Text(item["author"].string).font(.headline)
                     Text(item["text"].string).textSelection(.enabled)
                 } header: { Text("Comment") }
+                if premium && !uncertain && delivery == "ready" && !resolved && !item["reason"].string.isEmpty {
+                    Section {
+                        Text(item["reason"].string)
+                    } header: { Text(item["rank"].int > 0 ? "Why reply" : "Worth considering") }
+                }
                 if uncertain || delivery == "unknown" {
                     Section {
                         Label("Delivery unconfirmed", systemImage: "exclamationmark.triangle").font(.headline)

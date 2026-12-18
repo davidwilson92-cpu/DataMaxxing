@@ -203,8 +203,9 @@ final class NativeProductFixtures: URLProtocol {
             let sample = request.url?.query == "sample=true"
             let comment: JSONValue = .object(["id": .string("example"), "sample": .bool(true), "time": .integer(1797000000),
                 "name": .string("Ceramics"), "author": .string("Jamie"), "platform": .string("instagram"),
+                "rank": .integer(1), "reason": .string("Fits your booking goal."),
                 "text": .string("Can I book?"), "delivery": .string("ready"), "ref": .string("sample-comment")])
-            return ok(.object(["samples": .bool(true), "premium": .bool(true), "items": .array(sample ? [comment] : [])]))
+            return ok(.object(["samples": .bool(true), "premium": .bool(true), "ranking": .bool(true), "using_strategy": .bool(true), "items": .array(sample ? [comment] : [])]))
         }
         if path == "/api/ai/inbox" { return ok(.object(["draft": .string("Which date works for you?")])) }
         if path == "/api/inbox/reply", input["sample"].bool, input["confirm_public"] == .bool(false) {

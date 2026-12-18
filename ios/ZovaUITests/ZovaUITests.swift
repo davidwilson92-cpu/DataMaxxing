@@ -619,6 +619,7 @@ final class ZovaUITests: XCTestCase {
         if !comment.isHittable { app.swipeUp() }
         comment.tap()
         XCTAssertTrue(app.navigationBars["Sample reply"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Fits your booking goal."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Post reply"].exists)
     }
     func testThreadExplanationAndSecondaryTargets() {

@@ -1,18 +1,26 @@
 import SwiftUI
 
 enum InboxFilter: String, CaseIterable {
+    case picks = "Worth replying to"
     case all = "All", unread = "Unread", awaiting = "Awaiting reply", care = "Needs care"
     case lead = "Enquiries", resolved = "Resolved"
 
     func includes(_ row: JSONValue) -> Bool {
         switch self {
+        case .picks: return row["rank"].int > 0 && InboxFilter.awaiting.includes(row)
         case .all: return true
         case .unread: return row["unread"].bool
-        case .awaiting: return !row["resolved"].bool && row["delivery"].string == "ready"
-        case .care: return !row["resolved"].bool && row["priority"].string == "Needs care"
+        case .awaiting: return !row["answered"].bool && !row["resolved"].bool && row["delivery"].string == "ready"
+        case .care: return InboxFilter.awaiting.includes(row) && row["priority"].string == "Needs care"
         case .lead: return !row["resolved"].bool && row["priority"].string == "Enquiry"
         case .resolved: return row["resolved"].bool
         }
+    }
+
+    func list(_ rows: [JSONValue], platform: String) -> [JSONValue] {
+        let filtered = rows.filter { (platform.isEmpty || $0["platform"].string == platform) && includes($0) }
+        guard self == .picks else { return filtered }
+        return Array(filtered.sorted { $0["rank"].int < $1["rank"].int }.prefix(3))
     }
 }
 
@@ -62,7 +70,17 @@ private struct NativeInboxView: View {
     @State private var discard = false
 
     private var visible: [JSONValue] {
-        rows.filter { (platform.isEmpty || $0["platform"].string == platform) && filter.includes($0) }
+        filter.list(rows, platform: platform)
+    }
+    private var careCount: Int { InboxFilter.care.list(rows, platform: platform).count }
+    private var heading: String {
+        filter == .picks ? "Worth replying to · \(visible.count)" : "Comments · \(visible.count)"
+    }
+    private var filters: [InboxFilter] {
+        InboxFilter.allCases.filter { choice in
+            if choice == .picks { return info["ranking"].bool }
+            return info["premium"].bool || (choice != .care && choice != .lead)
+        }
     }
     private var hasDrafts: Bool { drafts.values.contains { !$0.isEmpty } }
 
@@ -100,23 +118,39 @@ private struct NativeInboxView: View {
                             Text("Instagram").tag("instagram")
                         }
                         Picker("Show", selection: $filter) {
-                            ForEach(InboxFilter.allCases, id: \.rawValue) { choice in
-                                if info["premium"].bool || (choice != .care && choice != .lead) {
-                                    Text(choice.rawValue).tag(choice)
-                                }
+                            ForEach(filters, id: \.rawValue) { choice in
+                                Text(choice.rawValue).tag(choice)
+                            }
+                        }
+                        if filter == .picks && careCount > 0 {
+                            Button {
+                                filter = .care
+                            } label: {
+                                Label("Needs care · \(careCount)", systemImage: "exclamationmark.bubble")
                             }
                         }
                     } footer: {
                         Text(sample ? "Fictional examples for this brand." : "Up to 10 top-level text comments on each of the 5 latest posts per account. Pull down to refresh.")
                     }
-                    Section("Comments · \(visible.count)") {
+                    Section(heading) {
+                        if filter == .picks && !rows.isEmpty {
+                            Text(info["using_strategy"].bool
+                                ? "Up to three picks based on your strategy, the question and visible interest."
+                                : "Up to three useful conversations. Confirm a strategy in Account for more relevant picks.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                         if visible.isEmpty {
-                            Text(rows.isEmpty ? "No comments loaded. Check your connections above." : "No matches. Try another filter.")
-                                .foregroundStyle(.secondary)
+                            if filter == .picks && !rows.isEmpty {
+                                Text("Nothing stands out right now. No need to reply to everything.")
+                                Button("Show all comments") { filter = .all }
+                            } else {
+                                Text(rows.isEmpty ? "No comments loaded. Check your connections above." : "No matches. Try another filter.")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         ForEach(visible, id: \.["id"].string) { row in
                             Button { selected = row } label: {
-                                InboxSummary(row: row, hasDraft: !(drafts[row["id"].string] ?? "").isEmpty)
+                                InboxSummary(row: row, highlight: filter == .picks, hasDraft: !(drafts[row["id"].string] ?? "").isEmpty)
                             }.disabled(working).buttonStyle(.plain).accessibilityIdentifier("inbox-comment")
                         }
                     }
@@ -194,8 +228,9 @@ private struct NativeInboxView: View {
         do {
             let next = try await store.request(example ? "/api/inbox?sample=true" : "/api/inbox", method: "POST", body: .object([:]))
             guard !Task.isCancelled, !next["items"].isNull else { return }
-            if example != sample || !next["premium"].bool && (filter == .lead || filter == .care) {
-                filter = .all
+            if info.isNull || example != sample || (!next["ranking"].bool && filter == .picks)
+                || (!next["premium"].bool && (filter == .lead || filter == .care)) {
+                filter = next["ranking"].bool ? .picks : .all
                 platform = ""
             }
             sample = example
@@ -212,6 +247,7 @@ private struct NativeInboxView: View {
 
 private struct InboxSummary: View {
     let row: JSONValue
+    let highlight: Bool
     let hasDraft: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -225,6 +261,10 @@ private struct InboxSummary: View {
             }
             Text(platformTitle(row) + " · " + row["name"].string).font(.caption).foregroundStyle(.secondary)
             Text(row["text"].string).lineLimit(3)
+            if highlight && !row["reason"].string.isEmpty {
+                Label(row["reason"].string, systemImage: "lightbulb")
+                    .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Text(status).font(.caption.bold()).foregroundStyle(ZovaDesign.purple)
                 Spacer()
@@ -241,6 +281,7 @@ private struct InboxSummary: View {
         default:
             if row["resolved"].bool { return "Resolved" }
             if hasDraft { return "Draft" }
+            if row["answered"].bool { return "Already replied" }
             return row["priority"].string.isEmpty ? "Awaiting reply" : row["priority"].string
         }
     }

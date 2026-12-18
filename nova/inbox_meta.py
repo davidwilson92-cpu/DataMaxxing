@@ -69,8 +69,17 @@ class MetaComments:
 
     def recent(self):
         edge, body = ("media", "caption") if self.instagram else ("posts", "message")
-        fields = f"id,{body},comments.limit(10){{{self.fields}}}"
-        posts = self.read(f"{self.owner}/{edge}", fields, limit=5)["data"]
+        # Ask for visible interest and a bounded check for replies from our own account.
+        # Meta can grant comment reads without permitting every optional field.
+        nested = "replies.limit(5){username}" if self.instagram else "comments.limit(5){from}"
+        fields = f"id,{body},comments.limit(10){{{self.fields},like_count,{nested}}}"
+        try:
+            posts = self.read(f"{self.owner}/{edge}", fields, limit=5)["data"]
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code not in (400, 403):
+                raise
+            fields = f"id,{body},comments.limit(10){{{self.fields}}}"
+            posts = self.read(f"{self.owner}/{edge}", fields, limit=5)["data"]
         items = []
         for post in posts[:5]:
             for raw in post.get("comments", {}).get("data", [])[:10]:
@@ -78,6 +87,15 @@ class MetaComments:
                 if row:
                     row.update(post=(post.get(body) or "")[:1500], post_id=identifier(post["id"]))
                     row["time"] = datetime.fromisoformat(row["date"].replace('Z', '+00:00')).timestamp()
+                    likes = raw.get("like_count")
+                    if type(likes) is int and likes >= 0:
+                        row["likes"] = likes
+                    replies = (raw.get("replies" if self.instagram else "comments") or {}).get("data") or []
+                    if self.instagram:
+                        row["answered"] = bool(self.username) and any(
+                            (reply.get("username") or "").casefold() == self.username.casefold() for reply in replies)
+                    else:
+                        row["answered"] = any(str((reply.get("from") or {}).get("id")) == self.owner for reply in replies)
                     items.append(row)
         return items
 
