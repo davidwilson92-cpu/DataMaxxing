@@ -16,13 +16,18 @@ post posts engagement only also local good most many much into just some offer""
 CARE = re.compile(r"\b(angry|complaint|refund\w*|broken|unhappy|missing|damaged|disappointed|charged twice|"
                   r"wrong (?:item|size|order)|(?:never|hasn.t|haven.t|not) (?:arrived|received|working|delivered)|"
                   r"(?:order|parcel|delivery) (?:is |was )?late|still waiting|unsafe|scam|fraud|"
-                  r"can.t log in|allerg\w*|stolen|unauthori[sz]ed)\b")
+                  r"can.t log in|allerg\w*|stolen|unauthori[sz]ed|charg(?:ed|ing) (?:me |us )?twice|"
+                  r"privately|private (?:message|chat|details)|(?:can|could|please|may) (?:i |we |you )?dm|"
+                  r"my (?:order|payment|refund|booking|parcel|delivery)|contact support|still no reply)\b")
 SPAM = re.compile(r"\b(follow (?:me|back)|follow for follow|f4f|promote (?:it|on|this)|send (?:it|this|pic|post) (?:to|on)|"
                   r"(?:buy|get|free) (?:more )?(?:followers|likes)|giveaway winner|crypto profits?|dm (?:it|us|me) for promo)\b")
 PRIVATE = re.compile(r"\b\S+@\S+\.\w+|\+?\d[\d ()-]{6,}\d|\b(?:my )?(?:order|reference|ticket)\s*(?:number|no\.?|#)?\s*[\da-z-]*\d{3}")
 SALE = re.compile(r"\b(price\w*|costs?|how much|book(?:ing)?s?|buy|ordering|available|availability|"
                   r"in stock|restock|discount|shipping|do you ship|delivery|quote|sign up|reserve|"
-                  r"where (?:can|do) i (?:get|find)|place an order|can i order|pre.?order|can i join)\b")
+                  r"where (?:can|do) i (?:get|find)|place an order|can i order|pre.?order|can i join|"
+                  r"(?:any|still|have|more|there) (?:free )?(?:spaces?|places?|seats?|slots?|tickets?)|"
+                  r"(?:spaces?|places?|seats?|slots?|tickets?) (?:left|remaining)|waiting list|"
+                  r"(?:accept|taking) (?:new )?(?:clients|bookings)|pricing|signing up)\b")
 DISCUSSION = re.compile(r"\b(how (?:do|did|can|would|to)|why|what.s the difference|which|recommend\w*|"
                         r"any tips|advice|explain|compare|versus|tutorial|beginners?|accessible|accessibility)\b")
 ADVOCACY = re.compile(r"\b(i.ve|i have|i|we|our team|my team) (?:just )?(?:shared|recommended|tried|used|visited|attended|made|learned|learnt)\b")
@@ -82,12 +87,12 @@ def assess(item, strategy, now):
         ("?" in text and len(words) >= 3 and QUESTION.search(text))
         or re.search(r"\b(how (?:do|did|can|would|to)|why|what.s the difference|which|any tips|can you|could you)\b", text)
         or ("?" in text and DISCUSSION.search(text)))
-    enquiry = kind == "Enquiry" and (QUESTION.search(text) or "?" in text or len(words) <= 3
-                                    or re.search(r"\b(need|want|looking|interested|please)\b", text))
+    enquiry = kind == "Enquiry" and (
+        "?" in text or re.search(r"\b(how much|can i|do you|need|want|where|please|interested|any|looking for)\b", text)
+        or text.strip() in {"price", "cost", "availability", "pricing"})
     advocates = ADVOCACY.search(text) and len(words) >= 6
-    if enquiry and not ("?" in text or re.search(r"\b(how much|can i|do you|need|want|where|please|interested)\b", text)
-                        or text.strip() in {"price", "cost", "availability"}):
-        enquiry = False
+    if re.search(r"\b(?:best|greatest|coolest|cutest|most amazing)\b.{0,35}\bever\b", text):
+        return 0, "This looks like praise. A reaction may be enough."
     if not (question or enquiry or advocates):
         return 0, "No clear question or next step. Reply only if you can add something useful."
     topic = terms(text)

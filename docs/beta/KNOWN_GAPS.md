@@ -1,5 +1,7 @@
 ## 18 December 2026 — prioritised replies on internal staging
 
+Server refinement after 20 extra examples keeps private help out of reach picks and recognises availability enquiries. All 50 focused checks passed. Native files unchanged from 7ddab31.
+
 Build 53 was confirmed in the internal group with paid staging at 91d2e5c. Application and PostgreSQL checks plus 70 unit and 39 UI tests passed. Its Inbox showed every item in time order. Next internal candidate adds a Premium shortlist of up to three per view, with reasons. Needs care and All stay available. Ranking uses the active brand’s confirmed strategy, topic matches, age, questions, repeated requests, optional like counts and up to five replies when available. No automatic AI calls or posting. Only tested with synthetic provider data. Language heuristics favour English. No predicted reach, comprehensive history or guaranteed detection of prior replies. The sample Inbox contains fictional counts. Keep prior Meta approval, real provider checks and all 79 findings open. No database change. For rollback use build 53 and staging revision 91d2e5c9c2b9f3a4d2b000cbfd36a924c7f0c192. Public release stays manual.
 
 ## 16 December 2026 — internal public comment Inbox

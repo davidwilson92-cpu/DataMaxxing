@@ -29,6 +29,24 @@ def test_popularity_alone_cannot_promote_spam_reactions_or_problems(text):
     assert triage.assess(comment(text, likes=500), {"goal":"Grow reach and bookings"}, NOW)[0] == 0
 
 
+@pytest.mark.parametrize("text", [
+    "How can I contact you privately?", "Could you DM me?", "Where is my order?",
+    "Can you explain why you charged me twice?", "Can I change my booking?",
+])
+def test_personal_requests_are_separate_from_outreach(text):
+    assert triage.category(text) == "Needs care"
+    assert triage.assess(comment(text, likes=50), {"goal":"Grow reach"}, NOW)[0] == 0
+
+
+@pytest.mark.parametrize("text", [
+    "Are there still places on Sunday?", "Any tickets left?", "Is there a waiting list?",
+    "Are you taking new clients?", "Do you have any slots tomorrow?",
+])
+def test_capacity_questions_are_booking_opportunities(text):
+    assert triage.category(text) == "Enquiry"
+    assert triage.assess(comment(text), {"goal":"Increase bookings"}, NOW)[0] > 70
+
+
 def test_goal_changes_order_and_explanation():
     question = comment("How do you keep the glaze from cracking?", likes=10)
     lead = comment("How much does a class cost?")
