@@ -89,6 +89,7 @@ function App() {
   const [toast, setToast] = useState("");
   const [online, setOnline] = useState(true);
   const [confirm, setConfirm] = useState(null);
+  const refreshGeneration = useRef(0);
   const [hostKey, setHostKey] = useState("");
   const [tv, setTv] = useState(initial.get("tv") === "1");
   const [tab, setTab] = useState("game");
@@ -110,13 +111,16 @@ function App() {
     }
   };
   async function refresh(code = room) {
+    const generation = refreshGeneration.current;
     try {
       const g = await api(`/rooms/${code}`);
+      if (generation !== refreshGeneration.current) return;
       setGame(g);
       setJoin(false);
       setOnline(true);
       return g;
     } catch (e) {
+      if (generation !== refreshGeneration.current) return;
       if (e.status === 401) {
         setGame(null);
         setJoin(true);
@@ -156,6 +160,7 @@ function App() {
       stream.onerror = () => setOnline(false);
       stream.addEventListener("deleted", () => {
         stream.close();
+        refreshGeneration.current++;
         setGame(null);
         setRoom("");
         setJoin(false);
@@ -206,6 +211,7 @@ function App() {
       if (!win) copy(url);
     });
   const leave = () => {
+    refreshGeneration.current++;
     setRoom("");
     setGame(null);
     setJoin(false);
@@ -1254,7 +1260,7 @@ function ProgressChart({ game }) {
   return (
     <section className="progress-chart">
       <div className="panel-label">
-        <span>EVERY ROUND COUNTS</span>
+        <span>SCORE CHART</span>
         <span>CUMULATIVE POINTS</span>
       </div>
       <svg
