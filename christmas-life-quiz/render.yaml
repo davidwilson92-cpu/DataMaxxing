@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: christmas-life-quiz-2026
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    rootDir: christmas-life-quiz
+    branch: codex/christmas-life-quiz-2026
+    buildCommand: npm ci --include=dev && npm run build && npm test
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    numInstances: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.19.0
+      - key: NODE_ENV
+        value: production
+      - key: DB_PATH
+        value: /var/data/quiz.sqlite
+    disk:
+      name: quiz-data
+      mountPath: /var/data
+      sizeGB: 1
