@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
-import fs from "node:fs";
 import sharp from "sharp";
+const baseUrl = process.env.QUIZ_URL || "http://localhost:3000";
 test("mobile play, refresh recovery, six browsers, live results and TV view", async ({
   browser,
 }) => {
@@ -10,10 +10,11 @@ test("mobile play, refresh recovery, six browsers, live results and TV view", as
   const host = await hostContext.newPage();
   const errors = [];
   host.on("pageerror", (e) => errors.push(e.message));
-  await host.goto("http://localhost:3000");
+  await host.goto(baseUrl);
   await expect(
     host.getByRole("heading", { name: /A whole life/ }),
   ).toBeVisible();
+  await host.waitForTimeout(1300);
   await host.screenshot({
     path: "../../work/landing-desktop.png",
     fullPage: true,
@@ -40,7 +41,7 @@ test("mobile play, refresh recovery, six browsers, live results and TV view", as
     const page = await context.newPage();
     pages.push(page);
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`http://localhost:3000/?room=${code}`);
+    await page.goto(`${baseUrl}/?room=${code}`);
     await page.getByLabel("Your name", { exact: true }).fill(`Family ${i + 1}`);
     await page
       .locator("input[type=file]")
@@ -111,6 +112,20 @@ test("mobile play, refresh recovery, six browsers, live results and TV view", as
   await expect(
     pages[0].getByRole("heading", { name: "Finding the words." }),
   ).toBeVisible({ timeout: 20000 });
+  const key = await (await host.request.get(`${baseUrl}/api/rooms/${code}/bank`)).json();
+  for (let round = 1; round < 5; round++) {
+    const state = await (await pages[0].request.get(`${baseUrl}/api/rooms/${code}`)).json();
+    const answers = Object.fromEntries(key.rounds[round].questions.map(q=>[q.id,{text:q.answer,...(q.years?{years:q.years.map(String)}:{})}]));
+    await Promise.all(pages.map(async page=>{
+      const r=await page.request.post(`${baseUrl}/api/rooms/${code}/submit`,{data:{epoch:state.epoch,round,answers}});
+      expect(r.ok()).toBeTruthy();
+    }));
+    await expect(host.getByRole('button',{name:round===4?'Reveal the winners':'Next chapter'})).toBeEnabled({timeout:20000});
+    await host.getByRole('button',{name:round===4?'Reveal the winners':'Next chapter'}).click();
+  }
+  await expect(host.getByRole('heading',{name:'Here’s to our winners.'})).toBeVisible();
+  await host.waitForTimeout(4500);
+  await host.screenshot({path:'../../work/finale-desktop.png',fullPage:true});
   await host.getByRole("button", { name: "Delete game", exact: true }).click();
   await host
     .getByRole("dialog")

@@ -2,6 +2,10 @@
 
 A complete family quiz with warm ivory, sage, blush, lilac, powder blue and butter-yellow branding. React + Vite frontend, Express API, SQLite persistence and server-sent events. Node 24 or later required.
 
+**Live:** https://christmas-life-quiz-2026-idak.onrender.com
+
+**Hosting:** https://dashboard.render.com/web/srv-dcmp4dsipgvc739vskng — a separate quiz service in My Workspace. Estimated compute + 1 GB disk: $7.25/month before extra usage. Dot reminder scheduled for 31 December 2026, 21:44 UK time, to cancel hosting. This reminder does not cancel anything automatically.
+
 ## Run
 
 ```sh
@@ -16,7 +20,7 @@ Open http://localhost:3000. Use `npm test` for the six-player backend integratio
 
 1. Select **Host a game**. Save **Copy private host link** somewhere private; it restores host access on another browser. The public invite link is different.
 2. Share the invite URL, six-character code or QR code. Players enter a name and choose a photograph or take a selfie.
-3. Review the **Question bank** and **Sources** before starting. Edit clues, accepted answers, aliases and team years while the room is in the lobby.
+3. Review the **Question bank** and **Sources** before starting. Edit clues, accepted answers, aliases, team years and scoring weights while the room is in the lobby. The maximum recalculates automatically; name/year points scale equally. Changing TV points applies equally to all list slots.
 4. Select **Let's begin**. Each player can move freely within the current chapter. Drafts save on the server and locally on the phone; submission locks answers.
 5. When all active players submit, answers and provisional marks appear. Use **Review marks** to resolve flagged meanings or change any mark. Every override updates all leaderboards. The host cannot advance with unresolved flags.
 6. Use **TV view** for the leaderboard, cumulative chart or answer reveal. Full-screen control is in its header. Keep the host controls on another tab/device.
@@ -62,6 +66,6 @@ The app lives in `christmas-life-quiz/` on the `codex/christmas-life-quiz-2026` 
 
 `npm test`: five suites, including a six-player five-round game with perfect-score reconciliation to 111; staggered/concurrent and duplicate submissions; answer locks; recovery after an actual server restart; room/host access; half-points; year tolerance and repeated years; aliases/misspellings; list duplicates; host override and ties; reset epoch rejection; inactive removal; deletion.
 
-`npx playwright test`: six player browser contexts plus host and TV, phone photo upload, refresh restoration, editing/navigation, submission, live result and next-round transitions. No browser JavaScript errors observed. 390px layout checked for horizontal overflow.
+`npx playwright test`: six player browser contexts plus host and TV, phone photo upload, refresh restoration, editing/navigation, submission, live result and next-round transitions. No browser JavaScript errors observed. 390px layout checked for horizontal overflow. The final run against the public HTTPS service completed all five chapters, showed the podium and deleted its synthetic room (33.9 seconds, 24 December 2026). Set `QUIZ_URL` to target a deployed service; tests create and delete their own room.
 
 `npm run build`: production bundle passes. `npm audit`: zero known dependency vulnerabilities at the time of validation.
