@@ -35,11 +35,11 @@ const stages = ["Baby", "Toddler", "Adult", "Parent", "Parent+"];
 const icons = [Sprout, MessageCircle, Briefcase, Globe, Armchair];
 const colours = ["#dce8d7", "#f4dfd5", "#e7e1f2", "#dce9ed", "#eee7c9"];
 const descriptions = [
-  "Small beginnings",
-  "Finding our words",
-  "Off to work",
-  "The bigger picture",
-  "Feet up, finally",
+  "Baby names",
+  "Word of the Year",
+  "The Apprentice",
+  "TIME Person of the Year",
+  "Television",
 ];
 const api = async (path, body, method) => {
   const response = await fetch("/api" + path, {
@@ -73,9 +73,9 @@ const Logo = () => (
   <a href="/" className="logo">
     <Flower2 size={28} strokeWidth={1.3} />
     <span>
-      the christmas
+      Christmas
       <br />
-      <b>life quiz</b>
+      <b>Quiz</b>
     </span>
   </a>
 );
@@ -263,14 +263,14 @@ function App() {
                 )}
               </>
             ) : (
-              <span className="edition">A FAMILY TRADITION · 2026</span>
+              <span className="edition">CHRISTMAS QUIZ · 2026</span>
             )}
           </div>
         </header>
         {loading ? (
           <main className="center">
             <Flower2 className="spin" />
-            <p>Finding your place…</p>
+            <p>Loading…</p>
           </main>
         ) : !game ? (
           join ? (
@@ -295,7 +295,7 @@ function App() {
               <div className="tv-controls">
                 {[
                   ["board", "Leaderboard"],
-                  ["journey", "Score journey"],
+                  ["journey", "Score chart"],
                   ["answers", "Answers"],
                 ].map(([id, label]) => (
                   <button
@@ -367,106 +367,60 @@ function App() {
                       <>
                         <div className="section-heading">
                           <div>
-                            <span className="eyebrow">
-                              CHAPTER {game.round + 1} / 05
-                            </span>
-                            <h1>
-                              {game.phase === "reveal"
-                                ? "A little friendly competition."
-                                : game.rounds[game.round].title}
-                            </h1>
+                            <span className="eyebrow">CHRISTMAS QUIZ</span>
+                            <h1>Leaderboard</h1>
                             <p>
-                              {game.phase === "reveal"
-                                ? "The scores are in. Every point tells a story."
-                                : `${game.players.filter((p) => p.submitted).length} of ${game.players.length} players have finished.`}
+                              {game.players.filter((p) => !p.incomplete).length}{" "}
+                              of {game.players.length} players finished.
                             </p>
                           </div>
-                          {isHost && !screen && game.phase === "reveal" && (
+                          {isHost && !screen && game.allFinished && (
                             <Button
-                              disabled={
-                                busy ||
-                                game.review.some(
-                                  (m) => m.round === game.round && m.review,
-                                )
-                              }
+                              disabled={busy || game.reviewPending}
                               onClick={() => action("advance")}
                             >
-                              {game.round === 4
-                                ? "Reveal the winners"
-                                : "Next chapter"}
-                              <ArrowRight size={18} />
+                              Confirm final results <Check size={18} />
                             </Button>
                           )}
                         </div>
-                        {game.phase === "playing" && (
+                        {isHost && !screen && (
                           <PlayerGrid
                             game={game}
-                            isHost={isHost && !screen}
+                            isHost
                             action={action}
                             ask={ask}
                           />
                         )}
                         <Leaderboard game={game} />
-                        {game.phase === "reveal" && (
-                          <>
-                            <ProgressChart game={game} />
-                            {game.round === 2 && <Timeline />}
-                            <Answers game={game} />
-                            {isHost &&
-                              game.review.some(
-                                (m) => m.round === game.round && m.review,
-                              ) && (
-                                <div className="notice">
-                                  Some answers need your judgement.{" "}
-                                  <button onClick={() => setTab("marks")}>
-                                    Review marks <ArrowRight size={15} />
-                                  </button>
-                                </div>
-                              )}
-                          </>
+                        <ProgressChart game={game} />
+                        <Answers game={game} />
+                        {isHost && game.reviewPending && (
+                          <div className="notice">
+                            Some marks need review. Players can continue.
+                            <button onClick={() => setTab("marks")}>
+                              Review marks <ArrowRight size={15} />
+                            </button>
+                          </div>
                         )}
                       </>
-                    ) : game.phase === "playing" ? (
-                      game.submitted ? (
+                    ) : game.playerFinished ? (
+                      <>
                         <Waiting game={game} />
-                      ) : (
+                        <Leaderboard game={game} />
+                        <ProgressChart game={game} />
+                        <Answers game={game} />
+                      </>
+                    ) : (
+                      <>
                         <Play
+                          key={game.epoch + "-" + game.round}
                           game={game}
                           room={room}
                           refresh={refresh}
                           notify={notify}
                           ask={ask}
                         />
-                      )
-                    ) : (
-                      <>
-                        <div className="section-heading">
-                          <div>
-                            <span className="eyebrow">CHAPTER COMPLETE</span>
-                            <h1>
-                              Nicely played,{" "}
-                              {
-                                game.players.find((p) => p.id === game.playerId)
-                                  ?.name
-                              }
-                              .
-                            </h1>
-                            <p>
-                              Your round score:{" "}
-                              <strong>
-                                {Object.values(game.results || {}).reduce(
-                                  (s, m) => s + m.score,
-                                  0,
-                                )}{" "}
-                                points
-                              </strong>{" "}
-                              · waiting for the host
-                            </p>
-                          </div>
-                        </div>
                         <Leaderboard game={game} />
-                        <ProgressChart game={game} />
-                        {game.round === 2 && <Timeline />}
                         <Answers game={game} />
                       </>
                     )}
@@ -524,8 +478,8 @@ function App() {
           </main>
         )}
         <footer>
-          <span>Made for the people who know you best.</span>
-          <span>THE CHRISTMAS LIFE QUIZ · 2026</span>
+          <span>Christmas Quiz 2026</span>
+          <span>CHRISTMAS QUIZ · 2026</span>
         </footer>
         <AnimatePresence>
           {toast && (
@@ -582,22 +536,19 @@ function Landing({ create, busy, enter }) {
       <section className="hero">
         <div className="hero-copy">
           <span className="eyebrow">
-            <span className="tiny-star">✳</span> CHRISTMAS DAY, TOGETHER
+            <span className="tiny-star">✳</span> 2026
           </span>
           <h1>
-            A whole life.
-            <br />A little <em>quiz.</em>
-          </h1>
-          <p>
-            From first words to feet up.
+            Christmas
             <br />
-            Five chapters of life. One very good Christmas.
-          </p>
+            Quiz
+          </h1>
+          <p>Five rounds. Play at your own pace.</p>
           <div className="hero-actions">
             <Button onClick={create} disabled={busy}>
               Host a game <ArrowUpRight size={19} />
             </Button>
-            <span>No accounts. Just your favourite people.</span>
+            <span>No account required.</span>
           </div>
           <form
             className="join-inline"
@@ -606,7 +557,7 @@ function Landing({ create, busy, enter }) {
               if (code.length === 6) enter(code);
             }}
           >
-            <label htmlFor="room-code">Already part of the family?</label>
+            <label htmlFor="room-code">Join a game</label>
             <div>
               <input
                 id="room-code"
@@ -633,13 +584,9 @@ function Landing({ create, busy, enter }) {
         </div>
         <div
           className="hero-art"
-          aria-label="Five chapters from Baby to Parent plus"
+          aria-label="Five rounds from Baby to Parent plus"
         >
-          <div className="art-note">
-            ALL THE CHAPTERS.
-            <br />
-            ALL YOUR PEOPLE.
-          </div>
+          <div className="art-note">FIVE ROUNDS · 2026</div>
           <div className="orbit orbit-one" />
           <div className="orbit orbit-two" />
           {stages.map((stage, i) => {
@@ -661,14 +608,14 @@ function Landing({ create, busy, enter }) {
           })}
           <span className="art-star">✳</span>
           <div className="art-bottom">
-            a lifetime in five rounds <span>↗</span>
+            Five rounds <span>↗</span>
           </div>
         </div>
       </section>
       <section className="chapters">
         <div className="chapters-heading">
-          <span className="eyebrow">THE JOURNEY</span>
-          <span>Everyone has a chapter.</span>
+          <span className="eyebrow">ROUNDS</span>
+          <span>Play at your own pace.</span>
         </div>
         <div className="chapter-list">
           {stages.map((s, i) => {
@@ -690,13 +637,13 @@ function Landing({ create, busy, enter }) {
       </section>
       <div className="landing-bottom">
         <span>
-          <Users size={16} /> 5–20 familiar faces
+          <Users size={16} /> 5–20 players
         </span>
         <span>
-          <Monitor size={16} /> Phones to play. Big screen to cheer.
+          <Monitor size={16} /> Mobile and TV view
         </span>
         <span>
-          <Sparkles size={16} /> A little friendly competition
+          <Sparkles size={16} /> Live scores
         </span>
       </div>
     </main>
@@ -745,12 +692,12 @@ function Join({ room, enter, onJoined, notify, back }) {
         <ArrowLeft size={16} /> Back
       </Button>
       <div className="join-card">
-        <span className="eyebrow">YOUR SEAT AT THE TABLE · {room}</span>
-        <h1>Come on in.</h1>
+        <span className="eyebrow">JOIN GAME · {room}</span>
+        <h1>Join game</h1>
         <p>
           {entry
-            ? `${entry.count} familiar ${entry.count === 1 ? "face" : "faces"} waiting for you.`
-            : "Make yourself at home."}
+            ? `${entry.count} players joined.`
+            : "Enter your name and add a photo."}
         </p>
         <form
           onSubmit={async (e) => {
@@ -802,7 +749,7 @@ function Join({ room, enter, onJoined, notify, back }) {
               onChange={(e) => setName(e.target.value)}
               required
               maxLength={30}
-              placeholder="What does everyone call you?"
+              placeholder="Name"
               autoComplete="given-name"
             />
           </label>
@@ -812,7 +759,7 @@ function Join({ room, enter, onJoined, notify, back }) {
             }
             type="submit"
           >
-            Join the family <ArrowRight size={18} />
+            Join game <ArrowRight size={18} />
           </Button>
           <p className="fineprint">
             Your photo stays in this room. The host can delete it with the game.
@@ -873,10 +820,8 @@ function PlayerGrid({ game, isHost, action, ask }) {
               <>
                 <Check size={13} /> Finished
               </>
-            ) : p.connected ? (
-              "Thinking…"
             ) : (
-              "Away"
+              `Round ${p.currentRound} · ${p.completedRounds}/5 done${p.connected ? "" : " · Away"}`
             )}
           </span>
           {isHost && (
@@ -886,7 +831,7 @@ function PlayerGrid({ game, isHost, action, ask }) {
               onClick={() =>
                 ask(
                   `Remove ${p.name}?`,
-                  "Their scores will leave the leaderboard and they will no longer hold up the round.",
+                  "Their scores will be removed from the leaderboard.",
                   () => action("remove", { id: p.id }),
                   "Remove",
                 )
@@ -905,16 +850,12 @@ function Lobby({ game, isHost, screen, action, ask, busy, copy }) {
     <>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">THE FAMILY IS GATHERING</span>
-          <h1>
-            {game.players.length
-              ? "Good company. Great competition."
-              : "Every good story starts together."}
-          </h1>
+          <span className="eyebrow">LOBBY</span>
+          <h1>Lobby</h1>
           <p>
             {isHost
-              ? "Invite your people. Put the kettle on. Start when everyone is here."
-              : "You’re in. Make yourself comfortable — your host will start soon."}
+              ? "Share the room code or invite link. Start when everyone has joined."
+              : "Waiting for the host to start."}
           </p>
         </div>
         {isHost && !screen && (
@@ -922,14 +863,14 @@ function Lobby({ game, isHost, screen, action, ask, busy, copy }) {
             onClick={() => action("start")}
             disabled={busy || !game.players.length}
           >
-            Let’s begin <ArrowRight size={18} />
+            Start quiz <ArrowRight size={18} />
           </Button>
         )}
       </div>
       <div className="lobby-layout">
         <section className="lobby-people">
           <div className="panel-label">
-            <span>AT THE TABLE</span>
+            <span>PLAYERS</span>
             <span>{game.players.length} / 20</span>
           </div>
           {game.players.length ? (
@@ -942,14 +883,14 @@ function Lobby({ game, isHost, screen, action, ask, busy, copy }) {
           ) : (
             <div className="empty">
               <Users size={36} strokeWidth={1} />
-              <h2>Saving a seat for everyone.</h2>
-              <p>Share your room code to get the family together.</p>
+              <h2>No players yet</h2>
+              <p>Share the room code to invite players.</p>
             </div>
           )}
         </section>
         <aside className="invite-card">
-          <span className="eyebrow">A LITTLE INVITATION</span>
-          <h2>You’re invited.</h2>
+          <span className="eyebrow">ROOM CODE</span>
+          <h2>Join game</h2>
           <p>Join on your phone</p>
           <div className="big-code">{game.code}</div>
           {isHost && (
@@ -1045,8 +986,8 @@ function Play({ game, room, refresh, notify, ask }) {
   }
   const submit = () =>
     ask(
-      "Ready to hand it in?",
-      "Your answers will be locked for this chapter. The results appear when everyone has finished.",
+      "Submit this round?",
+      "Your answers will be locked and scored. You can start the next round immediately.",
       async () => {
         setSubmitting(true);
         try {
@@ -1064,7 +1005,7 @@ function Play({ game, room, refresh, notify, ask }) {
           setSubmitting(false);
         }
       },
-      "Submit chapter",
+      "Submit round",
     );
   const question = round.questions[index];
   const answered = round.questions.filter((q) =>
@@ -1074,7 +1015,7 @@ function Play({ game, room, refresh, notify, ask }) {
     <section className="play">
       <div className="play-top">
         <span className="eyebrow">
-          CHAPTER 0{game.round + 1} · {round.stage.toUpperCase()}
+          ROUND 0{game.round + 1} · {round.stage.toUpperCase()}
         </span>
         <span className="save-status">
           {saving === "Saved" && <Check size={13} />} {saving}
@@ -1133,7 +1074,7 @@ function Play({ game, room, refresh, notify, ask }) {
                 value={answers[question.id]?.text || ""}
                 onChange={(e) => update(question.id, "text", e.target.value)}
                 placeholder={
-                  question.yearCount ? "Name the team…" : "Your best guess…"
+                  question.yearCount ? "Name the team…" : "Your answer…"
                 }
               />
             </label>
@@ -1184,7 +1125,7 @@ function Play({ game, room, refresh, notify, ask }) {
               </Button>
             ) : (
               <Button disabled={submitting} onClick={submit}>
-                Submit chapter <Check size={17} />
+                Submit round <Check size={17} />
               </Button>
             )}
           </>
@@ -1192,7 +1133,7 @@ function Play({ game, room, refresh, notify, ask }) {
           <>
             <span>{answered} of 10 titles</span>
             <Button onClick={submit} disabled={submitting}>
-              Submit chapter <Check size={17} />
+              Submit round <Check size={17} />
             </Button>
           </>
         )}
@@ -1220,11 +1161,14 @@ function Waiting({ game }) {
       <div className="waiting-flower">
         <Flower2 size={46} strokeWidth={1} />
       </div>
-      <span className="eyebrow">ANSWERS SAFELY TUCKED AWAY</span>
-      <h1>Time for a mince pie.</h1>
-      <p>You’re all done. We’ll reveal the scores when everyone’s ready.</p>
+      <span className="eyebrow">ALL ROUNDS SUBMITTED</span>
+      <h1>Quiz complete</h1>
+      <p>
+        Your scores are on the leaderboard. Final results will be confirmed by
+        the host.
+      </p>
       <div className="waiting-count">
-        {game.players.filter((p) => p.submitted).length}
+        {game.players.filter((p) => !p.incomplete).length}
         <span> / {game.players.length} finished</span>
       </div>
       <PlayerGrid game={game} />
@@ -1238,8 +1182,8 @@ function Leaderboard({ game }) {
   return (
     <section className="leaderboard">
       <div className="panel-label">
-        <span>THE FAMILY LEADERBOARD</span>
-        <span>{game.available} POINTS AVAILABLE SO FAR</span>
+        <span>LEADERBOARD</span>
+        <span>{game.available} TOTAL POSSIBLE POINTS</span>
       </div>
       <div className="race">
         {sorted.map((p, i) => (
@@ -1265,15 +1209,27 @@ function Leaderboard({ game }) {
               />
               <Avatar p={p} />
               <div className="race-name">
-                <strong>{p.name}</strong>
+                <strong>
+                  {p.name}
+                  {p.incomplete && (
+                    <span
+                      className="incomplete-star"
+                      title="Not all rounds completed"
+                      aria-label="Not all rounds completed"
+                    >
+                      *
+                    </span>
+                  )}
+                </strong>
                 <small>
-                  {game.available
-                    ? Math.round((p.total / game.available) * 100)
-                    : 0}
-                  % of available points
+                  {p.completedRounds}/5 rounds completed ·{" "}
+                  {p.available ? Math.round((p.total / p.available) * 100) : 0}%
+                  of submitted points
                 </small>
               </div>
-              <span className="round-points">+{p.latest}</span>
+              <span className="round-points" title="Rounds completed">
+                {p.completedRounds}/5
+              </span>
             </div>
             <strong className="score">{p.total}</strong>
             <span className={`position-change ${p.change > 0 ? "up" : ""}`}>
@@ -1286,11 +1242,10 @@ function Leaderboard({ game }) {
           </motion.div>
         ))}
       </div>
-      {!game.available && (
-        <p className="fineprint">
-          The story starts at zero. Scores appear after the chapter closes.
-        </p>
-      )}
+      <p className="leaderboard-note">
+        * Not all rounds completed. Scores update after each submitted round.
+        {game.reviewPending ? " Some marks are awaiting host review." : ""}
+      </p>
     </section>
   );
 }
@@ -1299,7 +1254,7 @@ function ProgressChart({ game }) {
   return (
     <section className="progress-chart">
       <div className="panel-label">
-        <span>EVERY CHAPTER COUNTS</span>
+        <span>EVERY ROUND COUNTS</span>
         <span>CUMULATIVE POINTS</span>
       </div>
       <svg
@@ -1393,10 +1348,16 @@ function ProgressChart({ game }) {
   );
 }
 function Answers({ game }) {
+  if (!game.reveal?.length)
+    return (
+      <p className="fineprint answer-privacy">
+        Answers are shown once everyone has submitted that round.
+      </p>
+    );
   return (
     <details className="answer-reveal">
       <summary>
-        The answers <Plus size={18} />
+        Answers <Plus size={18} />
       </summary>
       <div>
         {game.reveal?.map((q, i) => (
@@ -1425,8 +1386,8 @@ function Answers({ game }) {
 function Timeline() {
   return (
     <section className="timeline">
-      <span className="eyebrow">A CHANGING LANGUAGE OF AMBITION</span>
-      <h2>From Alpha to Alpha.</h2>
+      <span className="eyebrow">THE APPRENTICE</span>
+      <h2>Team names over time</h2>
       <div>
         {[
           "2008|Alpha",
@@ -1478,9 +1439,9 @@ function Finale({ game }) {
             />
           ))}
         </div>
-        <span className="eyebrow">FIVE CHAPTERS. ONE LOVELY CHRISTMAS.</span>
-        <h1>Here’s to our winners.</h1>
-        <p>And to the people who made it a good story.</p>
+        <span className="eyebrow">FINAL RESULTS</span>
+        <h1>Results</h1>
+        <p>All players have finished.</p>
         <div className="podium">
           {[2, 1, 3].map((rank) => (
             <motion.div
@@ -1531,8 +1492,8 @@ function Marks({ game, action, busy }) {
     <section className="marks">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">A GENEROUS SECOND LOOK</span>
-          <h1>The final word is yours.</h1>
+          <span className="eyebrow">MARKING</span>
+          <h1>Review marks</h1>
           <p>
             Spelling and aliases are marked automatically. Review meaning here
             before moving on.
@@ -1541,7 +1502,7 @@ function Marks({ game, action, busy }) {
       </div>
       <div className="mark-filters">
         <label>
-          Chapter{" "}
+          Round{" "}
           <select
             value={selected}
             onChange={(e) => setSelected(Number(e.target.value))}
@@ -1574,10 +1535,10 @@ function Marks({ game, action, busy }) {
       ) : (
         <div className="empty">
           <ShieldCheck size={35} strokeWidth={1} />
-          <h2>All clear here.</h2>
+          <h2>No marks to review</h2>
           <p>
             {game.phase === "playing"
-              ? "Marks appear when everyone has submitted."
+              ? "Marks appear as players submit rounds."
               : "No marks match this filter."}
           </p>
         </div>
@@ -1666,8 +1627,8 @@ function Bank({ room, phase, notify, refresh }) {
     <section className="bank">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">MAKE IT YOUR OWN</span>
-          <h1>A lifetime of questions.</h1>
+          <span className="eyebrow">HOST SETTINGS</span>
+          <h1>Question bank</h1>
           <p>
             {editable
               ? "Edit before everyone begins. The answer key stays with the host."
@@ -1798,8 +1759,8 @@ function Sources({ sources }) {
     <section>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">BEHIND THE QUESTIONS</span>
-          <h1>A quiz with its sources.</h1>
+          <span className="eyebrow">REFERENCES</span>
+          <h1>Sources</h1>
           <p>
             Research checked on 24 December 2026. Any remaining gaps are
             labelled below.

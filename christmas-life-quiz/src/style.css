@@ -2341,3 +2341,38 @@ footer > span:last-child {
 .tv .progress-chart svg {
   max-height: calc(100vh - 380px);
 }
+
+.incomplete-star {
+  margin-left: 3px;
+  font-size: 1.1em;
+  vertical-align: super;
+  line-height: 0;
+}
+.leaderboard-note {
+  font-size: 12px;
+  margin-top: 18px;
+  color: #65725f;
+}
+.tv .leaderboard-note {
+  font-size: 14px;
+}
+.answer-privacy {
+  margin: 20px 0;
+}
+.player-status {
+  line-height: 1.6;
+}
+.hero h1 {
+  font-size: 80px;
+}
+.chapter-mini p {
+  white-space: normal;
+}
+@media (max-width: 700px) {
+  .hero h1 {
+    font-size: 64px;
+  }
+  .leaderboard-note {
+    font-size: 11px;
+  }
+}

@@ -45,6 +45,42 @@ const questionSchema = z.object({
     .max(6)
     .optional(),
 });
+export const nextRound = (p) => {
+  const i = Array.from({ length: 5 }, (_, i) => i).find((i) => !p.submitted[i]);
+  return i === undefined ? 5 : i;
+};
+const oldTitles = [
+  "Small names. Big beginnings.",
+  "Finding the words.",
+  "A little ambition.",
+  "Making sense of the world.",
+  "And finally, feet up.",
+];
+const titles = [
+  "Baby names",
+  "Oxford Word of the Year",
+  "The Apprentice",
+  "TIME Person of the Year",
+  "Television",
+];
+export function upgradeRoom(r) {
+  r.bank.rounds.forEach((rd, i) => {
+    if (rd.title === oldTitles[i]) rd.title = titles[i];
+  });
+  if (r.phase !== "lobby") {
+    for (const p of r.players)
+      for (let i = 0; i < 5; i++)
+        if (p.submitted[i] && !p.results[i])
+          p.results[i] = markRound(r.bank.rounds[i], p.answers[i] || {});
+    const players = r.players.filter((p) => p.active);
+    if (r.phase !== "finished")
+      r.phase =
+        players.length && players.every((p) => nextRound(p) === 5)
+          ? "reveal"
+          : "playing";
+  }
+  return r;
+}
 export function createApp({
   dbPath = process.env.DB_PATH || path.join(root, "data/quiz.sqlite"),
   secure = process.env.NODE_ENV === "production",
@@ -96,7 +132,7 @@ export function createApp({
   const load = (code) => {
     const row = db.prepare("SELECT state FROM rooms WHERE code=?").get(code);
     if (!row) fail("This room does not exist or has been deleted.", 404);
-    return JSON.parse(row.state);
+    return upgradeRoom(JSON.parse(row.state));
   };
   const save = (r) => {
     r.version++;
@@ -134,55 +170,57 @@ export function createApp({
     return a;
   };
   const active = (r) => r.players.filter((p) => p.active);
-  const closeIfReady = (r) => {
-    if (
-      r.phase === "playing" &&
-      active(r).length &&
-      active(r).every((p) => p.submitted[r.round])
-    ) {
-      for (const p of active(r))
-        p.results[r.round] = markRound(
-          r.bank.rounds[r.round],
-          p.answers[r.round] || {},
-        );
-      r.phase = "reveal";
-    }
+  const totals = (r) =>
+    Object.fromEntries(
+      active(r).map((p) => [p.id, p.results.reduce((n, m) => n + sum(m), 0)]),
+    );
+  const snapshot = (r) => {
+    r.previousTotals = totals(r);
   };
-  const ranking = (r, through) => {
-    const totals = active(r).map((p) => ({
-      id: p.id,
-      total: p.results.slice(0, through + 1).reduce((s, v) => s + sum(v), 0),
-    }));
-    return Object.fromEntries(
-      totals.map((p) => [
-        p.id,
-        1 + totals.filter((v) => v.total > p.total).length,
+  const closeIfReady = (r) => {
+    if (r.phase !== "lobby" && r.phase !== "finished")
+      r.phase =
+        active(r).length && active(r).every((p) => nextRound(p) === 5)
+          ? "reveal"
+          : "playing";
+  };
+  const rank = (values) =>
+    Object.fromEntries(
+      Object.entries(values).map(([id, n]) => [
+        id,
+        1 + Object.values(values).filter((v) => v > n).length,
       ]),
     );
-  };
   const publicState = (r, a) => {
-    const closed =
-      r.phase === "reveal" || r.phase === "finished" ? r.round : r.round - 1;
-    const positions = ranking(r, closed),
-      previous = ranking(r, closed - 1);
-    const available = r.bank.rounds
-      .slice(0, closed + 1)
-      .reduce(
-        (s, round) => s + round.questions.reduce((t, q) => t + q.max, 0),
-        0,
-      );
+    const current = a.player
+      ? Math.min(nextRound(a.player), 4)
+      : Math.min(...active(r).map((p) => Math.min(nextRound(p), 4)), 4);
+    const points = totals(r),
+      positions = rank(points),
+      previous = rank(r.previousTotals || points);
+    const max = r.bank.rounds
+      .flatMap((x) => x.questions)
+      .reduce((s, q) => s + q.max, 0);
+    const closedRounds = r.bank.rounds.map(
+      (_, i) => active(r).length > 0 && active(r).every((p) => p.submitted[i]),
+    );
+    const reviewPending = active(r).some((p) =>
+      p.results.some((m) => Object.values(m || {}).some((x) => x.review)),
+    );
     return {
       code: r.code,
       epoch: r.epoch,
       version: r.version,
       phase: r.phase,
-      round: r.round,
+      round: current,
       role: a.role,
       playerId: a.player?.id,
-      available,
-      max: r.bank.rounds
-        .flatMap((x) => x.questions)
-        .reduce((s, q) => s + q.max, 0),
+      playerFinished: !!a.player && nextRound(a.player) === 5,
+      available: max,
+      max,
+      reviewPending,
+      allFinished:
+        active(r).length > 0 && active(r).every((p) => nextRound(p) === 5),
       rounds: r.bank.rounds.map((round, i) => ({
         stage: round.stage,
         title: round.title,
@@ -190,7 +228,9 @@ export function createApp({
         kind: round.kind,
         max: round.questions.reduce((s, q) => s + q.max, 0),
         count: round.questions.length,
-        ...(i === r.round && r.phase !== "lobby"
+        ...(i === current &&
+        r.phase !== "lobby" &&
+        (!a.player || !a.player.submitted[i])
           ? {
               questions: round.questions.map((q) => ({
                 id: q.id,
@@ -207,51 +247,61 @@ export function createApp({
         name: p.name,
         photo: p.photo,
         connected:
-          Date.now() - (presence.get(`${r.code}:${p.id}`) || 0) < 35000,
-        submitted: !!p.submitted[r.round],
+          Date.now() - (presence.get(r.code + ":" + p.id) || 0) < 35000,
+        submitted: nextRound(p) === 5,
+        completedRounds: nextRound(p),
+        currentRound: Math.min(nextRound(p) + 1, 5),
+        incomplete: nextRound(p) < 5,
         position: positions[p.id],
-        change: closed > 0 ? previous[p.id] - positions[p.id] : 0,
+        change: (previous[p.id] || positions[p.id]) - positions[p.id],
         scores: r.bank.rounds.map((_, i) =>
-          i <= closed ? sum(p.results[i]) : null,
+          p.submitted[i] ? sum(p.results[i]) : null,
         ),
-        total: p.results.slice(0, closed + 1).reduce((s, v) => s + sum(v), 0),
-        latest: closed >= 0 ? sum(p.results[closed]) : 0,
+        total: points[p.id],
+        latest: sum(p.results[nextRound(p) - 1]),
+        available: r.bank.rounds
+          .slice(0, nextRound(p))
+          .reduce(
+            (n, rd) => n + rd.questions.reduce((v, q) => v + q.max, 0),
+            0,
+          ),
+        reviewPending: p.results.some((m) =>
+          Object.values(m || {}).some((x) => x.review),
+        ),
       })),
       ...(a.player
         ? {
-            answers: a.player.answers[r.round] || {},
-            submitted: !!a.player.submitted[r.round],
-            results: closed >= 0 ? a.player.results[closed] : null,
+            answers: a.player.answers[current] || {},
+            submitted: !!a.player.submitted[current],
           }
         : {}),
-      ...(closed >= 0
-        ? {
-            reveal: r.bank.rounds[closed].questions.map((q) => ({
+      reveal: r.bank.rounds.flatMap((round, i) =>
+        closedRounds[i]
+          ? round.questions.map((q) => ({
               id: q.id,
               answer: q.answer,
               years: q.years,
               clue: q.clue,
-              label: q.label,
-            })),
-          }
-        : {}),
+              label: round.stage + (q.label ? " · " + q.label : ""),
+              round: i,
+            }))
+          : [],
+      ),
       ...(a.role === "host"
         ? {
             sources: r.bank.sources,
-            review: r.players
-              .filter((p) => p.active)
-              .flatMap((p) =>
-                p.results.flatMap((result, i) =>
-                  Object.entries(result || {}).map(([id, m]) => ({
-                    playerId: p.id,
-                    name: p.name,
-                    round: i,
-                    id,
-                    text: p.answers[i]?.[id]?.text || "",
-                    ...m,
-                  })),
-                ),
+            review: active(r).flatMap((p) =>
+              p.results.flatMap((result, i) =>
+                Object.entries(result || {}).map(([id, m]) => ({
+                  playerId: p.id,
+                  name: p.name,
+                  round: i,
+                  id,
+                  text: p.answers[i]?.[id]?.text || "",
+                  ...m,
+                })),
               ),
+            ),
           }
         : {}),
     };
@@ -386,14 +436,14 @@ export function createApp({
   function playerRound(req, r) {
     const a = auth(req, r);
     if (!a.player) fail("Player access required.", 403);
-    if (req.body.epoch !== r.epoch || req.body.round !== r.round)
+    if (req.body.epoch !== r.epoch || req.body.round !== nextRound(a.player))
       fail("The game has moved on. Refresh to continue.", 409);
     if (r.phase !== "playing") fail("This round is closed.", 409);
     return a.player;
   }
-  const validateAnswers = (r, answers) => {
+  const validateAnswers = (r, answers, round) => {
     const parsed = answerSchema.parse(answers);
-    const questions = r.bank.rounds[r.round].questions;
+    const questions = r.bank.rounds[round].questions;
     for (const id of Object.keys(parsed))
       if (!questions.some((q) => q.id === id)) fail("Unknown question.");
     return parsed;
@@ -401,8 +451,12 @@ export function createApp({
   app.put("/api/rooms/:code/answers", (req, res) => {
     const r = load(req.params.code),
       p = playerRound(req, r);
-    if (p.submitted[r.round]) fail("Your answers are locked.", 409);
-    p.answers[r.round] = validateAnswers(r, req.body.answers);
+    if (p.submitted[req.body.round]) fail("Your answers are locked.", 409);
+    p.answers[req.body.round] = validateAnswers(
+      r,
+      req.body.answers,
+      req.body.round,
+    );
     save(r);
     res.json({ ok: true });
   });
@@ -417,8 +471,17 @@ export function createApp({
     )
       return res.json({ ok: true, duplicate: true });
     const p = playerRound(req, r);
-    p.answers[r.round] = validateAnswers(r, req.body.answers);
-    p.submitted[r.round] = true;
+    snapshot(r);
+    p.answers[req.body.round] = validateAnswers(
+      r,
+      req.body.answers,
+      req.body.round,
+    );
+    p.submitted[req.body.round] = true;
+    p.results[req.body.round] = markRound(
+      r.bank.rounds[req.body.round],
+      p.answers[req.body.round],
+    );
     closeIfReady(r);
     save(r);
     res.json({ ok: true });
@@ -440,19 +503,15 @@ export function createApp({
   app.post("/api/rooms/:code/advance", (req, res) => {
     const r = load(req.params.code);
     host(req, r);
-    if (r.phase !== "reveal")
-      fail("Wait until every active player has submitted.", 409);
+    if (!active(r).length || !active(r).every((p) => nextRound(p) === 5))
+      fail("Players are still completing the quiz.", 409);
     if (
       active(r).some((p) =>
-        Object.values(p.results[r.round] || {}).some((m) => m.review),
+        p.results.some((m) => Object.values(m || {}).some((x) => x.review)),
       )
     )
-      fail("Resolve the flagged marks before advancing.", 409);
-    if (r.round === 4) r.phase = "finished";
-    else {
-      r.round++;
-      r.phase = "playing";
-    }
+      fail("Resolve flagged marks before confirming final results.", 409);
+    r.phase = "finished";
     save(r);
     res.json({ ok: true });
   });
@@ -461,6 +520,7 @@ export function createApp({
     host(req, r);
     const p = r.players.find((p) => p.id === req.body.id);
     if (!p) fail("Player not found.");
+    snapshot(r);
     p.active = false;
     p.photo = "";
     p.key = "removed";
@@ -484,6 +544,7 @@ export function createApp({
       m = p?.results[b.round]?.[b.id];
     if (!m || b.score > m.max) fail("Invalid mark.");
     r.audit.push({ ...b, previous: m.score, at: new Date().toISOString() });
+    snapshot(r);
     m.score = b.score;
     m.review = false;
     m.reason = `Host: ${b.reason}`;
@@ -560,6 +621,7 @@ export function createApp({
       p.results = [];
     }
     r.audit = [];
+    r.previousTotals = {};
     save(r);
     res.json({ ok: true });
   });

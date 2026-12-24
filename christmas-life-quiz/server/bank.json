@@ -2,7 +2,7 @@
   "rounds": [
     {
       "stage": "Baby",
-      "title": "Small names. Big beginnings.",
+      "title": "Baby names",
       "note": "BabyCentre community names · first half of 2026, July snapshot",
       "questions": [
         {
@@ -10,11 +10,7 @@
           "label": "Boys · № 1",
           "clue": "A prophet and a heavyweight boxing legend. (8)",
           "answer": "Muhammad",
-          "aliases": [
-            "Mohammed",
-            "Mohammad",
-            "Muhammed"
-          ],
+          "aliases": ["Mohammed", "Mohammad", "Muhammed"],
           "max": 1
         },
         {
@@ -118,10 +114,7 @@
           "label": "Girls · № 4",
           "clue": "A flower and Harry Potter's mother. (4)",
           "answer": "Lily",
-          "aliases": [
-            "Lilly",
-            "Lillie"
-          ],
+          "aliases": ["Lilly", "Lillie"],
           "max": 1
         },
         {
@@ -129,9 +122,7 @@
           "label": "Girls · № 5",
           "clue": "The Greek word for wisdom and the first name of actress Loren. (6)",
           "answer": "Sophia",
-          "aliases": [
-            "Sofia"
-          ],
+          "aliases": ["Sofia"],
           "max": 1
         },
         {
@@ -147,9 +138,7 @@
           "label": "Girls · № 7",
           "clue": "The Norse goddess associated with love and beauty. (5)",
           "answer": "Freya",
-          "aliases": [
-            "Freja"
-          ],
+          "aliases": ["Freja"],
           "max": 1
         },
         {
@@ -180,7 +169,7 @@
     },
     {
       "stage": "Toddler",
-      "title": "Finding the words.",
+      "title": "Oxford Word of the Year",
       "note": "Oxford Word of the Year · 2016–2026. 2020 is omitted because Oxford chose no single word.",
       "questions": [
         {
@@ -244,9 +233,7 @@
           "label": "2024",
           "clue": "Perceived mental deterioration caused by excessive consumption of trivial online content.",
           "answer": "Brain rot",
-          "aliases": [
-            "Brainrot"
-          ],
+          "aliases": ["Brainrot"],
           "max": 1
         },
         {
@@ -254,9 +241,7 @@
           "label": "2025",
           "clue": "Content intentionally designed to provoke anger and engagement.",
           "answer": "Rage bait",
-          "aliases": [
-            "Ragebait"
-          ],
+          "aliases": ["Ragebait"],
           "max": 1
         },
         {
@@ -264,16 +249,14 @@
           "label": "2026",
           "clue": "Poor-quality AI-generated material distributed to influence public opinion.",
           "answer": "Slopaganda",
-          "aliases": [
-            "Slop propaganda"
-          ],
+          "aliases": ["Slop propaganda"],
           "max": 1
         }
       ]
     },
     {
       "stage": "Adult",
-      "title": "A little ambition.",
+      "title": "The Apprentice",
       "note": "The Apprentice · a team name, then a year (within two years earns a bonus).",
       "questions": [
         {
@@ -281,10 +264,7 @@
           "clue": "First among Greeks; dominant within a pack. (5)",
           "answer": "Alpha",
           "aliases": [],
-          "years": [
-            2008,
-            2026
-          ],
+          "years": [2008, 2026],
           "max": 4
         },
         {
@@ -292,21 +272,15 @@
           "clue": "Territories under a single ruler. (6)",
           "answer": "Empire",
           "aliases": [],
-          "years": [
-            2009
-          ],
+          "years": [2009],
           "max": 2
         },
         {
           "id": "work-2",
           "clue": "When the whole exceeds the sum of its parts. (7)",
           "answer": "Synergy",
-          "aliases": [
-            "Synergies"
-          ],
-          "years": [
-            2010
-          ],
+          "aliases": ["Synergies"],
+          "years": [2010],
           "max": 2
         },
         {
@@ -314,9 +288,7 @@
           "clue": "A risky undertaking with commercial potential. (7)",
           "answer": "Venture",
           "aliases": [],
-          "years": [
-            2011
-          ],
+          "years": [2011],
           "max": 2
         },
         {
@@ -324,9 +296,7 @@
           "clue": "A creature that rises from its own ashes. (7)",
           "answer": "Phoenix",
           "aliases": [],
-          "years": [
-            2012
-          ],
+          "years": [2012],
           "max": 2
         },
         {
@@ -334,9 +304,7 @@
           "clue": "Develop gradually, as Darwin might suggest. (6)",
           "answer": "Evolve",
           "aliases": [],
-          "years": [
-            2013
-          ],
+          "years": [2013],
           "max": 2
         },
         {
@@ -344,9 +312,7 @@
           "clue": "Persistence in the face of adversity. (8)",
           "answer": "Tenacity",
           "aliases": [],
-          "years": [
-            2014
-          ],
+          "years": [2014],
           "max": 2
         },
         {
@@ -354,21 +320,15 @@
           "clue": "Capable of performing many different functions. (9)",
           "answer": "Versatile",
           "aliases": [],
-          "years": [
-            2015
-          ],
+          "years": [2015],
           "max": 2
         },
         {
           "id": "work-8",
           "clue": "Powerful predecessors of the Olympian gods. (6)",
           "answer": "Titans",
-          "aliases": [
-            "Titan"
-          ],
-          "years": [
-            2016
-          ],
+          "aliases": ["Titan"],
+          "years": [2016],
           "max": 2
         },
         {
@@ -376,45 +336,31 @@
           "clue": "A revolutionary material just one atom thick. (8)",
           "answer": "Graphene",
           "aliases": [],
-          "years": [
-            2017
-          ],
+          "years": [2017],
           "max": 2
         },
         {
           "id": "work-10",
           "clue": "Working jointly towards a common objective. (13)",
           "answer": "Collaborative",
-          "aliases": [
-            "Collaboration"
-          ],
-          "years": [
-            2018
-          ],
+          "aliases": ["Collaboration"],
+          "years": [2018],
           "max": 2
         },
         {
           "id": "work-11",
           "clue": "Give someone the authority or confidence to act. (7)",
           "answer": "Empower",
-          "aliases": [
-            "Empowerment"
-          ],
-          "years": [
-            2019
-          ],
+          "aliases": ["Empowerment"],
+          "years": [2019],
           "max": 2
         },
         {
           "id": "work-12",
           "clue": "Comprising a variety of different backgrounds. (7)",
           "answer": "Diverse",
-          "aliases": [
-            "Diversity"
-          ],
-          "years": [
-            2022
-          ],
+          "aliases": ["Diversity"],
+          "years": [2022],
           "max": 2
         },
         {
@@ -422,9 +368,7 @@
           "clue": "A natural connection or feeling of kinship. (8)",
           "answer": "Affinity",
           "aliases": [],
-          "years": [
-            2023
-          ],
+          "years": [2023],
           "max": 2
         },
         {
@@ -432,9 +376,7 @@
           "clue": "A central point connecting multiple things. (5)",
           "answer": "Nexus",
           "aliases": [],
-          "years": [
-            2024
-          ],
+          "years": [2024],
           "max": 2
         },
         {
@@ -442,16 +384,14 @@
           "clue": "A position of prevailing power or influence. (10)",
           "answer": "Ascendancy",
           "aliases": [],
-          "years": [
-            2025
-          ],
+          "years": [2025],
           "max": 2
         }
       ]
     },
     {
       "stage": "Parent",
-      "title": "Making sense of the world.",
+      "title": "TIME Person of the Year",
       "note": "TIME Person of the Year · 1990–2026",
       "questions": [
         {
@@ -473,9 +413,7 @@
           "label": "1991",
           "clue": "His pioneering 24-hour news network transformed Gulf War coverage.",
           "answer": "Ted Turner",
-          "aliases": [
-            "Turner"
-          ],
+          "aliases": ["Turner"],
           "max": 1
         },
         {
@@ -483,9 +421,7 @@
           "label": "1992",
           "clue": "Former Arkansas governor who campaigned on the importance of the economy.",
           "answer": "Bill Clinton",
-          "aliases": [
-            "Clinton"
-          ],
+          "aliases": ["Clinton"],
           "max": 1
         },
         {
@@ -496,22 +432,10 @@
           "aliases": [],
           "max": 1,
           "components": [
-            [
-              "Nelson Mandela",
-              "Mandela"
-            ],
-            [
-              "FW de Klerk",
-              "de Klerk"
-            ],
-            [
-              "Yasser Arafat",
-              "Arafat"
-            ],
-            [
-              "Yitzhak Rabin",
-              "Rabin"
-            ]
+            ["Nelson Mandela", "Mandela"],
+            ["FW de Klerk", "de Klerk"],
+            ["Yasser Arafat", "Arafat"],
+            ["Yitzhak Rabin", "Rabin"]
           ]
         },
         {
@@ -532,9 +456,7 @@
           "label": "1995",
           "clue": "Republican politician behind the Contract with America.",
           "answer": "Newt Gingrich",
-          "aliases": [
-            "Gingrich"
-          ],
+          "aliases": ["Gingrich"],
           "max": 1
         },
         {
@@ -542,9 +464,7 @@
           "label": "1996",
           "clue": "Taiwanese-American scientist who revolutionised HIV treatment.",
           "answer": "David Ho",
-          "aliases": [
-            "Ho"
-          ],
+          "aliases": ["Ho"],
           "max": 1
         },
         {
@@ -552,10 +472,7 @@
           "label": "1997",
           "clue": "Hungarian-born Intel chief executive who wrote Only the Paranoid Survive.",
           "answer": "Andrew Grove",
-          "aliases": [
-            "Andy Grove",
-            "Grove"
-          ],
+          "aliases": ["Andy Grove", "Grove"],
           "max": 1
         },
         {
@@ -566,15 +483,8 @@
           "aliases": [],
           "max": 1,
           "components": [
-            [
-              "Bill Clinton",
-              "Clinton"
-            ],
-            [
-              "Kenneth Starr",
-              "Ken Starr",
-              "Starr"
-            ]
+            ["Bill Clinton", "Clinton"],
+            ["Kenneth Starr", "Ken Starr", "Starr"]
           ]
         },
         {
@@ -582,9 +492,7 @@
           "label": "1999",
           "clue": "Former Wall Street employee who recognised the potential of selling books online.",
           "answer": "Jeff Bezos",
-          "aliases": [
-            "Bezos"
-          ],
+          "aliases": ["Bezos"],
           "max": 1
         },
         {
@@ -605,10 +513,7 @@
           "label": "2001",
           "clue": "Former federal prosecutor nicknamed America's Mayor.",
           "answer": "Rudy Giuliani",
-          "aliases": [
-            "Giuliani",
-            "Rudolph Giuliani"
-          ],
+          "aliases": ["Giuliani", "Rudolph Giuliani"],
           "max": 1
         },
         {
@@ -616,10 +521,7 @@
           "label": "2002",
           "clue": "Three women who exposed wrongdoing at Enron, WorldCom and the FBI.",
           "answer": "The Whistleblowers",
-          "aliases": [
-            "Whistleblower",
-            "Enron Worldcom FBI whistleblowers"
-          ],
+          "aliases": ["Whistleblower", "Enron Worldcom FBI whistleblowers"],
           "max": 1
         },
         {
@@ -627,11 +529,7 @@
           "label": "2003",
           "clue": "A collective representing Americans deployed in Iraq and elsewhere.",
           "answer": "The American Soldier",
-          "aliases": [
-            "US soldier",
-            "American soldiers",
-            "US troops"
-          ],
+          "aliases": ["US soldier", "American soldiers", "US troops"],
           "max": 1
         },
         {
@@ -660,17 +558,9 @@
           ],
           "max": 1,
           "components": [
-            [
-              "Bill Gates"
-            ],
-            [
-              "Melinda Gates",
-              "Melinda French Gates",
-              "Melinda"
-            ],
-            [
-              "Bono"
-            ]
+            ["Bill Gates"],
+            ["Melinda Gates", "Melinda French Gates", "Melinda"],
+            ["Bono"]
           ]
         },
         {
@@ -686,9 +576,7 @@
           "label": "2007",
           "clue": "Former intelligence officer approaching the end of his second presidential term.",
           "answer": "Vladimir Putin",
-          "aliases": [
-            "Putin"
-          ],
+          "aliases": ["Putin"],
           "max": 1
         },
         {
@@ -696,9 +584,7 @@
           "label": "2008",
           "clue": "Former Illinois senator whose campaign centred on hope and change.",
           "answer": "Barack Obama",
-          "aliases": [
-            "Obama"
-          ],
+          "aliases": ["Obama"],
           "max": 1
         },
         {
@@ -706,9 +592,7 @@
           "label": "2009",
           "clue": "Economist tasked with steering America through the financial crisis.",
           "answer": "Ben Bernanke",
-          "aliases": [
-            "Bernanke"
-          ],
+          "aliases": ["Bernanke"],
           "max": 1
         },
         {
@@ -716,9 +600,7 @@
           "label": "2010",
           "clue": "Harvard dropout whose rise was dramatised in The Social Network.",
           "answer": "Mark Zuckerberg",
-          "aliases": [
-            "Zuckerberg"
-          ],
+          "aliases": ["Zuckerberg"],
           "max": 1
         },
         {
@@ -726,11 +608,7 @@
           "label": "2011",
           "clue": "A collective inspired by events in Tunisia, Egypt and Occupy Wall Street.",
           "answer": "The Protester",
-          "aliases": [
-            "Protesters",
-            "Protestor",
-            "Arab spring protesters"
-          ],
+          "aliases": ["Protesters", "Protestor", "Arab spring protesters"],
           "max": 1
         },
         {
@@ -738,9 +616,7 @@
           "label": "2012",
           "clue": "Incumbent who defeated a former Massachusetts governor.",
           "answer": "Barack Obama",
-          "aliases": [
-            "Obama"
-          ],
+          "aliases": ["Obama"],
           "max": 1
         },
         {
@@ -748,11 +624,7 @@
           "label": "2013",
           "clue": "Former Archbishop of Buenos Aires who succeeded a retiring pontiff.",
           "answer": "Pope Francis",
-          "aliases": [
-            "Francis",
-            "Jorge Bergoglio",
-            "Bergoglio"
-          ],
+          "aliases": ["Francis", "Jorge Bergoglio", "Bergoglio"],
           "max": 1
         },
         {
@@ -773,9 +645,7 @@
           "label": "2015",
           "clue": "Trained physicist whose response to Europe's refugee crisis defined her year.",
           "answer": "Angela Merkel",
-          "aliases": [
-            "Merkel"
-          ],
+          "aliases": ["Merkel"],
           "max": 1
         },
         {
@@ -783,9 +653,7 @@
           "label": "2016",
           "clue": "Businessman who won the presidency despite losing the popular vote.",
           "answer": "Donald Trump",
-          "aliases": [
-            "Trump"
-          ],
+          "aliases": ["Trump"],
           "max": 1
         },
         {
@@ -805,10 +673,7 @@
           "label": "2018",
           "clue": "A group representing press freedom, including Jamal Khashoggi.",
           "answer": "The Guardians",
-          "aliases": [
-            "Journalists",
-            "Press freedom journalists"
-          ],
+          "aliases": ["Journalists", "Press freedom journalists"],
           "max": 1
         },
         {
@@ -816,9 +681,7 @@
           "label": "2019",
           "clue": "Teenager whose demonstration outside the Swedish parliament became a global movement.",
           "answer": "Greta Thunberg",
-          "aliases": [
-            "Thunberg"
-          ],
+          "aliases": ["Thunberg"],
           "max": 1
         },
         {
@@ -829,14 +692,8 @@
           "aliases": [],
           "max": 1,
           "components": [
-            [
-              "Joe Biden",
-              "Biden"
-            ],
-            [
-              "Kamala Harris",
-              "Harris"
-            ]
+            ["Joe Biden", "Biden"],
+            ["Kamala Harris", "Harris"]
           ]
         },
         {
@@ -844,9 +701,7 @@
           "label": "2021",
           "clue": "South African-born entrepreneur whose electric vehicle company reached a trillion-dollar valuation.",
           "answer": "Elon Musk",
-          "aliases": [
-            "Musk"
-          ],
+          "aliases": ["Musk"],
           "max": 1
         },
         {
@@ -863,12 +718,7 @@
               "Zelensky",
               "Volodymyr Zelensky"
             ],
-            [
-              "Spirit of Ukraine",
-              "Ukraine",
-              "Ukrainians",
-              "Ukrainian people"
-            ]
+            ["Spirit of Ukraine", "Ukraine", "Ukrainians", "Ukrainian people"]
           ]
         },
         {
@@ -876,9 +726,7 @@
           "label": "2023",
           "clue": "Entertainer whose international tour became an economic phenomenon.",
           "answer": "Taylor Swift",
-          "aliases": [
-            "Swift"
-          ],
+          "aliases": ["Swift"],
           "max": 1
         },
         {
@@ -886,9 +734,7 @@
           "label": "2024",
           "clue": "Achieved something no US president had managed since Grover Cleveland.",
           "answer": "Donald Trump",
-          "aliases": [
-            "Trump"
-          ],
+          "aliases": ["Trump"],
           "max": 1
         },
         {
@@ -908,17 +754,14 @@
           "label": "2026",
           "clue": "Former OpenAI researcher who co-founded a rival company with his sister.",
           "answer": "Dario Amodei",
-          "aliases": [
-            "Amodei",
-            "Dario"
-          ],
+          "aliases": ["Amodei", "Dario"],
           "max": 1
         }
       ]
     },
     {
       "stage": "Parent+",
-      "title": "And finally, feet up.",
+      "title": "Television",
       "note": "Name the ten most-watched UK titles of Q1 2026 (January–March). BARB via Ofcom; TV sets, highest-performing episode per title.",
       "questions": [
         {
@@ -940,10 +783,7 @@
           "clue": "Title 3",
           "answer": "The Traitors: Uncloaked",
           "max": 1,
-          "aliases": [
-            "Traitors Uncloaked",
-            "Uncloaked"
-          ]
+          "aliases": ["Traitors Uncloaked", "Uncloaked"]
         },
         {
           "id": "tv-3",
@@ -957,9 +797,7 @@
           "clue": "Title 5",
           "answer": "Run Away",
           "max": 1,
-          "aliases": [
-            "Runaway"
-          ]
+          "aliases": ["Runaway"]
         },
         {
           "id": "tv-5",
@@ -973,9 +811,7 @@
           "clue": "Title 7",
           "answer": "Call the Midwife",
           "max": 1,
-          "aliases": [
-            "Call Midwife"
-          ]
+          "aliases": ["Call Midwife"]
         },
         {
           "id": "tv-7",

@@ -1,4 +1,4 @@
-# The Christmas Life Quiz 2026
+# Christmas Quiz 2026
 
 A complete family quiz with warm ivory, sage, blush, lilac, powder blue and butter-yellow branding. React + Vite frontend, Express API, SQLite persistence and server-sent events. Node 24 or later required.
 
@@ -21,12 +21,12 @@ Open http://localhost:3000. Use `npm test` for the six-player backend integratio
 1. Select **Host a game**. Save **Copy private host link** somewhere private; it restores host access on another browser. The public invite link is different.
 2. Share the invite URL, six-character code or QR code. Players enter a name and choose a photograph or take a selfie.
 3. Review the **Question bank** and **Sources** before starting. Edit clues, accepted answers, aliases, team years and scoring weights while the room is in the lobby. The maximum recalculates automatically; name/year points scale equally. Changing TV points applies equally to all list slots.
-4. Select **Let's begin**. Each player can move freely within the current chapter. Drafts save on the server and locally on the phone; submission locks answers.
-5. When all active players submit, answers and provisional marks appear. Use **Review marks** to resolve flagged meanings or change any mark. Every override updates all leaderboards. The host cannot advance with unresolved flags.
+4. Select **Start quiz**. Players complete the five rounds independently, moving straight to the next round after submitting. Drafts save on the server and locally on the phone; submission locks answers.
+5. Scores update after each submitted round. The leaderboard shows completed rounds and an asterisk beside unfinished players. Correct answers for a round appear only after every active player has submitted that round. Use **Review marks** to resolve flagged answers or change marks without blocking play. Once everyone finishes and flags are resolved, select **Confirm final results**.
 6. Use **TV view** for the leaderboard, cumulative chart or answer reveal. Full-screen control is in its header. Keep the host controls on another tab/device.
 7. **Reset game** clears answers/scores while retaining players and question edits. **Delete game** removes the room and its photos from the application database. Provider backups may retain older snapshots for their configured retention period.
 
-Players reconnect using the same browser and room link. Clearing browser storage/cookies loses their local recovery credential. After the game starts, joining as a new player is disabled. The host can remove an inactive player to unblock the round.
+Players reconnect using the same browser and room link. Clearing browser storage/cookies loses their local recovery credential. After the game starts, joining as a new player is disabled. The host can remove an inactive player; other players never need to wait to continue.
 
 ## Question data
 
@@ -42,7 +42,7 @@ Source links and verification limitations are in the host's **Sources** tab. Thi
 
 ## Marking
 
-Server-only normalisation, curated aliases, accent/punctuation handling, conservative typo matching and group-component matching. Phonetic and other uncertain meanings are flagged for human semantic review. No paid AI API is configured. Flags provisionally receive zero, and require host review before advancing. This avoids inventing confident marks for novel descriptions. Known distinct Bush presidents are handled explicitly.
+Server-only normalisation, curated aliases, accent/punctuation handling, conservative typo matching and group-component matching. Phonetic and other uncertain meanings are flagged for human semantic review. No paid AI API is configured. Flags provisionally receive zero, and require host review before confirming final results. This avoids inventing confident marks for novel descriptions. Known distinct Bush presidents are handled explicitly.
 
 The TV round deduplicates canonical programme matches; related titles remain separate. Host overrides are deliberate final decisions, including when interpreting unrecognised list answers. Override reasons and previous values are stored in the room audit record.
 
@@ -55,7 +55,7 @@ The app lives in `christmas-life-quiz/` on the `codex/christmas-life-quiz-2026` 
 ## Privacy and scope
 
 - Host/player/screen capabilities use 256-bit random tokens. Only their hashes persist on the server. Sessions use HttpOnly, SameSite cookies; production cookies are Secure.
-- Answers and future questions never appear in the player bundle/API before the applicable round closes. Hosts can access the full bank.
+- Correct answers are withheld from players until all active players submit the relevant round. Each player receives only their own current-round questions. Hosts can access the full bank.
 - Photographs are validated, re-encoded to 192px JPEG without metadata and included only in authenticated room responses. No public photo URL or third-party photo processor is used.
 - Request schemas, same-origin checks, rate limits, security headers and room-level authorization apply on the server.
 - No analytics, advertising, payment flow, generated music, or external font requests.
@@ -64,8 +64,8 @@ The app lives in `christmas-life-quiz/` on the `codex/christmas-life-quiz-2026` 
 
 ## Validation
 
-`npm test`: five suites, including a six-player five-round game with perfect-score reconciliation to 111; staggered/concurrent and duplicate submissions; answer locks; recovery after an actual server restart; room/host access; half-points; year tolerance and repeated years; aliases/misspellings; list duplicates; host override and ties; reset epoch rejection; inactive removal; deletion.
+`npm test`: six tests covering marking, migration of existing rooms, and six independent players. Includes a player completing all rounds while others remain on round one, immediate scores, answer-reveal privacy, host reviews, locked and duplicate submissions, persisted drafts after restart, reset, removal and deletion.
 
-`npx playwright test`: six player browser contexts plus host and TV, phone photo upload, refresh restoration, editing/navigation, submission, live result and next-round transitions. No browser JavaScript errors observed. 390px layout checked for horizontal overflow. The final run against the public HTTPS service completed all five chapters, showed the podium and deleted its synthetic room (33.9 seconds, 24 December 2026). Set `QUIZ_URL` to target a deployed service; tests create and delete their own room.
+`npx playwright test`: six player browsers plus host and TV, photo upload, mobile refresh and layout, independent progression, live scores, asterisks, completed-round counts and final results. Set `QUIZ_URL` to target the deployed service; tests create and delete their own room.
 
 `npm run build`: production bundle passes. `npm audit`: zero known dependency vulnerabilities at the time of validation.

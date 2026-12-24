@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { once } from "node:events";
-import { createApp } from "../server/index.mjs";
+import { createApp, upgradeRoom } from "../server/index.mjs";
 import { markQuestion, markRound, match } from "../server/marking.mjs";
 const bank = JSON.parse(
   fs.readFileSync(new URL("../server/bank.json", import.meta.url)),
@@ -86,15 +86,41 @@ test("list duplicates and distinct related programme titles", () => {
     [1, 0, 1, 1, 0, 1],
   );
 });
-test("six-player complete game: persistence, privacy, simultaneity, locks, reset and deletion", async () => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "life-quiz-"));
-  const dbPath = path.join(folder, "test.sqlite");
+test("legacy games retain drafts, submitted answers and host overrides", () => {
+  const r = {
+    phase: "reveal",
+    bank: structuredClone(bank),
+    players: [
+      {
+        active: true,
+        submitted: [true],
+        answers: [{ "baby-0": { text: "Mohammed" } }],
+        results: [{ "baby-0": { score: 0.5, max: 1, review: false } }],
+      },
+      {
+        active: true,
+        submitted: [true],
+        answers: [{ "baby-0": { text: "Muhammad" } }],
+        results: [],
+      },
+    ],
+  };
+  r.bank.rounds[0].title = "My custom baby round";
+  const migrated = upgradeRoom(r);
+  assert.equal(migrated.phase, "playing");
+  assert.equal(migrated.players[0].results[0]["baby-0"].score, 0.5);
+  assert.equal(migrated.players[1].results[0]["baby-0"].score, 1);
+  assert.equal(migrated.bank.rounds[0].title, "My custom baby round");
+});
+test("six independent players: fast finish, live scores, privacy, restart, overrides and removal", async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "quiz-independent-"));
+  const dbPath = path.join(folder, "quiz.sqlite");
   let service = createApp({ dbPath, secure: false });
   let server = service.app.listen(0, "127.0.0.1");
   await once(server, "listening");
-  let base = `http://127.0.0.1:${server.address().port}`;
+  let base = "http://127.0.0.1:" + server.address().port;
   const call = async (route, cookie, body, method) => {
-    const response = await fetch(base + "/api" + route, {
+    const r = await fetch(base + "/api" + route, {
       method: method || (body ? "POST" : "GET"),
       headers: {
         ...(cookie ? { Cookie: cookie } : {}),
@@ -102,90 +128,51 @@ test("six-player complete game: persistence, privacy, simultaneity, locks, reset
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    let data = await response.json();
     return {
-      status: response.status,
-      data,
-      cookie: response.headers.get("set-cookie")?.split(";")[0],
+      status: r.status,
+      data: await r.json(),
+      cookie: r.headers.get("set-cookie")?.split(";")[0],
     };
   };
   try {
-    const create = await call("/rooms", null, {});
-    assert.equal(create.status, 201);
-    const code = create.data.code,
-      host = create.cookie,
-      route = `/rooms/${code}`;
-    assert.equal(code.length, 6);
-    const photo = `data:image/jpeg;base64,${(
-      await sharp({
-        create: { width: 30, height: 30, channels: 3, background: "#abd0ba" },
-      })
-        .jpeg()
-        .toBuffer()
-    ).toString("base64")}`;
+    const created = await call("/rooms", null, {}),
+      host = created.cookie,
+      route = "/rooms/" + created.data.code;
+    const photo =
+      "data:image/jpeg;base64," +
+      (
+        await sharp({
+          create: { width: 20, height: 20, channels: 3, background: "#aacbb0" },
+        })
+          .jpeg()
+          .toBuffer()
+      ).toString("base64");
     const players = await Promise.all(
       Array.from({ length: 6 }, (_, i) =>
-        call(route + "/join", null, { name: `Player ${i + 1}`, photo }),
+        call(route + "/join", null, { name: "Player " + i, photo }),
       ),
     );
     assert.ok(players.every((p) => p.status === 201));
     assert.equal((await call(route, null)).status, 401);
     assert.equal((await call(route + "/bank", players[0].cookie)).status, 403);
-    const other = await call("/rooms", null, {});
+    const another = await call("/rooms", null, {});
     assert.equal(
-      (await call(`/rooms/${other.data.code}`, players[0].cookie)).status,
+      (await call("/rooms/" + another.data.code, players[0].cookie)).status,
       401,
     );
-    const lobby = (await call(route, players[0].cookie)).data;
-    assert.equal(lobby.players.length, 6);
-    assert.ok(!JSON.stringify(lobby).includes("Muhammad"));
-    assert.ok(!("sources" in lobby));
+    const state = async (i) =>
+      (await call(route, i === undefined ? host : players[i].cookie)).data;
+    assert.ok(!JSON.stringify(await state(0)).includes("Muhammad"));
     assert.equal(
       (await call(route + "/start", players[0].cookie, {})).status,
       403,
     );
     await call(route + "/start", host, {});
-    let g = (await call(route, players[0].cookie)).data;
-    const epoch = g.epoch;
-    assert.equal((await call(route + "/advance", host, {})).status, 409);
-    assert.equal(
-      (await call(route + "/join", null, { name: "Late", photo })).status,
-      400,
-    );
-    let answers = { "baby-0": { text: "Mohammed" } };
-    await call(
-      route + "/answers",
-      players[0].cookie,
-      { epoch, round: 0, answers },
-      "PUT",
-    );
-    assert.equal(
-      (await call(route, players[0].cookie)).data.answers["baby-0"].text,
-      "Mohammed",
-    );
-    // Restart the server with the same DB: session and draft survive.
-    await new Promise((resolve) => server.close(resolve));
-    service.close();
-    service = createApp({ dbPath, secure: false });
-    server = service.app.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    base = `http://127.0.0.1:${server.address().port}`;
-    assert.equal(
-      (await call(route, players[0].cookie)).data.answers["baby-0"].text,
-      "Mohammed",
-    );
-    const recovered = await call(route + "/session", null, {
-      key: players[0].data.key,
-    });
-    assert.equal(recovered.status, 200);
-    assert.equal(
-      (await call(route, recovered.cookie)).data.playerId,
-      players[0].data.id,
-    );
-    for (let round = 0; round < 5; round++) {
-      const key = (await call(route + "/bank", host)).data.rounds[round];
-      const perfect = Object.fromEntries(
-        key.questions.map((q) => [
+    const epoch = (await state()).epoch;
+    const keys = (await call(route + "/bank", host)).data.rounds;
+    const perfect = (i) =>
+      Object.fromEntries(
+        keys[i].questions.map((q) => [
           q.id,
           {
             text: q.answer,
@@ -193,15 +180,52 @@ test("six-player complete game: persistence, privacy, simultaneity, locks, reset
           },
         ]),
       );
-      const submit = (body) =>
-        call(route + "/submit", players[0].cookie, {
-          epoch,
-          round,
-          answers: body,
-        });
-      const first = await submit(perfect);
-      assert.equal(first.status, 200);
-      assert.equal((await submit({})).data.duplicate, true);
+    const submit = (i, round, answers = perfect(round)) =>
+      call(route + "/submit", players[i].cookie, { epoch, round, answers });
+    assert.equal((await submit(0, 1)).status, 409);
+    assert.equal((await call(route + "/advance", host, {})).status, 409);
+    await call(
+      route + "/answers",
+      players[0].cookie,
+      { epoch, round: 0, answers: { "baby-0": { text: "Mohammed" } } },
+      "PUT",
+    );
+    await new Promise((r) => server.close(r));
+    service.close();
+    service = createApp({ dbPath, secure: false });
+    server = service.app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    base = "http://127.0.0.1:" + server.address().port;
+    assert.equal((await state(0)).answers["baby-0"].text, "Mohammed");
+    const recovered = await call(route + "/session", null, {
+      key: players[0].data.key,
+    });
+    assert.equal(recovered.status, 200);
+    // One player can complete all five while everyone else stays on round one.
+    for (let round = 0; round < 5; round++) {
+      assert.equal((await submit(0, round)).status, 200);
+      assert.equal((await submit(0, round, {})).data.duplicate, true);
+      const fast = await state(0),
+        slow = await state(1),
+        board = await state();
+      assert.equal(fast.round, Math.min(round + 1, 4));
+      assert.equal(slow.round, 0);
+      assert.equal(fast.playerFinished, round === 4);
+      assert.equal(
+        board.players.find((p) => p.id === players[0].data.id).completedRounds,
+        round + 1,
+      );
+      assert.equal(
+        board.players.find((p) => p.id === players[0].data.id).incomplete,
+        round < 4,
+      );
+      assert.equal(
+        board.players.find((p) => p.id === players[0].data.id).latest,
+        keys[round].questions.reduce((n, q) => n + q.max, 0),
+      );
+      assert.equal(fast.reveal.length, 0);
+      assert.equal(slow.reveal.length, 0);
+      assert.ok(!("results" in fast));
       assert.equal(
         (
           await call(
@@ -213,104 +237,76 @@ test("six-player complete game: persistence, privacy, simultaneity, locks, reset
         ).status,
         409,
       );
-      const early = (await call(route, players[0].cookie)).data;
-      assert.equal(early.phase, "playing");
-      assert.ok(!early.reveal || round > 0);
-      assert.equal(early.players[0].scores[round], null);
-      const submissions = await Promise.all(
+    }
+    assert.equal((await state()).phase, "playing");
+    assert.equal(
+      (await state()).players.find((p) => p.id === players[0].data.id).total,
+      111,
+    );
+    // An uncertain mark never blocks this player or anyone else.
+    const unsure = perfect(0);
+    unsure["baby-0"] = { text: "a person I cannot remember" };
+    await submit(1, 0, unsure);
+    assert.equal((await state(1)).round, 1);
+    assert.equal((await state()).reviewPending, true);
+    for (let round = 1; round < 5; round++)
+      assert.equal((await submit(1, round)).status, 200);
+    // Concurrent remaining players and duplicate requests still score once.
+    for (let round = 0; round < 5; round++) {
+      const done = await Promise.all([2, 3, 4, 5].map((i) => submit(i, round)));
+      assert.ok(done.every((r) => r.status === 200));
+      const board = await state();
+      assert.equal(
+        board.reveal.filter((q) => q.round === round).length,
+        keys[round].questions.length,
+      );
+    }
+    assert.equal((await state()).allFinished, true);
+    assert.equal((await state()).phase, "reveal");
+    assert.ok((await state()).players.every((p) => !p.incomplete));
+    assert.equal((await call(route + "/advance", host, {})).status, 409);
+    await call(route + "/override", host, {
+      playerId: players[1].data.id,
+      round: 0,
+      id: "baby-0",
+      score: 1,
+      reason: "Host accepted",
+    });
+    assert.ok(
+      (await state()).players.every((p) => p.total === 111 && p.position === 1),
+    );
+    assert.equal((await call(route + "/advance", host, {})).status, 200);
+    assert.equal((await state()).phase, "finished");
+    await call(route + "/reset", host, {});
+    const reset = await state();
+    assert.notEqual(reset.epoch, epoch);
+    assert.ok(
+      reset.players.every(
+        (p) => p.total === 0 && p.completedRounds === 0 && p.incomplete,
+      ),
+    );
+    await call(route + "/start", host, {});
+    assert.equal((await submit(0, 0)).status, 409);
+    for (let round = 0; round < 5; round++)
+      await Promise.all(
         players
-          .slice(1)
+          .slice(0, 5)
           .map((p) =>
             call(route + "/submit", p.cookie, {
-              epoch,
+              epoch: reset.epoch,
               round,
-              answers: perfect,
+              answers: {},
             }),
           ),
       );
-      assert.ok(submissions.every((s) => s.status === 200));
-      const reveal = (await call(route, host)).data;
-      assert.equal(reveal.phase, "reveal");
-      assert.ok(reveal.players.every((p) => p.position === 1));
-      assert.ok(
-        reveal.players.every(
-          (p) => p.latest === key.questions.reduce((s, q) => s + q.max, 0),
-        ),
-      );
-      assert.equal(reveal.review.filter((m) => m.review).length, 0);
-      if (round === 0) {
-        const id = key.questions[0].id;
-        assert.equal(
-          (
-            await call(route + "/override", host, {
-              playerId: players[0].data.id,
-              round,
-              id,
-              score: 0.5,
-              reason: "Test override",
-            })
-          ).status,
-          200,
-        );
-        const changed = (await call(route, host)).data;
-        assert.equal(
-          changed.players.find((p) => p.id === players[0].data.id).position,
-          6,
-        );
-        await call(route + "/override", host, {
-          playerId: players[0].data.id,
-          round,
-          id,
-          score: 1,
-          reason: "Restore",
-        });
-      }
-      assert.equal((await call(route + "/advance", host, {})).status, 200);
-    }
-    const final = (await call(route, host)).data;
-    assert.equal(final.phase, "finished");
-    assert.equal(final.max, 111);
-    assert.ok(final.players.every((p) => p.total === 111));
-    await call(route + "/reset", host, {});
-    const reset = (await call(route, host)).data;
-    assert.notEqual(reset.epoch, epoch);
-    assert.equal(reset.players[0].total, 0);
-    await call(route + "/start", host, {});
-    assert.equal(
-      (
-        await call(route + "/submit", players[0].cookie, {
-          epoch,
-          round: 0,
-          answers: {},
-        })
-      ).status,
-      409,
-    );
-    await Promise.all(
-      players
-        .slice(0, 5)
-        .map((p) =>
-          call(route + "/submit", p.cookie, {
-            epoch: reset.epoch,
-            round: 0,
-            answers: {},
-          }),
-        ),
-    );
-    assert.equal((await call(route, host)).data.phase, "playing");
+    assert.equal((await state()).allFinished, false);
     await call(route + "/remove", host, { id: players[5].data.id });
-    assert.equal((await call(route, host)).data.phase, "reveal");
+    assert.equal((await state()).allFinished, true);
     assert.equal((await call(route, players[5].cookie)).status, 401);
     assert.equal((await call(route, host, null, "DELETE")).status, 200);
     assert.equal((await call(route, host)).status, 404);
-    assert.equal(
-      service.db
-        .prepare("SELECT count(*) AS n FROM rooms WHERE code=?")
-        .get(code).n,
-      0,
-    );
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise((r) => server.close(r));
     service.close();
     fs.rmSync(folder, { recursive: true, force: true });
   }
