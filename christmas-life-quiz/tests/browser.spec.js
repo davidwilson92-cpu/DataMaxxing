@@ -21,6 +21,6 @@ test('independent rounds, immediate scores and incomplete indicators across six 
  await host.getByRole('button',{name:'TV view'}).click();await host.waitForTimeout(700);const tv=contexts[0].pages().at(-1);await tv.waitForLoadState();await expect(tv.locator('.incomplete-star')).toHaveCount(5);await tv.screenshot({path:'../../work/updated-leaderboard.png',fullPage:true});
  for(let r=0;r<5;r++)await Promise.all(players.slice(1).map(p=>submit(p,r)));
  await expect(host.locator('.incomplete-star')).toHaveCount(0);await expect(host.getByRole('button',{name:'Confirm final results'})).toBeEnabled({timeout:20000});await host.getByRole('button',{name:'Confirm final results'}).click();await expect(host.getByRole('heading',{name:'Results',exact:true})).toBeVisible();
- await host.getByRole('button',{name:'Delete game',exact:true}).click();await host.getByRole('dialog').getByRole('button',{name:'Delete game',exact:true}).click();await expect(host.getByRole('heading',{name:'Christmas Quiz',exact:true})).toBeVisible();expect(errors).toEqual([]);
+ await host.getByRole('button',{name:'Delete game',exact:true}).click();const deletion=host.waitForResponse(r=>r.request().method()==='DELETE'&&r.url()===url,{timeout:30000});await host.getByRole('dialog').getByRole('button',{name:'Delete game',exact:true}).click();expect((await deletion).ok()).toBeTruthy();await expect(host.getByRole('heading',{name:'Christmas Quiz',exact:true})).toBeVisible({timeout:20000});expect(errors).toEqual([]);
  for(const ctx of contexts)await ctx.close();
 });
